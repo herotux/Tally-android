@@ -68,7 +68,8 @@ function periodText(p) {
   if (p.period === "range") return s === e ? dayName(s) : rangeLabel(s, e);
   if (p.period === "year") return LOC.ui === "fa" ? jalaliYearLabel(jalaliParts(p.anchor).year) : p.anchor.slice(0, 4);
   const m = LOC.ui === "fa" ? jalaliMonthOf(p.anchor) : p.anchor.slice(0, 7);
-  if (p === HP || m.slice(0, 4) === (LOC.ui === "fa" ? String(jalaliParts(t).year) : t.slice(0, 4))) return monthLabel(m, p === HP);
+  if (LOC.ui === "fa") return jalaliMonthLabel(...m.split("-").map(Number));
+  if (p === HP || m.slice(0, 4) === t.slice(0, 4)) return monthLabel(m, p === HP);
   return parseISO(m + "-01").toLocaleDateString(DATE_LOC, { month: "short", year: "numeric" });
 }
 function shiftPeriod(n) {
@@ -122,8 +123,8 @@ function catchUpToday() {
     V.re = t;
   }
   /* History likewise (all time stays): its year, its month, its day, or a range that ended today */
-  if (HP.period === "year" && HP.anchor.slice(0, 4) === was.slice(0, 4)) HP.anchor = t;
-  else if (HP.period === "month" && HP.anchor.slice(0, 7) === was.slice(0, 7)) HP.anchor = t;
+  if (HP.period === "year" && (LOC.ui === "fa" ? jalaliParts(HP.anchor).year === jalaliParts(was).year : HP.anchor.slice(0, 4) === was.slice(0, 4))) HP.anchor = t;
+  else if (HP.period === "month" && (LOC.ui === "fa" ? jalaliMonthOf(HP.anchor) === jalaliMonthOf(was) : HP.anchor.slice(0, 7) === was.slice(0, 7))) HP.anchor = t;
   else if (HP.period === "day" && HP.anchor === was) HP.anchor = t;
   else if (HP.period === "range" && HP.re === was) {
     HP.rs = addDays(HP.rs, daysBetween(was, t));
@@ -218,7 +219,7 @@ function drawPd() {
       '<div class="mgrid">' +
       Array.from({ length: 12 }, (_, i) => {
         const m = PD.year + "-" + pad(i + 1);
-        const cls = [PD.p.period === "month" && PD.p.anchor.slice(0, 7) === m ? "sel" : "", m === tm ? "now" : ""]
+        const cls = [PD.p.period === "month" && (LOC.ui === "fa" ? jalaliMonthOf(PD.p.anchor) : PD.p.anchor.slice(0, 7)) === m ? "sel" : "", m === tm ? "now" : ""]
           .join(" ")
           .trim();
         return (
@@ -244,9 +245,9 @@ function drawPd() {
       '">' +
       ic("left") +
       "</button><b>" +
-      (PD.yEnd - 11) +
+      (LOC.ui === "fa" ? jalaliYearLabel(PD.yEnd - 11) : PD.yEnd - 11) +
       " – " +
-      PD.yEnd +
+      (LOC.ui === "fa" ? jalaliYearLabel(PD.yEnd) : PD.yEnd) +
       '</b><button class="icon" data-act="pd-years" data-v="12" aria-label="' +
       TH("period.laterYears") +
       '"' +
@@ -258,7 +259,7 @@ function drawPd() {
       Array.from({ length: 12 }, (_, i) => {
         const y = PD.yEnd - 11 + i,
           cls = [
-            PD.p.period === "year" && +PD.p.anchor.slice(0, 4) === y ? "sel" : "",
+            PD.p.period === "year" && (LOC.ui === "fa" ? jalaliParts(PD.p.anchor).year : +PD.p.anchor.slice(0, 4)) === y ? "sel" : "",
             y === now ? "now" : "",
             used.has(y) ? "" : "dim",
           ]
