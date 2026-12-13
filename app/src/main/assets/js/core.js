@@ -165,6 +165,7 @@ const iranianCurrencyConvert = (amount, from, to) => {
   if (from === to) return +amount;
   return from === "IRR" ? +amount / 10 : +amount * 10;
 };
+window.iranianCurrencyConvert = iranianCurrencyConvert;
 /* whether the phone has a font for every non-ASCII character of s. A missing glyph ("tofu") draws exactly like a code
    point no font has (U+10FFFD), so compare the two on a tiny canvas; the answer is cached per string. */
 const DRAWN = new Map();
