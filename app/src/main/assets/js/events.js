@@ -226,14 +226,14 @@ document.addEventListener(
         } else applyRange(PD.pick, v);
         break;
       case "pd-month":
-        setPeriod({ period: "month", anchor: v + "-01" });
+        setPeriod({ period: "month", anchor: LOC.ui === "fa" ? jalaliMonthStart(...v.split("-").map(Number)) : v + "-01" });
         break;
       case "pd-years":
         PD.yEnd += +v;
         pdRender();
         break;
       case "pd-yr":
-        setPeriod({ period: "year", anchor: v + "-01-01" });
+        setPeriod({ period: "year", anchor: LOC.ui === "fa" ? jalaliYearStart(+v) : v + "-01-01" });
         break;
       case "pd-today":
         setPeriod({ period: "day", anchor: today() }); // always today's figures, whichever tab is open
