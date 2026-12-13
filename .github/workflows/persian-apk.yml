@@ -26,6 +26,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check Persian translation and resource consistency
+        run: |
+          python3 tools/gen_i18n.py --check
+          node tests/e2e/32-i18n-static.js
+
       - name: Set up Java 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
