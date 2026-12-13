@@ -18,6 +18,7 @@ const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].s
 /* each catalogue code → its Android resource folder and its store-listing folder */
 const ANDROID = {
   en: "values",
+  fa: "values-fa",
   es: "values-es",
   "pt-BR": "values-pt",
   fr: "values-fr",
@@ -29,6 +30,7 @@ const ANDROID = {
 };
 const STORE = {
   en: "en-US",
+  fa: "fa",
   es: "es-ES",
   "pt-BR": "pt-BR",
   fr: "fr-FR",
