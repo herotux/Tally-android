@@ -17,6 +17,7 @@ const LOC = (() => {
     const o = JSON.parse(Android.getLocale());
     ui = String(o.ui || "");
     fmt = Intl.getCanonicalLocales(o.fmt)[0];
+    if (ui === "fa") fmt = "fa-IR";
   } catch (e) {}
   if (!ui) {
     /* a browser: the first of its languages with a catalogue, by language and script (es-MX → es, pt-PT → pt-BR,
@@ -35,7 +36,8 @@ const LOC = (() => {
       if (ui) break;
     }
   }
-  return { ui: has(ui) ? ui : "en", fmt };
+  if (ui === "fa") fmt = "fa-IR";
+  return { ui: has(ui) ? ui : "en", fmt: fmt || (ui === "fa" ? "fa-IR" : undefined) };
 })();
 document.documentElement.lang = LOC.ui;
 
