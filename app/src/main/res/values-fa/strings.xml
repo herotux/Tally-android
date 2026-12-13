@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name" translatable="false">Tally</string>
     <string name="w_name">تالی · امروز</string>
     <string name="w_desc">موجودی و هزینه‌های امروز، همراه با افزودن سریع</string>
     <string name="w_label">تالی · امروز</string>
