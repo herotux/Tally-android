@@ -43,13 +43,20 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Run unit tests
-        run: gradle testDebugUnitTest --no-daemon
-
       - name: Build APK
         run: gradle assembleDebug --no-daemon
 
+      - name: Run unit tests (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if gradle testDebugUnitTest --no-daemon; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 20; fi
+          done
+          exit 1
+
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Tally-Persian-debug-${{ github.sha }}
