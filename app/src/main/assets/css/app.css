@@ -1,3 +1,10 @@
+@font-face {
+  font-family: "Vazirmatn";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(../fonts/Vazirmatn[wght].woff2) format("woff2");
+}
 /* Onest (SIL Open Font License 1.1, see fonts/OFL.txt), bundled so the app works offline and never
    contacts a font server. Variable weight 100–900; latin, latin-ext and cyrillic subsets. */
 @font-face {
@@ -44,6 +51,7 @@ body {
   background: var(--surface);
   color: var(--on-surface);
   font-family:
+    "Vazirmatn",
     "Onest",
     system-ui,
     -apple-system,
@@ -4336,3 +4344,7 @@ body.land .hmon .hcol {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
 }
+
+/* Persian interface: right-to-left layout with the locally bundled Vazirmatn font. */
+html[lang="fa"] body { direction: rtl; font-family: "Vazirmatn", "Onest", sans-serif; }
+html[lang="fa"] input, html[lang="fa"] button { font-family: "Vazirmatn", "Onest", sans-serif; }
