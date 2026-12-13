@@ -94,7 +94,7 @@ function calGrid(m, o) {
         (o.sel && d === o.sel ? ' aria-pressed="true"' : "") +
         (off2 ? " disabled" : "") +
         ">" +
-        parseISO(d).getDate() +
+        (LOC.ui === "fa" ? parseISO(d).toLocaleDateString(DATE_LOC, { day: "numeric" }) : parseISO(d).getDate()) +
         (has.has(d) ? '<i class="dt"></i>' : "") +
         "</button>";
       d = addDays(d, 1);
@@ -726,6 +726,8 @@ let F = /** @type {any} */ (null);
 /* currency picker */
 const MAJOR = [
   "USD",
+  "IRT",
+  "IRR",
   "EUR",
   "JPY",
   "GBP",
@@ -779,6 +781,8 @@ let CURPICK = null,
 const curSyms = {};
 /* the name in the phone's language, else Tally's English one (Android's web view has names for few currencies) */
 function curName(c) {
+  if (c === "IRT") return LOC.ui === "fa" ? "تومان ایران" : "Iranian Toman";
+  if (c === "IRR" && LOC.ui === "fa") return "ریال ایران";
   try {
     curDN = curDN || new Intl.DisplayNames(LOC.fmt, { type: "currency" });
     const n = curDN.of(c);
@@ -787,6 +791,8 @@ function curName(c) {
   return CUR_EN[c] || "";
 }
 function curSym(c) {
+  if (c === "IRT") return "تومان";
+  if (c === "IRR" && LOC.ui === "fa") return "ریال";
   if (c in curSyms) return curSyms[c];
   let s = "";
   try {
