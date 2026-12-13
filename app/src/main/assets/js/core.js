@@ -349,6 +349,7 @@ function shiftMonth(m, d) {
 /* a date label standing on its own starts with a capital, as a heading does ("Июнь 2026 г.", "Lun. 15 juin") */
 const capFirst = s => (s ? s.charAt(0).toLocaleUpperCase(LOC.fmt) + s.slice(1) : s);
 function monthLabel(m, always) {
+  if (LOC.ui === "fa") { const [jy, jm] = m.split("-").map(Number); return jalaliMonthLabel(jy, jm); }
   const [y, mo] = m.split("-").map(Number);
   const o = /** @type {Intl.DateTimeFormatOptions} */ ({ month: "long" });
   if (always || y !== new Date().getFullYear()) o.year = "numeric";
@@ -356,7 +357,50 @@ function monthLabel(m, always) {
 }
 /* a day at midnight UTC, for a formatter kept for long: it stays in the time zone it was made in, so a day in the
    phone's own would be named a day early after a flight east. Those formatters and their days are both in UTC. */
+
 const utcDay = d => new Date(d + "T00:00:00Z");
+const JALALI_FMT = new Intl.DateTimeFormat("en-u-ca-persian", { year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC" });
+const JALALI_CACHE = new Map();
+function jalaliParts(isoDate) {
+  if (JALALI_CACHE.has(isoDate)) return JALALI_CACHE.get(isoDate);
+  const parts = Object.fromEntries(JALALI_FMT.formatToParts(utcDay(isoDate)).map(p => [p.type, p.value]));
+  const out = { year: +parts.year, month: +parts.month, day: +parts.day };
+  JALALI_CACHE.set(isoDate, out);
+  if (JALALI_CACHE.size > 1200) JALALI_CACHE.clear();
+  return out;
+}
+function jalaliYearStart(year) {
+  const from = (year + 621) + "-03-18";
+  for (let i = 0; i < 8; i++) {
+    const d = addDays(from, i), p = jalaliParts(d);
+    if (p.year === year && p.month === 1 && p.day === 1) return d;
+  }
+  throw new Error("Cannot resolve Jalali year " + year);
+}
+function jalaliMonthStart(year, month) {
+  const offset = month <= 7 ? (month - 1) * 31 : 6 * 31 + (month - 7) * 30;
+  return addDays(jalaliYearStart(year), offset);
+}
+function jalaliMonthDays(year, month) {
+  const next = month === 12 ? jalaliYearStart(year + 1) : jalaliMonthStart(year, month + 1);
+  return daysBetween(jalaliMonthStart(year, month), next);
+}
+function jalaliToISO(year, month, day) {
+  if (month < 1 || month > 12 || day < 1 || day > jalaliMonthDays(year, month)) return null;
+  return addDays(jalaliMonthStart(year, month), day - 1);
+}
+function jalaliMonthOf(isoDate) {
+  const p = jalaliParts(isoDate);
+  return p.year + "-" + pad(p.month);
+}
+function jalaliYearRange(isoDate) {
+  const y = jalaliParts(isoDate).year;
+  return [jalaliYearStart(y), addDays(jalaliYearStart(y + 1), -1)];
+}
+const JALALI_MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+const jalaliMonthLabel = (year, month) => JALALI_MONTHS[month - 1] + " " + new Intl.NumberFormat("fa-IR").format(year);
+const jalaliYearLabel = year => new Intl.NumberFormat("fa-IR").format(year);
+
 /* toLocaleDateString builds a formatter on every call (History calls this once per day shown): built once instead */
 const DAY_DTF = {};
 function dayLabel(d) {
