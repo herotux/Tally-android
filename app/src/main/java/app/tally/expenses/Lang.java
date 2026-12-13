@@ -29,6 +29,7 @@ final class Lang {
     }
 
     static Locale fmt(Context ctx) {
+        if ("fa".equals(ui(ctx))) return Locale.forLanguageTag("fa-IR");
         LocaleList phones = Resources.getSystem().getConfiguration().getLocales();
         Locale phone = phones.isEmpty() ? Locale.getDefault() : phones.get(0);
         if (Build.VERSION.SDK_INT >= 33) {
