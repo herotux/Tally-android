@@ -160,6 +160,11 @@ const monthEnd = m => m + "-" + pad(monthDays(m));
 const weekdayName = (d, style) => parseISO(addDays("2024-01-07", d)).toLocaleDateString(DATE_LOC, { weekday: style });
 /* amounts are kept to 3 decimals, the most any currency uses (dinars); "+ 0" turns −0 into 0 */
 const rnd = n => Math.round(n * 1000) / 1000 + 0;
+const iranianCurrencyConvert = (amount, from, to) => {
+  if (!Number.isFinite(+amount) || !["IRR", "IRT"].includes(from) || !["IRR", "IRT"].includes(to)) return null;
+  if (from === to) return +amount;
+  return from === "IRR" ? +amount / 10 : +amount * 10;
+};
 /* whether the phone has a font for every non-ASCII character of s. A missing glyph ("tofu") draws exactly like a code
    point no font has (U+10FFFD), so compare the two on a tiny canvas; the answer is cached per string. */
 const DRAWN = new Map();
@@ -195,6 +200,7 @@ function canDraw(s) {
    its home country's own locale data (B/. in Panama, S/ in Peru), used only where the phone would show the bare code.
    Only signs no other currency uses, so two accounts never look alike. */
 const LOCAL_SYM = {
+  IRT: "تومان",
   ANG: "NAf.",
   AWG: "Afl.",
   BIF: "FBu",
@@ -223,6 +229,7 @@ const NF = new Map();
 /* short: the narrow sign and, from 1,000 up, no cents (Home's ring) */
 function money(n, cur, short) {
   cur = cur || S.settings.cur;
+  if (cur === "IRT") return new Intl.NumberFormat(LOC.fmt || "fa-IR", { maximumFractionDigits: 0 }).format(Math.round(n)) + " تومان";
   const big = !!short && Math.abs(n) >= 1000,
     k = cur + (short ? (big ? "|s0" : "|s") : "");
   let f = NF.get(k);
@@ -277,6 +284,7 @@ const percent = n => (PCT_NF = PCT_NF || new Intl.NumberFormat(LOC.fmt, { style:
 const toDp = (n, dp) => (Math.sign(n) * Math.round(Math.abs(n) * dp + 1e-7)) / dp + 0;
 /* n as money() shows it in that currency: ¥666.667 is 667, $0.004 is 0 */
 function shown(n, cur) {
+  if (cur === "IRT") return Math.round(n);
   money(0, cur);
   const f = NF.get(cur || S.settings.cur);
   return f ? toDp(n, f.dp) : rnd(n);
@@ -286,6 +294,7 @@ function shown(n, cur) {
    field groups when the sheet opens */
 function amtPre(n, cur) {
   if (n == null || n === "") return "";
+  if (cur === "IRT") return String(Math.round(n));
   const v = rnd(n);
   money(0, cur);
   const f = NF.get(cur || S.settings.cur),
@@ -317,6 +326,7 @@ const gregorian = loc => {
   }
 };
 const DATE_LOC = (() => {
+  if (LOC.ui === "fa") return "fa-IR-u-ca-persian";
   try {
     return gregorian(new Intl.DateTimeFormat(LOC.fmt).resolvedOptions().locale);
   } catch (e) {
