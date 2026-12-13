@@ -56,6 +56,7 @@ function calGrid(m, o) {
       const jp = fa ? jalaliParts(d) : null;
       const inMonth = fa ? jp.year === yy && jp.month === mm : d.slice(0, 7) === m;
       const dayNo = fa ? jp.day : parseISO(d).getDate();
+      if (fa && inMonth) d = jalaliToISO(yy, mm, dayNo);
       const cls = ["dd"];
       if (!inMonth) cls.push("other");
       if (d === t) cls.push("now");
