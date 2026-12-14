@@ -1099,5 +1099,16 @@
   "suggest": {
     "removeName": "Retirer « {{name}} » des suggestions",
     "removed": "« {{name}} » retiré des suggestions"
+  },
+  "reports": {
+    "title": "Rapports",
+    "income": "Revenus",
+    "expense": "Dépenses",
+    "net": "Flux de trésorerie net",
+    "expenseBreakdown": "Dépenses par catégorie",
+    "incomeBreakdown": "Revenus par catégorie",
+    "noData": "Aucune donnée sur cette période",
+    "period": "Période du rapport",
+    "currency": "Devise"
   }
 }
