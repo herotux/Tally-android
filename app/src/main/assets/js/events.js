@@ -132,7 +132,7 @@ document.addEventListener(
         curPicker(F.cur, c => {
           if (F && F.kind === "assetf") {
             F.cur = c;
-            $("#f-cur span").textContent = c;
+            $("#f-cur span").textContent = formCurrencyLabel(c);
           }
         });
         break;
@@ -226,14 +226,14 @@ document.addEventListener(
         } else applyRange(PD.pick, v);
         break;
       case "pd-month":
-        setPeriod({ period: "month", anchor: LOC.ui === "fa" ? jalaliMonthStart(...v.split("-").map(Number)) : v + "-01" });
+        setPeriod({ period: "month", anchor: jalaliCalendar() ? jalaliMonthStart(...v.split("-").map(Number)) : v + "-01" });
         break;
       case "pd-years":
         PD.yEnd += +v;
         pdRender();
         break;
       case "pd-yr":
-        setPeriod({ period: "year", anchor: LOC.ui === "fa" ? jalaliYearStart(+v) : v + "-01-01" });
+        setPeriod({ period: "year", anchor: jalaliCalendar() ? jalaliYearStart(+v) : v + "-01-01" });
         break;
       case "pd-today":
         setPeriod({ period: "day", anchor: today() }); // always today's figures, whichever tab is open
@@ -577,6 +577,10 @@ document.addEventListener(
         break;
       case "pick-maincur":
         pickMainCur();
+        break;
+      case "calendar":
+        S.settings.calendar = v === "jalali" ? "jalali" : "gregorian";
+        commit();
         break;
       case "week":
         S.settings.week = +v;
