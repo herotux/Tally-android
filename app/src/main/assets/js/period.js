@@ -70,7 +70,7 @@ function periodText(p) {
   const m = jalaliCalendar() ? jalaliMonthOf(p.anchor) : p.anchor.slice(0, 7);
   if (jalaliCalendar()) return jalaliMonthLabel(...m.split("-").map(Number));
   if (p === HP || m.slice(0, 4) === t.slice(0, 4)) return monthLabel(m, p === HP);
-  return parseISO(m + "-01").toLocaleDateString(DATE_LOC, { month: "short", year: "numeric" });
+  return parseISO(m + "-01").toLocaleDateString(dateLocale(), { month: "short", year: "numeric" });
 }
 function shiftPeriod(n) {
   const p = V;
