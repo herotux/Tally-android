@@ -1099,5 +1099,16 @@
   "suggest": {
     "removeName": "Remover “{{name}}” das sugestões",
     "removed": "“{{name}}” removido das sugestões"
+  },
+  "reports": {
+    "title": "Relatórios",
+    "income": "Receitas",
+    "expense": "Despesas",
+    "net": "Fluxo de caixa líquido",
+    "expenseBreakdown": "Despesas por categoria",
+    "incomeBreakdown": "Receitas por categoria",
+    "noData": "Não há dados neste período",
+    "period": "Período do relatório",
+    "currency": "Moeda"
   }
 }
