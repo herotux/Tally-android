@@ -32,13 +32,13 @@ function fitCal(el) {
 /* month grid shared by the period dialog and the date picker */
 function calGrid(m, o) {
   const t = today(), w = S.settings.week;
-  const fa = LOC.ui === "fa";
+  const fa = jalaliCalendar();
   const [yy, mm] = m.split("-").map(Number);
   const first = fa ? jalaliMonthStart(yy, mm) : m + "-01";
   const count = fa ? jalaliMonthDays(yy, mm) : monthDays(m);
   const off = (parseISO(first).getDay() - w + 7) % 7;
   const rows = Math.ceil((off + count) / 7);
-  const long = x => parseISO(x).toLocaleDateString(DATE_LOC, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const long = x => parseISO(x).toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const has = new Set(S.txns.map(x => x.date));
   const minM = o.min ? (fa ? jalaliMonthOf(o.min) : o.min.slice(0, 7)) : "";
   const maxM = o.max ? (fa ? jalaliMonthOf(o.max) : o.max.slice(0, 7)) : "";
@@ -71,7 +71,7 @@ function calGrid(m, o) {
         '" aria-label="' + (has.has(d) ? TH("picker.dayEntries", { date: long(d) }) : esc(long(d))) + '"' +
         (d === t ? ' aria-current="date"' : "") + (o.sel && d === o.sel ? ' aria-pressed="true"' : "") +
         (off2 ? " disabled" : "") + ">" +
-        (fa ? new Intl.NumberFormat("fa-IR").format(dayNo) : dayNo) +
+        new Intl.NumberFormat(LOC.fmt, { useGrouping: false }).format(dayNo) +
         (has.has(d) ? '<i class="dt"></i>' : "") + "</button>";
       d = addDays(d, 1);
     }
@@ -367,7 +367,7 @@ function datePicker(el) {
   if (mn && ref < mn) ref = mn;
   DP = {
     id: el.id,
-    month: LOC.ui === "fa" ? jalaliMonthOf(ref) : ref.slice(0, 7),
+    month: jalaliCalendar() ? jalaliMonthOf(ref) : ref.slice(0, 7),
     sel: v,
     min: mn,
     max: mx,
@@ -800,6 +800,7 @@ function curCountries(c) {
     return (n && n !== r ? n + "|" : "") + REGIONS[r][0];
   });
 }
+const formCurrencyLabel = c => (c === "IRT" && LOC.ui === "fa" ? "تومان" : c);
 const curLabel = c => {
   const n = curName(c);
   return n ? c + " · " + n : c;
