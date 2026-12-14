@@ -70,9 +70,9 @@ function smBuckets() {
       out.push({
         s,
         e: addDays(s, 6),
-        x: parseISO(s).toLocaleDateString(DATE_LOC, { day: "numeric", month: "short" }),
+        x: parseISO(s).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" }),
         full: T("summary.weekOf", {
-          date: parseISO(s).toLocaleDateString(DATE_LOC, { day: "numeric", month: "short" }),
+          date: parseISO(s).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" }),
         }),
       });
     }
@@ -83,7 +83,7 @@ function smBuckets() {
       out.push({
         s: m + "-01",
         e: monthEnd(m),
-        x: capFirst(parseISO(m + "-01").toLocaleDateString(DATE_LOC, { month: "short" })),
+        x: capFirst(parseISO(m + "-01").toLocaleDateString(dateLocale(), { month: "short" })),
         full: capFirst(monthLabel(m)),
       });
     }
@@ -203,7 +203,7 @@ function smEntries(k) {
       return iso(w) === g.date
         ? clockTime(g.t.ts)
         : T("backup.when", {
-            day: w.toLocaleDateString(DATE_LOC, { day: "numeric", month: "short" }),
+            day: w.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" }),
             time: clockTime(g.t.ts),
           });
     };
@@ -520,7 +520,7 @@ function drawSmYear(el) {
       ? months
           .map((m, k) => {
             const v = vals[k],
-              label = capFirst(parseISO(m + "-01").toLocaleDateString(DATE_LOC, { month: "short" }));
+              label = capFirst(parseISO(m + "-01").toLocaleDateString(dateLocale(), { month: "short" }));
             return (
               '<div class="smcol' +
               (m === t.slice(0, 7) ? " on" : "") +
