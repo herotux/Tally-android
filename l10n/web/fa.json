@@ -901,5 +901,8 @@
   "cat.otherin": "سایر",
   "lang.name": "فارسی",
   "suggest.removeName": "حذف «{{name}}» از پیشنهادها",
-  "suggest.removed": "«{{name}}» از پیشنهادها حذف شد"
+  "suggest.removed": "«{{name}}» از پیشنهادها حذف شد",
+  "settings.calendar": "تقویم",
+  "settings.calendars.jalali": "شمسی",
+  "settings.calendars.gregorian": "میلادی"
 }
