@@ -15,6 +15,10 @@ function reportCategoryRows(kind, cur, start, end) {
       if (t.type === "income" && t.date >= start && t.date <= end && inCur(t, cur))
         values[t.cat || "income"] = (values[t.cat || "income"] || 0) + t.amount;
     });
+    loanParts().forEach(p => {
+      if (p.as === "income" && p.cur === cur && p.date >= start && p.date <= end)
+        values.income = (values.income || 0) + p.amount;
+    });
   }
   return Object.entries(values).map(([id, amount]) => [id, rnd(amount)]).filter(x => x[1] > 0).sort((a,b) => b[1]-a[1]);
 }
