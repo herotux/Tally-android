@@ -157,7 +157,7 @@ const daysBetween = (a, b) => Math.round((+parseISO(b) - +parseISO(a)) / 864e5);
 const monthDays = m => new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
 const monthEnd = m => m + "-" + pad(monthDays(m));
 /* a weekday's name in the phone's language, 0 = Sunday (2024-01-07 was one); style "narrow" (M) or "long" (Monday) */
-const weekdayName = (d, style) => parseISO(addDays("2024-01-07", d)).toLocaleDateString(DATE_LOC, { weekday: style });
+const weekdayName = (d, style) => parseISO(addDays("2024-01-07", d)).toLocaleDateString(dateLocale(), { weekday: style });
 /* amounts are kept to 3 decimals, the most any currency uses (dinars); "+ 0" turns −0 into 0 */
 const rnd = n => Math.round(n * 1000) / 1000 + 0;
 const iranianCurrencyConvert = (amount, from, to) => {
@@ -326,14 +326,27 @@ const gregorian = loc => {
     return loc.replace(/-u-.*$/, "") + "-u-ca-gregory";
   }
 };
-const DATE_LOC = (() => {
-  if (LOC.ui === "fa") return "fa-IR-u-ca-persian";
+/* The calendar is a user setting, independent of the interface language. Dates remain stored as Gregorian ISO days. */
+const jalaliCalendar = () => {
+  try {
+    return S.settings.calendar === "jalali";
+  } catch (e) {
+    return LOC.ui === "fa";
+  }
+};
+const dateLocale = () => {
+  if (jalaliCalendar()) return "fa-IR-u-ca-persian";
+  if (LOC.ui === "fa") return "fa-IR-u-ca-gregory";
   try {
     return gregorian(new Intl.DateTimeFormat(LOC.fmt).resolvedOptions().locale);
   } catch (e) {
     return undefined;
   }
-})();
+};
+const calendarYearLabel = year =>
+  jalaliCalendar()
+    ? jalaliYearLabel(year)
+    : new Intl.NumberFormat(LOC.fmt, { useGrouping: false }).format(year);
 function shiftMonth(m, d) {
   let [y, mo] = m.split("-").map(Number);
   mo += d;
@@ -350,11 +363,11 @@ function shiftMonth(m, d) {
 /* a date label standing on its own starts with a capital, as a heading does ("Июнь 2026 г.", "Lun. 15 juin") */
 const capFirst = s => (s ? s.charAt(0).toLocaleUpperCase(LOC.fmt) + s.slice(1) : s);
 function monthLabel(m, always) {
-  if (LOC.ui === "fa") { const [jy, jm] = m.split("-").map(Number); return jalaliMonthLabel(jy, jm); }
+  if (jalaliCalendar()) { const [jy, jm] = m.split("-").map(Number); return jalaliMonthLabel(jy, jm); }
   const [y, mo] = m.split("-").map(Number);
   const o = /** @type {Intl.DateTimeFormatOptions} */ ({ month: "long" });
   if (always || y !== new Date().getFullYear()) o.year = "numeric";
-  return new Date(y, mo - 1, 1).toLocaleDateString(DATE_LOC, o);
+  return new Date(y, mo - 1, 1).toLocaleDateString(dateLocale(), o);
 }
 /* a day at midnight UTC, for a formatter kept for long: it stays in the time zone it was made in, so a day in the
    phone's own would be named a day early after a flight east. Those formatters and their days are both in UTC. */
@@ -399,15 +412,18 @@ function jalaliYearRange(isoDate) {
   return [jalaliYearStart(y), addDays(jalaliYearStart(y + 1), -1)];
 }
 const JALALI_MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
-const jalaliMonthLabel = (year, month) => JALALI_MONTHS[month - 1] + " " + new Intl.NumberFormat("fa-IR").format(year);
-const jalaliYearLabel = year => new Intl.NumberFormat("fa-IR").format(year);
+const jalaliMonthLabel = (year, month) =>
+  JALALI_MONTHS[month - 1] + " " + new Intl.NumberFormat("fa-IR", { useGrouping: false }).format(year);
+const jalaliYearLabel = year => new Intl.NumberFormat("fa-IR", { useGrouping: false }).format(year);
 
 /* toLocaleDateString builds a formatter on every call (History calls this once per day shown): built once instead */
 const DAY_DTF = {};
 function dayLabel(d) {
   const x = utcDay(d),
-    y = x.getUTCFullYear() !== new Date().getFullYear() ? "y" : "n";
-  if (!DAY_DTF[y]) {
+    loc = dateLocale(),
+    y = x.getUTCFullYear() !== new Date().getFullYear() ? "y" : "n",
+    key = loc + "|" + y;
+  if (!DAY_DTF[key]) {
     const o = /** @type {Intl.DateTimeFormatOptions} */ ({
       weekday: "short",
       day: "numeric",
@@ -415,9 +431,9 @@ function dayLabel(d) {
       timeZone: "UTC",
     });
     if (y === "y") o.year = "numeric";
-    DAY_DTF[y] = new Intl.DateTimeFormat(DATE_LOC, o);
+    DAY_DTF[key] = new Intl.DateTimeFormat(loc, o);
   }
-  return isNaN(+x) ? "" : DAY_DTF[y].format(x); // no date (an open loan without a due day): nothing to write
+  return isNaN(+x) ? "" : DAY_DTF[key].format(x); // no date (an open loan without a due day): nothing to write
 }
 /* a day in full, with its year whichever it is: "Sun, Jun 14, 2026" */
 let FULL_DTF = null,
@@ -425,9 +441,9 @@ let FULL_DTF = null,
 function dayFull(d) {
   const x = utcDay(d);
   if (isNaN(+x)) return "";
-  if (FULL_KEY !== String(DATE_LOC)) {
-    FULL_KEY = String(DATE_LOC);
-    FULL_DTF = new Intl.DateTimeFormat(DATE_LOC, {
+  if (FULL_KEY !== String(dateLocale())) {
+    FULL_KEY = String(dateLocale());
+    FULL_DTF = new Intl.DateTimeFormat(dateLocale(), {
       weekday: "short",
       day: "numeric",
       month: "short",
@@ -447,9 +463,9 @@ function rangeLabel(a, b) {
     o = /** @type {Intl.DateTimeFormatOptions} */ ({ day: "numeric", month: "short" });
   if (s.getFullYear() !== y || e.getFullYear() !== y) o.year = "numeric";
   try {
-    return new Intl.DateTimeFormat(DATE_LOC, o).formatRange(s, e);
+    return new Intl.DateTimeFormat(dateLocale(), o).formatRange(s, e);
   } catch (x) {
-    return s.toLocaleDateString(DATE_LOC, o) + " – " + e.toLocaleDateString(DATE_LOC, o);
+    return s.toLocaleDateString(dateLocale(), o) + " – " + e.toLocaleDateString(dateLocale(), o);
   }
 }
 /* Amount fields write numbers the phone's way: "1,234.5" (en), "1.234,5" (de), "1 234,5" (fr), "1’234.5" (de-CH),
@@ -514,11 +530,14 @@ function amtCanon(s) {
   }
   return NUMSEP.dec === "." ? out.replace(/,/g, "") : out; // an old-style "1,250" where commas aren't the phone's
 }
+/* Persian forms show Persian digits; latinDigits() accepts them on the way back in. */
+const localDigits = value =>
+  LOC.ui === "fa" ? String(value).replace(/\\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]) : String(value);
 /* canonical → field text: "1234567.891" → "1,234,567.891" (or "1.234.567,891", …) in every number of the text */
 function groupDigits(s) {
   return String(s ?? "").replace(/\d+(?:\.\d*)?|\.\d*/g, n => {
     const [i, f] = n.split(".");
-    return groupInt(i) + (f != null ? NUMSEP.dec + f : "");
+    return localDigits(groupInt(i) + (f != null ? NUMSEP.dec + f : ""));
   });
 }
 /* Amount inputs (every input[inputmode=decimal]) regroup their digits as you type, keeping the caret beside the same
@@ -671,7 +690,7 @@ function monthDay(d) {
   const x = parseISO(d),
     o = /** @type {Intl.DateTimeFormatOptions} */ ({ day: "numeric", month: "short" });
   if (x.getFullYear() !== new Date().getFullYear()) o.year = "numeric";
-  return x.toLocaleDateString(DATE_LOC, o);
+  return x.toLocaleDateString(dateLocale(), o);
 }
 /* the time of day of timestamp ts (when an entry was written down), written as every time is (timeLabel: 09:05 or
    9:05 AM, on the clock Settings → Region chose) */
