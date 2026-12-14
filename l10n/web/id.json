@@ -630,7 +630,12 @@
     "version": "Versi {{version}}",
     "by": "Oleh {{name}}",
     "source": "Kode sumber di GitHub",
-    "language": "Bahasa"
+    "language": "Bahasa",
+    "calendar": "Kalender",
+    "calendars": {
+      "jalali": "Kalender Jalali",
+      "gregorian": "Kalender Gregorian"
+    }
   },
   "privacy": {
     "title": "Privasi",
