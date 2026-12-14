@@ -888,7 +888,7 @@ function balBar(b, n) {
     ) +
     '"><span class="l" aria-hidden="true">' +
     esc(entries) +
-    ic("right") +
+    ic(LOC.ui === "fa" ? "left" : "right") +
     '</span><span class="bt' +
     (one ? " one" : "") +
     '" aria-hidden="true"><span class="bcap">' +
@@ -1159,7 +1159,7 @@ function txOpenView(t, inLoan) {
       "<span>" +
       (iso(w) !== t.date
         ? TH("tx.addedOn", {
-            date: { html: "<b>" + esc(w.toLocaleDateString(DATE_LOC, { day: "numeric", month: "short" })) + "</b>" },
+            date: { html: "<b>" + esc(w.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })) + "</b>" },
             time: { html: time },
           })
         : TH(isMoved(t) ? "tx.movedAt" : "tx.addedAt", { time: { html: time } })) +
@@ -1571,6 +1571,18 @@ function settingsView() {
     "</span>" +
     ic("down") +
     '</button><div class="lbl set">' +
+    TH("settings.calendar") +
+    "</div>" +
+    seg(
+      "calendar",
+      S.settings.calendar,
+      [
+        ["jalali", T("settings.calendars.jalali")],
+        ["gregorian", T("settings.calendars.gregorian")],
+      ],
+      T("settings.calendar")
+    ) +
+    '<div class="lbl set">' +
     TH("settings.opensOn") +
     "</div>" +
     seg(
