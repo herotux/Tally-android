@@ -611,7 +611,7 @@ function pickAccount(id) {
   F.account = id;
   setPressed("f-acc", id);
   const c = $("#amt-cur");
-  if (c) c.textContent = acc(id).currency;
+  if (c) c.textContent = formCurrencyLabel(acc(id).currency);
   if (F.kind === "loanf") {
     const ml = F.merge && loan(F.merge);
     if (!ml || loanInfo(ml).cur !== acc(id).currency) personMatch(); // the name's tab in this account's currency
@@ -959,10 +959,10 @@ function trSync() {
       b.setAttribute("aria-pressed", b.dataset.v === F.to);
       b.disabled = b.dataset.v === F.from;
     });
-  $("#tr-cur").textContent = fa ? fa.currency : "";
+  $("#tr-cur").textContent = fa ? formCurrencyLabel(fa.currency) : "";
   if (!diff && CALC && CALC.id === "f-toamt") calcClose(CALC.id, calcToggleBtn(CALC.id)); // its field goes
   $("#recv-wrap").hidden = !diff;
-  $("#tr-tocur").textContent = ta ? ta.currency : "";
+  $("#tr-tocur").textContent = ta ? formCurrencyLabel(ta.currency) : "";
   /* (cur: until every language drops the code from the text, now before the field) */
   if (diff) $("#recv-lbl").innerHTML = TH("transfer.arrived", { account: { html: accTag(ta) }, cur: ta.currency });
   addOnCur($("#sheet"), fa ? fa.currency : "");
