@@ -22,6 +22,7 @@ function blank() {
       /* the main currency, chosen when the notebook starts ("" until then); weeks start on Monday (0 = Sunday) and
          times show as 24-hour (ISO 8601) until changed in Settings → Region */
       cur: "",
+      calendar: LOC.ui === "fa" ? "jalali" : "gregorian",
       week: 1,
       clock: "24",
       home: "day", // what Home opens on: "day" (today), "month" (this month) or "year" (this year)
@@ -151,6 +152,7 @@ function migrate(o) {
     const accs = Array.isArray(o.accounts) ? o.accounts.filter(a => a && a.id) : [];
     s.settings.cur = accs.map(a => str(a.currency).trim().toUpperCase()).find(isCur) || (accs.length ? "USD" : "");
   }
+  if (!["jalali", "gregorian"].includes(s.settings.calendar)) s.settings.calendar = LOC.ui === "fa" ? "jalali" : "gregorian";
   s.settings.week = Number.isInteger(os.week) && os.week >= 0 && os.week <= 6 ? os.week : 1;
   if (!["day", "month", "year"].includes(s.settings.home)) s.settings.home = "day";
   /* saves from before the Time format setting keep what the phone showed them */
