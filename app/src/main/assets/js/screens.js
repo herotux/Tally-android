@@ -888,7 +888,7 @@ function balBar(b, n) {
     ) +
     '"><span class="l" aria-hidden="true">' +
     esc(entries) +
-    ic(LOC.ui === "fa" ? "left" : "right") +
+    (LOC.ui === "fa" ? ic("left") : ic("right")) +
     '</span><span class="bt' +
     (one ? " one" : "") +
     '" aria-hidden="true"><span class="bcap">' +
