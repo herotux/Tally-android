@@ -678,7 +678,12 @@
     "version": "Версия {{version}}",
     "by": "Автор: {{name}}",
     "source": "Исходный код на GitHub",
-    "language": "Язык"
+    "language": "Язык",
+    "calendar": "Календарь",
+    "calendars": {
+      "jalali": "Джалялийский календарь",
+      "gregorian": "Григорианский календарь"
+    }
   },
   "privacy": {
     "title": "Конфиденциальность",
