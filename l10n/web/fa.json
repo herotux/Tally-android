@@ -904,5 +904,14 @@
   "suggest.removed": "«{{name}}» از پیشنهادها حذف شد",
   "settings.calendar": "تقویم",
   "settings.calendars.jalali": "شمسی",
-  "settings.calendars.gregorian": "میلادی"
+  "settings.calendars.gregorian": "میلادی",
+  "reports.title": "گزارش‌ها",
+  "reports.income": "درآمد",
+  "reports.expense": "هزینه",
+  "reports.net": "خالص جریان مالی",
+  "reports.expenseBreakdown": "هزینه‌ها بر اساس دسته",
+  "reports.incomeBreakdown": "درآمدها بر اساس دسته",
+  "reports.noData": "در این بازه داده‌ای برای نمایش وجود ندارد",
+  "reports.period": "بازه گزارش",
+  "reports.currency": "واحد پول"
 }
