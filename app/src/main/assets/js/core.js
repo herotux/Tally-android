@@ -532,7 +532,7 @@ function amtCanon(s) {
 }
 /* Persian forms show Persian digits; latinDigits() accepts them on the way back in. */
 const localDigits = value =>
-  LOC.ui === "fa" ? String(value).replace(/\\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]) : String(value);
+  LOC.ui === "fa" ? String(value).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]) : String(value);
 /* canonical → field text: "1234567.891" → "1,234,567.891" (or "1.234.567,891", …) in every number of the text */
 function groupDigits(s) {
   return String(s ?? "").replace(/\d+(?:\.\d*)?|\.\d*/g, n => {
