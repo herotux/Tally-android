@@ -4375,3 +4375,23 @@ html[lang="fa"] .field > span,
 html[lang="fa"] .lbl {
   text-align: right;
 }
+
+
+/* Reports: compact financial overview, responsive on phones and larger screens. */
+.report-period { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 12px; }
+.report-period .btn { flex:none; }
+.report-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:10px 0 16px; }
+.report-card { min-width:0; border-radius:20px; padding:14px; background:var(--surface-high); }
+.report-card.primary { background:var(--primary-container); color:var(--on-primary-container); }
+.report-card .t { font-size:.82rem; opacity:.82; }
+.report-card .v { margin-top:6px; font-size:1.22rem; font-weight:700; overflow-wrap:anywhere; }
+.report-card .s { margin-top:4px; font-size:.76rem; color:var(--on-surface-variant); }
+.report-bars { display:flex; flex-direction:column; gap:12px; padding:4px 0 12px; }
+.report-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 12px; align-items:center; }
+.report-row .name { min-width:0; display:flex; align-items:center; gap:8px; overflow-wrap:anywhere; }
+.report-row .amount { font-size:.88rem; font-weight:600; white-space:nowrap; }
+.report-row .track { grid-column:1/-1; height:8px; border-radius:8px; overflow:hidden; background:var(--surface-highest); }
+.report-row .fill { height:100%; border-radius:8px; background:var(--spent); }
+.report-row.income .fill { background:var(--received); }
+.report-note { color:var(--on-surface-variant); font-size:.82rem; padding:8px 2px 14px; }
+@media(min-width:600px){ .report-grid{grid-template-columns:repeat(3,minmax(0,1fr));} }
