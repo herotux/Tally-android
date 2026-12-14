@@ -571,7 +571,7 @@ document.addEventListener(
         curPicker(F.cur, c => {
           if (F && F.kind === "accf") {
             F.cur = c;
-            $("#f-cur span").textContent = c;
+            $("#f-cur span").textContent = formCurrencyLabel(c);
           }
         });
         break;
