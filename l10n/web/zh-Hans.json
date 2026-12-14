@@ -630,7 +630,12 @@
     "version": "版本 {{version}}",
     "by": "作者：{{name}}",
     "source": "GitHub 上的源代码",
-    "language": "语言"
+    "language": "语言",
+    "calendar": "日历",
+    "calendars": {
+      "jalali": "波斯历",
+      "gregorian": "公历"
+    }
   },
   "privacy": {
     "title": "隐私",
