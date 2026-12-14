@@ -49,9 +49,9 @@ function range(p = V) {
   if (p.period === "all") return ["0000-01-01", "9999-12-31"];
   if (p.period === "day") return [a, a];
   if (p.period === "range") return [p.rs, p.re];
-  if (p.period === "year") return LOC.ui === "fa" ? jalaliYearRange(a) : [a.slice(0, 4) + "-01-01", a.slice(0, 4) + "-12-31"];
-  const m = LOC.ui === "fa" ? jalaliMonthOf(a) : a.slice(0, 7);
-  if (LOC.ui === "fa") {
+  if (p.period === "year") return jalaliCalendar() ? jalaliYearRange(a) : [a.slice(0, 4) + "-01-01", a.slice(0, 4) + "-12-31"];
+  const m = jalaliCalendar() ? jalaliMonthOf(a) : a.slice(0, 7);
+  if (jalaliCalendar()) {
     const [y, mo] = m.split("-").map(Number), start = jalaliMonthStart(y, mo);
     return [start, addDays(start, jalaliMonthDays(y, mo) - 1)];
   }
@@ -66,9 +66,9 @@ function periodText(p) {
   if (p.period === "all") return T("history.allTime");
   if (p.period === "day") return dayName(p.anchor);
   if (p.period === "range") return s === e ? dayName(s) : rangeLabel(s, e);
-  if (p.period === "year") return LOC.ui === "fa" ? jalaliYearLabel(jalaliParts(p.anchor).year) : p.anchor.slice(0, 4);
-  const m = LOC.ui === "fa" ? jalaliMonthOf(p.anchor) : p.anchor.slice(0, 7);
-  if (LOC.ui === "fa") return jalaliMonthLabel(...m.split("-").map(Number));
+  if (p.period === "year") return jalaliCalendar() ? jalaliYearLabel(jalaliParts(p.anchor).year) : p.anchor.slice(0, 4);
+  const m = jalaliCalendar() ? jalaliMonthOf(p.anchor) : p.anchor.slice(0, 7);
+  if (jalaliCalendar()) return jalaliMonthLabel(...m.split("-").map(Number));
   if (p === HP || m.slice(0, 4) === t.slice(0, 4)) return monthLabel(m, p === HP);
   return parseISO(m + "-01").toLocaleDateString(DATE_LOC, { month: "short", year: "numeric" });
 }
@@ -84,8 +84,8 @@ function shiftPeriod(n) {
       p.rs = addDays(p.re, 1 - len);
     }
     return;
-  } else if (p.period === "year") p.anchor = LOC.ui === "fa" ? jalaliYearStart(jalaliParts(p.anchor).year + n) : +p.anchor.slice(0, 4) + n + "-01-01";
-  else if (LOC.ui === "fa") { const [y, m] = shiftMonth(jalaliMonthOf(p.anchor), n).split("-").map(Number); p.anchor = jalaliMonthStart(y, m); }
+  } else if (p.period === "year") p.anchor = jalaliCalendar() ? jalaliYearStart(jalaliParts(p.anchor).year + n) : +p.anchor.slice(0, 4) + n + "-01-01";
+  else if (jalaliCalendar()) { const [y, m] = shiftMonth(jalaliMonthOf(p.anchor), n).split("-").map(Number); p.anchor = jalaliMonthStart(y, m); }
   else p.anchor = shiftMonth(p.anchor.slice(0, 7), n) + "-01";
   if (p.anchor > today()) p.anchor = today();
 }
@@ -123,8 +123,8 @@ function catchUpToday() {
     V.re = t;
   }
   /* History likewise (all time stays): its year, its month, its day, or a range that ended today */
-  if (HP.period === "year" && (LOC.ui === "fa" ? jalaliParts(HP.anchor).year === jalaliParts(was).year : HP.anchor.slice(0, 4) === was.slice(0, 4))) HP.anchor = t;
-  else if (HP.period === "month" && (LOC.ui === "fa" ? jalaliMonthOf(HP.anchor) === jalaliMonthOf(was) : HP.anchor.slice(0, 7) === was.slice(0, 7))) HP.anchor = t;
+  if (HP.period === "year" && (jalaliCalendar() ? jalaliParts(HP.anchor).year === jalaliParts(was).year : HP.anchor.slice(0, 4) === was.slice(0, 4))) HP.anchor = t;
+  else if (HP.period === "month" && (jalaliCalendar() ? jalaliMonthOf(HP.anchor) === jalaliMonthOf(was) : HP.anchor.slice(0, 7) === was.slice(0, 7))) HP.anchor = t;
   else if (HP.period === "day" && HP.anchor === was) HP.anchor = t;
   else if (HP.period === "range" && HP.re === was) {
     HP.rs = addDays(HP.rs, daysBetween(was, t));
@@ -166,8 +166,8 @@ function periodTxns() {
 let PD = /** @type {any} */ (null); // the period dialog while it is open
 function periodDialog(p) {
   const ref = p.period === "range" ? p.re : p.anchor,
-    rp = LOC.ui === "fa" ? jalaliParts(ref) : { year: +ref.slice(0, 4), month: +ref.slice(5, 7) },
-    now = LOC.ui === "fa" ? jalaliParts(today()).year : +today().slice(0, 4);
+    rp = jalaliCalendar() ? jalaliParts(ref) : { year: +ref.slice(0, 4), month: +ref.slice(5, 7) },
+    now = jalaliCalendar() ? jalaliParts(today()).year : +today().slice(0, 4);
   PD = { p, tab: p.period === "all" ? "month" : p.period, month: rp.year + "-" + pad(rp.month), year: rp.year, pick: null };
   PD.yEnd = now - Math.floor(Math.max(0, now - PD.year) / 12) * 12;
   $("#pop").innerHTML =
@@ -183,8 +183,8 @@ function drawPd() {
   const el = $("#pd");
   if (!el) return;
   const t = today(),
-    tm = LOC.ui === "fa" ? jalaliMonthOf(t) : t.slice(0, 7),
-    currentYear = LOC.ui === "fa" ? jalaliParts(t).year : +t.slice(0, 4);
+    tm = jalaliCalendar() ? jalaliMonthOf(t) : t.slice(0, 7),
+    currentYear = jalaliCalendar() ? jalaliParts(t).year : +t.slice(0, 4);
   let h =
     '<div class="seg">' +
     ["day", "range", "month", "year"]
@@ -207,7 +207,7 @@ function drawPd() {
       '">' +
       ic("left") +
       "</button><b>" +
-      (LOC.ui === "fa" ? jalaliYearLabel(PD.year) : PD.year) +
+      (jalaliCalendar() ? jalaliYearLabel(PD.year) : PD.year) +
       '</b><button class="icon" data-act="pd-year" data-v="1" aria-label="' +
       TH("period.nextYear") +
       '"' +
@@ -219,7 +219,7 @@ function drawPd() {
       '<div class="mgrid">' +
       Array.from({ length: 12 }, (_, i) => {
         const m = PD.year + "-" + pad(i + 1);
-        const cls = [PD.p.period === "month" && (LOC.ui === "fa" ? jalaliMonthOf(PD.p.anchor) : PD.p.anchor.slice(0, 7)) === m ? "sel" : "", m === tm ? "now" : ""]
+        const cls = [PD.p.period === "month" && (jalaliCalendar() ? jalaliMonthOf(PD.p.anchor) : PD.p.anchor.slice(0, 7)) === m ? "sel" : "", m === tm ? "now" : ""]
           .join(" ")
           .trim();
         return (
@@ -230,7 +230,7 @@ function drawPd() {
           '"' +
           (m > tm ? " disabled" : "") +
           ">" +
-          esc(LOC.ui === "fa" ? JALALI_MONTHS[i] : capFirst(new Date(PD.year, i, 1).toLocaleDateString(DATE_LOC, { month: "short" }))) +
+          esc(jalaliCalendar() ? JALALI_MONTHS[i] : capFirst(new Date(PD.year, i, 1).toLocaleDateString(DATE_LOC, { month: "short" }))) +
           "</button>"
         );
       }).join("") +
@@ -238,16 +238,16 @@ function drawPd() {
   } else if (PD.tab === "year") {
     /* 12 years like the month grid: this one ringed, the one shown picked, years with nothing written down faded */
     const now = currentYear,
-      used = new Set(S.txns.map(x => LOC.ui === "fa" ? jalaliParts(x.date).year : +x.date.slice(0, 4)));
+      used = new Set(S.txns.map(x => jalaliCalendar() ? jalaliParts(x.date).year : +x.date.slice(0, 4)));
     h +=
       '<div class="cal-h"><button class="icon" data-act="pd-years" data-v="-12" aria-label="' +
       TH("period.earlierYears") +
       '">' +
       ic("left") +
       "</button><b>" +
-      (LOC.ui === "fa" ? jalaliYearLabel(PD.yEnd - 11) : PD.yEnd - 11) +
+      calendarYearLabel(PD.yEnd - 11) +
       " – " +
-      (LOC.ui === "fa" ? jalaliYearLabel(PD.yEnd) : PD.yEnd) +
+      calendarYearLabel(PD.yEnd) +
       '</b><button class="icon" data-act="pd-years" data-v="12" aria-label="' +
       TH("period.laterYears") +
       '"' +
@@ -259,7 +259,7 @@ function drawPd() {
       Array.from({ length: 12 }, (_, i) => {
         const y = PD.yEnd - 11 + i,
           cls = [
-            PD.p.period === "year" && (LOC.ui === "fa" ? jalaliParts(PD.p.anchor).year : +PD.p.anchor.slice(0, 4)) === y ? "sel" : "",
+            PD.p.period === "year" && (jalaliCalendar() ? jalaliParts(PD.p.anchor).year : +PD.p.anchor.slice(0, 4)) === y ? "sel" : "",
             y === now ? "now" : "",
             used.has(y) ? "" : "dim",
           ]
@@ -273,7 +273,7 @@ function drawPd() {
           '"' +
           (y > now ? " disabled" : "") +
           ">" +
-          y +
+          calendarYearLabel(y) +
           "</button>"
         );
       }).join("") +
