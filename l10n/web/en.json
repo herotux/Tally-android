@@ -1064,5 +1064,16 @@
   "suggest": {
     "removeName": "Remove “{{name}}” from suggestions",
     "removed": "Removed “{{name}}” from suggestions"
+  },
+  "reports": {
+    "title": "Reports",
+    "income": "Income",
+    "expense": "Spending",
+    "net": "Net cash flow",
+    "expenseBreakdown": "Spending by category",
+    "incomeBreakdown": "Income by category",
+    "noData": "Nothing to show in this period",
+    "period": "Report period",
+    "currency": "Currency"
   }
 }
