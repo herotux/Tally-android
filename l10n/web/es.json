@@ -662,7 +662,12 @@
     "version": "Versión {{version}}",
     "by": "Por {{name}}",
     "source": "Código en GitHub",
-    "language": "Idioma"
+    "language": "Idioma",
+    "calendar": "Calendario",
+    "calendars": {
+      "jalali": "Calendario jalalí",
+      "gregorian": "Calendario gregoriano"
+    }
   },
   "privacy": {
     "title": "Privacidad",
