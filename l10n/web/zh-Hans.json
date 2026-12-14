@@ -1029,5 +1029,16 @@
   "suggest": {
     "removeName": "从建议中移除“{{name}}”",
     "removed": "已从建议中移除“{{name}}”"
+  },
+  "reports": {
+    "title": "报表",
+    "income": "收入",
+    "expense": "支出",
+    "net": "净现金流",
+    "expenseBreakdown": "按类别划分的支出",
+    "incomeBreakdown": "按类别划分的收入",
+    "noData": "此时间段没有数据",
+    "period": "报表期间",
+    "currency": "货币"
   }
 }
