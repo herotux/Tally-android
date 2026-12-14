@@ -51,16 +51,16 @@ function assetForm(id) {
     '<div class="row"><div class="field"><span>' +
     TH("common.currency") +
     '</span><button class="fieldbtn" id="f-cur" data-act="pick-assetcur"><span>' +
-    esc(x.currency) +
+    esc(formCurrencyLabel(x.currency)) +
     "</span>" +
     ic("down") +
     "</button></div>" +
     '<label class="field"><span>' +
     TH("asset.worth") +
     '</span><input id="f-aval" inputmode="decimal" autocomplete="off" value="' +
-    esc(keep ? "" : x.value) +
+    esc(keep ? "" : groupDigits(String(x.value))) +
     '" placeholder="' +
-    (keep ? HIDE_DOTS : "0") +
+    (keep ? HIDE_DOTS : localDigits("0")) +
     '"></label></div>';
   h +=
     '<div class="gap"></div><div class="gap"></div><button class="btn" data-act="asset-save">' +
