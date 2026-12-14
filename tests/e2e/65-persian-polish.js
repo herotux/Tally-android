@@ -27,6 +27,7 @@ const ok = (condition, message) => {
   ok(initial.year === "۱۴۰۵" && !/[٬,]/.test(initial.year), "Jalali year is not grouped: " + initial.year);
   ok(/[۰-۹]/.test(initial.digits) && !/[0-9]/.test(initial.digits), "amount fields use Persian digits: " + initial.digits);
   ok(initial.form.includes("تومان") && /[۰-۹]/.test(initial.form), "IRT amount field says تومان and uses Persian digits");
+  ok(initial.form.includes('placeholder="۰"'), "amount placeholders use Persian zero");
 
   await page.evaluate(() => {
     V.screen = "settings";
@@ -46,6 +47,19 @@ const ok = (condition, message) => {
   await page.click('[data-act="calendar"][data-v="jalali"]');
   const back = await page.evaluate(() => ({ selected: S.settings.calendar, locale: dateLocale() }));
   ok(back.selected === "jalali" && back.locale === "fa-IR-u-ca-persian", "switching back restores the Jalali calendar");
+  const years = await page.evaluate(() => {
+    V.period = "year";
+    V.anchor = today();
+    periodDialog(V);
+    PD.tab = "year";
+    pdRender();
+    return {
+      header: $("#pd .cal-h b").textContent,
+      items: [...document.querySelectorAll('#pd [data-act="pd-yr"]')].map(b => b.textContent),
+    };
+  });
+  ok(!/[٬,]/.test(years.header) && years.items.every(y => !/[٬,]/.test(y)), "date picker years never use amount grouping: " + years.header);
+  await page.evaluate(() => closePop());
 
   const ui = await page.evaluate(() => {
     const text = document.createElement("input");
