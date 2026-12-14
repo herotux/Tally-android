@@ -1317,7 +1317,7 @@ function accForm(id, then, type) {
     '<div class="row"><div class="field"><span>' +
     TH("common.currency") +
     '</span><button class="fieldbtn" id="f-cur" data-act="pick-acccur"' +
-    (used ? ' aria-label="' + TH("account.curLockedAria", { currency: a.currency }) + '" disabled' : "") +
+    (used ? ' aria-label="' + TH("account.curLockedAria", { currency: formCurrencyLabel(a.currency) }) + '" disabled' : "") +
     "><span>" +
     esc(formCurrencyLabel(a.currency)) +
     "</span>" +
