@@ -76,6 +76,10 @@ document.addEventListener(
         }
         scrollTo(0, 0);
         break;
+      case "report-cur":
+        V.cur = v;
+        render();
+        break;
       case "tab":
         V.screen = v;
         FLIP = v;
