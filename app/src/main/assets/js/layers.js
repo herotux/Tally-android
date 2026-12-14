@@ -802,6 +802,7 @@ function curCountries(c) {
 }
 const formCurrencyLabel = c => (c === "IRT" && LOC.ui === "fa" ? "تومان" : c);
 const curLabel = c => {
+  if (c === "IRT" && LOC.ui === "fa") return "تومان";
   const n = curName(c);
   return n ? c + " · " + n : c;
 };
