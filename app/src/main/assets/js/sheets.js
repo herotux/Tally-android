@@ -675,11 +675,11 @@ function addOnCard(rows, cur, o = {}) {
       '">' +
       TH(k.label) +
       '</span><div class="aov"><span class="aocur">' +
-      esc(cur) +
+      esc(formCurrencyLabel(cur)) +
       '</span><span class="amtbox"><input id="' +
       id +
-      '" inputmode="decimal" autocomplete="off" placeholder="0" value="' +
-      esc(r.value || "") +
+      '" inputmode="decimal" autocomplete="off" placeholder="' + localDigits("0") + '" value="' +
+      esc(groupDigits(amtCanon(r.value || ""))) +
       '" aria-labelledby="' +
       lid +
       '"><span class="caretmirror" id="cm-' +
@@ -757,7 +757,7 @@ const keptAmt = (n, cur) => (n != null && shown(n, cur) > 0 ? n : 0);
 const addOnKept = (sc, cur) =>
   Object.fromEntries(Object.entries(addOnTexts(sc)).map(([k, v]) => [k, keptAmt(evalAmt(v), cur)]));
 /* the currency code before every figure in the card follows the account */
-const addOnCur = (sc, cur) => sc.querySelectorAll(".aocard .aocur").forEach(e => (e.textContent = cur));
+const addOnCur = (sc, cur) => sc.querySelectorAll(".aocard .aocur").forEach(e => (e.textContent = formCurrencyLabel(cur)));
 /* opens or closes one row: the card shows while a row is open, a closed row's button comes back under it (never a row
    marked once; none while a row is open, on a card for one add-on) */
 function addOnShow(sc, kind, on) {
@@ -1319,16 +1319,16 @@ function accForm(id, then, type) {
     '</span><button class="fieldbtn" id="f-cur" data-act="pick-acccur"' +
     (used ? ' aria-label="' + TH("account.curLockedAria", { currency: a.currency }) + '" disabled' : "") +
     "><span>" +
-    esc(a.currency) +
+    esc(formCurrencyLabel(a.currency)) +
     "</span>" +
     (used ? ic("lock") : ic("down")) +
     "</button></div>" +
     '<label class="field"><span id="f-open-l">' +
     TH(openLabel(a.type)) +
     '</span><input id="f-open" inputmode="decimal" autocomplete="off" value="' +
-    esc(typedOpen) +
+    esc(typedOpen === "" ? "" : groupDigits(String(typedOpen))) +
     '" placeholder="' +
-    (keep ? HIDE_DOTS : "0") +
+    (keep ? HIDE_DOTS : localDigits("0")) +
     '"></label></div>';
   const hint = openHint(a.type);
   h += '<p class="hint" id="f-open-h"' + (hint ? ">" + TH(hint) : " hidden>") + "</p>";
