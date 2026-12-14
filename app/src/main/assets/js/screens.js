@@ -172,6 +172,7 @@ function drawScreen() {
     histWatch();
   } else if (V.screen === "assets") app.innerHTML = assetsView();
   else if (V.screen === "liabs") app.innerHTML = liabsView();
+  else if (V.screen === "reports") app.innerHTML = reportsView();
   else if (V.screen === "settings") {
     app.innerHTML = settingsView();
     fitWeekSeg();
