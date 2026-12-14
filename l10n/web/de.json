@@ -1064,5 +1064,16 @@
   "suggest": {
     "removeName": "„{{name}}“ aus den Vorschlägen entfernen",
     "removed": "„{{name}}“ aus den Vorschlägen entfernt"
+  },
+  "reports": {
+    "title": "Berichte",
+    "income": "Einnahmen",
+    "expense": "Ausgaben",
+    "net": "Netto-Cashflow",
+    "expenseBreakdown": "Ausgaben nach Kategorie",
+    "incomeBreakdown": "Einnahmen nach Kategorie",
+    "noData": "Keine Daten in diesem Zeitraum",
+    "period": "Berichtszeitraum",
+    "currency": "Währung"
   }
 }
