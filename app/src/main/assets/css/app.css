@@ -4345,6 +4345,33 @@ body.land .hmon .hcol {
   color: var(--on-secondary-container);
 }
 
-/* Persian interface: right-to-left layout with the locally bundled Vazirmatn font. */
-html[lang="fa"] body { direction: rtl; font-family: "Vazirmatn", "Onest", sans-serif; }
-html[lang="fa"] input, html[lang="fa"] button { font-family: "Vazirmatn", "Onest", sans-serif; }
+/* Persian interface: right-to-left layout, form hints and fields, with the locally bundled Vazirmatn font. */
+html[lang="fa"] body {
+  direction: rtl;
+  font-family: "Vazirmatn", "Onest", sans-serif;
+}
+html[lang="fa"] input,
+html[lang="fa"] button,
+html[lang="fa"] textarea,
+html[lang="fa"] select {
+  font-family: "Vazirmatn", "Onest", sans-serif;
+}
+html[lang="fa"] input:not([inputmode="decimal"]),
+html[lang="fa"] textarea,
+html[lang="fa"] select {
+  direction: rtl;
+  text-align: right;
+}
+html[lang="fa"] input::placeholder,
+html[lang="fa"] textarea::placeholder {
+  text-align: right;
+}
+html[lang="fa"] input[inputmode="decimal"] {
+  direction: ltr;
+  text-align: right;
+}
+html[lang="fa"] .hint,
+html[lang="fa"] .field > span,
+html[lang="fa"] .lbl {
+  text-align: right;
+}
