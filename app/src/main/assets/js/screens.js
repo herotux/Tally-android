@@ -484,6 +484,7 @@ function moreMenu(btn) {
     '<div class="pop" data-act="pop-bg"><div class="hmenu" role="dialog" aria-modal="true" aria-label="' +
     TH("privacy.more") +
     '">' +
+    item("reports", "chart", "reports.title") +
     item("history", "history", "common.history") +
     item("settings", "settings", "settings.title") +
     "</div></div>";
