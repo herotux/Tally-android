@@ -646,7 +646,12 @@
     "version": "Sürüm {{version}}",
     "by": "Geliştiren: {{name}}",
     "source": "GitHub’da kaynak kodu",
-    "language": "Dil"
+    "language": "Dil",
+    "calendar": "Takvim",
+    "calendars": {
+      "jalali": "Celâlî takvimi",
+      "gregorian": "Miladi takvim"
+    }
   },
   "privacy": {
     "title": "Gizlilik",
