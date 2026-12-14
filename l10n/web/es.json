@@ -1099,5 +1099,16 @@
   "suggest": {
     "removeName": "Quitar “{{name}}” de las sugerencias",
     "removed": "“{{name}}” quitado de las sugerencias"
+  },
+  "reports": {
+    "title": "Informes",
+    "income": "Ingresos",
+    "expense": "Gastos",
+    "net": "Flujo neto de efectivo",
+    "expenseBreakdown": "Gastos por categoría",
+    "incomeBreakdown": "Ingresos por categoría",
+    "noData": "No hay datos en este período",
+    "period": "Período del informe",
+    "currency": "Moneda"
   }
 }
