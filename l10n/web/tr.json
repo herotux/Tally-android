@@ -1064,5 +1064,16 @@
   "suggest": {
     "removeName": "“{{name}}” adını önerilerden kaldır",
     "removed": "“{{name}}” önerilerden kaldırıldı"
+  },
+  "reports": {
+    "title": "Raporlar",
+    "income": "Gelir",
+    "expense": "Gider",
+    "net": "Net nakit akışı",
+    "expenseBreakdown": "Kategoriye göre giderler",
+    "incomeBreakdown": "Kategoriye göre gelirler",
+    "noData": "Bu dönemde gösterilecek veri yok",
+    "period": "Rapor dönemi",
+    "currency": "Para birimi"
   }
 }
