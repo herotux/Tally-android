@@ -1029,5 +1029,16 @@
   "suggest": {
     "removeName": "Hapus “{{name}}” dari saran",
     "removed": "“{{name}}” dihapus dari saran"
+  },
+  "reports": {
+    "title": "Laporan",
+    "income": "Pemasukan",
+    "expense": "Pengeluaran",
+    "net": "Arus kas bersih",
+    "expenseBreakdown": "Pengeluaran menurut kategori",
+    "incomeBreakdown": "Pemasukan menurut kategori",
+    "noData": "Tidak ada data pada periode ini",
+    "period": "Periode laporan",
+    "currency": "Mata uang"
   }
 }
