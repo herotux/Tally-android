@@ -207,7 +207,7 @@ function drawPd() {
       '">' +
       ic("left") +
       "</button><b>" +
-      (jalaliCalendar() ? jalaliYearLabel(PD.year) : PD.year) +
+      calendarYearLabel(PD.year) +
       '</b><button class="icon" data-act="pd-year" data-v="1" aria-label="' +
       TH("period.nextYear") +
       '"' +
@@ -230,7 +230,7 @@ function drawPd() {
           '"' +
           (m > tm ? " disabled" : "") +
           ">" +
-          esc(jalaliCalendar() ? JALALI_MONTHS[i] : capFirst(new Date(PD.year, i, 1).toLocaleDateString(DATE_LOC, { month: "short" }))) +
+          esc(jalaliCalendar() ? JALALI_MONTHS[i] : capFirst(new Date(PD.year, i, 1).toLocaleDateString(dateLocale(), { month: "short" }))) +
           "</button>"
         );
       }).join("") +
