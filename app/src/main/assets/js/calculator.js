@@ -44,7 +44,7 @@ const calcPanelHtml = id =>
       '"' +
       (k === "." ? ' aria-label="' + TH("calc.decimal") + '"' : "") +
       ">" +
-      esc(k === "." ? NUMSEP.dec : k) + // the phone's decimal separator
+      esc(localDigits(k === "." ? NUMSEP.dec : k)) + // the phone's decimal separator
       "</button>"
   ).join("") +
   "</div>";
@@ -56,14 +56,14 @@ function amtField(id, cur, val, o = {}) {
     '<div class="amtwrap"><span class="cur"' +
     (o.curId ? ' id="' + o.curId + '"' : "") +
     ">" +
-    esc(cur) +
+    esc(formCurrencyLabel(cur)) +
     '</span><span class="amtbox"><input id="' +
     id +
     '" inputmode="decimal" autocomplete="off" placeholder="' +
-    esc(o.placeholder ?? "0") +
+    esc(localDigits(o.placeholder ?? "0")) +
     (o.fill ? '" data-fill="' + esc(o.fill) : "") +
     '" value="' +
-    esc(val || "") +
+    esc(groupDigits(amtCanon(val || ""))) +
     (o.labelledBy ? '" aria-labelledby="' + o.labelledBy : '" aria-label="' + esc(o.label || T("common.amount"))) +
     '"><span class="caretmirror" id="cm-' +
     id +
