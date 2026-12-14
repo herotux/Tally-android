@@ -664,12 +664,12 @@ function sugCount(f, p) {
 const MONTH_DTF = {};
 /* the 12 months' names in the phone's own language, full and short ("Jun." loses its dot) */
 function sugMonths() {
-  const key = String(DATE_LOC);
+  const key = String(dateLocale());
   if (!MONTH_DTF[key]) {
     const make = month => {
       let f;
       try {
-        f = new Intl.DateTimeFormat(DATE_LOC, { month }); // the Gregorian calendar, as every month label is
+        f = new Intl.DateTimeFormat(dateLocale(), { month }); // the selected calendar, matching the rest of the app
       } catch (e) {
         f = new Intl.DateTimeFormat("en", { month });
       }
