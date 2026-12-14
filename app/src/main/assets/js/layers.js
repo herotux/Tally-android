@@ -31,24 +31,43 @@ function fitCal(el) {
 }
 /* month grid shared by the period dialog and the date picker */
 function calGrid(m, o) {
-  const t = today(), w = S.settings.week;
+  const t = today(),
+    w = S.settings.week;
   const fa = jalaliCalendar();
   const [yy, mm] = m.split("-").map(Number);
   const first = fa ? jalaliMonthStart(yy, mm) : m + "-01";
   const count = fa ? jalaliMonthDays(yy, mm) : monthDays(m);
   const off = (parseISO(first).getDay() - w + 7) % 7;
   const rows = Math.ceil((off + count) / 7);
-  const long = x => parseISO(x).toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const long = x =>
+    parseISO(x).toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const has = new Set(S.txns.map(x => x.date));
   const minM = o.min ? (fa ? jalaliMonthOf(o.min) : o.min.slice(0, 7)) : "";
   const maxM = o.max ? (fa ? jalaliMonthOf(o.max) : o.max.slice(0, 7)) : "";
-  let h = '<div class="cal-h"><button class="icon" data-act="' + o.monAct + '" data-v="-1" aria-label="' + TH("picker.prevMonth") + '"' +
-    (minM && m <= minM ? " disabled" : "") + ">" + ic("left") + "</button><b>" +
+  let h =
+    '<div class="cal-h"><button class="icon" data-act="' +
+    o.monAct +
+    '" data-v="-1" aria-label="' +
+    TH("picker.prevMonth") +
+    '"' +
+    (minM && m <= minM ? " disabled" : "") +
+    ">" +
+    ic("left") +
+    "</button><b>" +
     esc(capFirst(fa ? jalaliMonthLabel(yy, mm) : monthLabel(m, true))) +
-    '</b><button class="icon" data-act="' + o.monAct + '" data-v="1" aria-label="' + TH("picker.nextMonth") + '"' +
-    (maxM && m >= maxM ? " disabled" : "") + ">" + ic("right") + "</button></div>";
-  h += '<div class="cal"><div class="cal-wd">' +
-    Array.from({ length: 7 }, (_, i) => "<span>" + esc(weekdayName(w + i, "narrow")) + "</span>").join("") + "</div>";
+    '</b><button class="icon" data-act="' +
+    o.monAct +
+    '" data-v="1" aria-label="' +
+    TH("picker.nextMonth") +
+    '"' +
+    (maxM && m >= maxM ? " disabled" : "") +
+    ">" +
+    ic("right") +
+    "</button></div>";
+  h +=
+    '<div class="cal"><div class="cal-wd">' +
+    Array.from({ length: 7 }, (_, i) => "<span>" + esc(weekdayName(w + i, "narrow")) + "</span>").join("") +
+    "</div>";
   let d = addDays(first, -off);
   for (let row = 0; row < rows; row++) {
     h += '<div class="wk">';
@@ -67,12 +86,23 @@ function calGrid(m, o) {
         if (d > o.hs && d < o.he) cls.push("in");
       }
       const off2 = (o.max && d > o.max) || (o.min && d < o.min);
-      h += '<button class="' + cls.join(" ") + '" data-act="' + o.act + '" data-v="' + d +
-        '" aria-label="' + (has.has(d) ? TH("picker.dayEntries", { date: long(d) }) : esc(long(d))) + '"' +
-        (d === t ? ' aria-current="date"' : "") + (o.sel && d === o.sel ? ' aria-pressed="true"' : "") +
-        (off2 ? " disabled" : "") + ">" +
+      h +=
+        '<button class="' +
+        cls.join(" ") +
+        '" data-act="' +
+        o.act +
+        '" data-v="' +
+        d +
+        '" aria-label="' +
+        (has.has(d) ? TH("picker.dayEntries", { date: long(d) }) : esc(long(d))) +
+        '"' +
+        (d === t ? ' aria-current="date"' : "") +
+        (o.sel && d === o.sel ? ' aria-pressed="true"' : "") +
+        (off2 ? " disabled" : "") +
+        ">" +
         new Intl.NumberFormat(LOC.fmt, { useGrouping: false }).format(dayNo) +
-        (has.has(d) ? '<i class="dt"></i>' : "") + "</button>";
+        (has.has(d) ? '<i class="dt"></i>' : "") +
+        "</button>";
       d = addDays(d, 1);
     }
     h += "</div>";

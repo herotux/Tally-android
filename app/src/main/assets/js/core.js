@@ -157,7 +157,8 @@ const daysBetween = (a, b) => Math.round((+parseISO(b) - +parseISO(a)) / 864e5);
 const monthDays = m => new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
 const monthEnd = m => m + "-" + pad(monthDays(m));
 /* a weekday's name in the phone's language, 0 = Sunday (2024-01-07 was one); style "narrow" (M) or "long" (Monday) */
-const weekdayName = (d, style) => parseISO(addDays("2024-01-07", d)).toLocaleDateString(dateLocale(), { weekday: style });
+const weekdayName = (d, style) =>
+  parseISO(addDays("2024-01-07", d)).toLocaleDateString(dateLocale(), { weekday: style });
 /* amounts are kept to 3 decimals, the most any currency uses (dinars); "+ 0" turns −0 into 0 */
 const rnd = n => Math.round(n * 1000) / 1000 + 0;
 const iranianCurrencyConvert = (amount, from, to) => {
@@ -231,7 +232,8 @@ const NF = new Map();
 /* short: the narrow sign and, from 1,000 up, no cents (Home's ring) */
 function money(n, cur, short) {
   cur = cur || S.settings.cur;
-  if (cur === "IRT") return new Intl.NumberFormat(LOC.fmt || "fa-IR", { maximumFractionDigits: 0 }).format(Math.round(n)) + " تومان";
+  if (cur === "IRT")
+    return new Intl.NumberFormat(LOC.fmt || "fa-IR", { maximumFractionDigits: 0 }).format(Math.round(n)) + " تومان";
   const big = !!short && Math.abs(n) >= 1000,
     k = cur + (short ? (big ? "|s0" : "|s") : "");
   let f = NF.get(k);
@@ -345,9 +347,7 @@ const dateLocale = () => {
   }
 };
 const calendarYearLabel = year =>
-  jalaliCalendar()
-    ? jalaliYearLabel(year)
-    : new Intl.NumberFormat(LOC.fmt, { useGrouping: false }).format(year);
+  jalaliCalendar() ? jalaliYearLabel(year) : new Intl.NumberFormat(LOC.fmt, { useGrouping: false }).format(year);
 function shiftMonth(m, d) {
   let [y, mo] = m.split("-").map(Number);
   mo += d;
@@ -364,7 +364,10 @@ function shiftMonth(m, d) {
 /* a date label standing on its own starts with a capital, as a heading does ("Июнь 2026 г.", "Lun. 15 juin") */
 const capFirst = s => (s ? s.charAt(0).toLocaleUpperCase(LOC.fmt) + s.slice(1) : s);
 function monthLabel(m, always) {
-  if (jalaliCalendar()) { const [jy, jm] = m.split("-").map(Number); return jalaliMonthLabel(jy, jm); }
+  if (jalaliCalendar()) {
+    const [jy, jm] = m.split("-").map(Number);
+    return jalaliMonthLabel(jy, jm);
+  }
   const [y, mo] = m.split("-").map(Number);
   const o = /** @type {Intl.DateTimeFormatOptions} */ ({ month: "long" });
   if (always || y !== new Date().getFullYear()) o.year = "numeric";
@@ -374,7 +377,12 @@ function monthLabel(m, always) {
    phone's own would be named a day early after a flight east. Those formatters and their days are both in UTC. */
 
 const utcDay = d => new Date(d + "T00:00:00Z");
-const JALALI_FMT = new Intl.DateTimeFormat("en-u-ca-persian", { year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC" });
+const JALALI_FMT = new Intl.DateTimeFormat("en-u-ca-persian", {
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  timeZone: "UTC",
+});
 const JALALI_CACHE = new Map();
 function jalaliParts(isoDate) {
   if (JALALI_CACHE.has(isoDate)) return JALALI_CACHE.get(isoDate);
@@ -385,9 +393,10 @@ function jalaliParts(isoDate) {
   return out;
 }
 function jalaliYearStart(year) {
-  const from = (year + 621) + "-03-18";
+  const from = year + 621 + "-03-18";
   for (let i = 0; i < 8; i++) {
-    const d = addDays(from, i), p = jalaliParts(d);
+    const d = addDays(from, i),
+      p = jalaliParts(d);
     if (p.year === year && p.month === 1 && p.day === 1) return d;
   }
   throw new Error("Cannot resolve Jalali year " + year);
@@ -412,7 +421,20 @@ function jalaliYearRange(isoDate) {
   const y = jalaliParts(isoDate).year;
   return [jalaliYearStart(y), addDays(jalaliYearStart(y + 1), -1)];
 }
-const JALALI_MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+const JALALI_MONTHS = [
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند",
+];
 const jalaliMonthLabel = (year, month) =>
   JALALI_MONTHS[month - 1] + " " + new Intl.NumberFormat("fa-IR", { useGrouping: false }).format(year);
 const jalaliYearLabel = year => new Intl.NumberFormat("fa-IR", { useGrouping: false }).format(year);
@@ -532,8 +554,7 @@ function amtCanon(s) {
   return NUMSEP.dec === "." ? out.replace(/,/g, "") : out; // an old-style "1,250" where commas aren't the phone's
 }
 /* Persian forms show Persian digits; latinDigits() accepts them on the way back in. */
-const localDigits = value =>
-  LOC.ui === "fa" ? String(value).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]) : String(value);
+const localDigits = value => (LOC.ui === "fa" ? String(value).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]) : String(value));
 /* canonical → field text: "1234567.891" → "1,234,567.891" (or "1.234.567,891", …) in every number of the text */
 function groupDigits(s) {
   return String(s ?? "").replace(/\d+(?:\.\d*)?|\.\d*/g, n => {

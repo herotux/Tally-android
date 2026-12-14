@@ -226,7 +226,10 @@ document.addEventListener(
         } else applyRange(PD.pick, v);
         break;
       case "pd-month":
-        setPeriod({ period: "month", anchor: jalaliCalendar() ? jalaliMonthStart(...v.split("-").map(Number)) : v + "-01" });
+        setPeriod({
+          period: "month",
+          anchor: jalaliCalendar() ? jalaliMonthStart(...v.split("-").map(Number)) : v + "-01",
+        });
         break;
       case "pd-years":
         PD.yEnd += +v;

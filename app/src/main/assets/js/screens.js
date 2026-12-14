@@ -1159,7 +1159,9 @@ function txOpenView(t, inLoan) {
       "<span>" +
       (iso(w) !== t.date
         ? TH("tx.addedOn", {
-            date: { html: "<b>" + esc(w.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })) + "</b>" },
+            date: {
+              html: "<b>" + esc(w.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })) + "</b>",
+            },
             time: { html: time },
           })
         : TH(isMoved(t) ? "tx.movedAt" : "tx.addedAt", { time: { html: time } })) +

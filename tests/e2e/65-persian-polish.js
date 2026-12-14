@@ -23,10 +23,19 @@ const ok = (condition, message) => {
     form: amtField("probe", "IRT", "1234567"),
   }));
   ok(initial.language === "fa", "Persian catalogue is active");
-  ok(initial.calendar === "jalali" && initial.dateLocale === "fa-IR-u-ca-persian", "Persian starts with the Jalali calendar");
+  ok(
+    initial.calendar === "jalali" && initial.dateLocale === "fa-IR-u-ca-persian",
+    "Persian starts with the Jalali calendar"
+  );
   ok(initial.year === "۱۴۰۵" && !/[٬,]/.test(initial.year), "Jalali year is not grouped: " + initial.year);
-  ok(/[۰-۹]/.test(initial.digits) && !/[0-9]/.test(initial.digits), "amount fields use Persian digits: " + initial.digits);
-  ok(initial.form.includes("تومان") && /[۰-۹]/.test(initial.form), "IRT amount field says تومان and uses Persian digits");
+  ok(
+    /[۰-۹]/.test(initial.digits) && !/[0-9]/.test(initial.digits),
+    "amount fields use Persian digits: " + initial.digits
+  );
+  ok(
+    initial.form.includes("تومان") && /[۰-۹]/.test(initial.form),
+    "IRT amount field says تومان and uses Persian digits"
+  );
   ok(initial.form.includes('placeholder="۰"'), "amount placeholders use Persian zero");
 
   await page.evaluate(() => {
@@ -58,7 +67,10 @@ const ok = (condition, message) => {
       items: [...document.querySelectorAll('#pd [data-act="pd-yr"]')].map(b => b.textContent),
     };
   });
-  ok(!/[٬,]/.test(years.header) && years.items.every(y => !/[٬,]/.test(y)), "date picker years never use amount grouping: " + years.header);
+  ok(
+    !/[٬,]/.test(years.header) && years.items.every(y => !/[٬,]/.test(y)),
+    "date picker years never use amount grouping: " + years.header
+  );
   await page.evaluate(() => closePop());
 
   const ui = await page.evaluate(() => {

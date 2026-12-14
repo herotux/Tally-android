@@ -152,7 +152,8 @@ function migrate(o) {
     const accs = Array.isArray(o.accounts) ? o.accounts.filter(a => a && a.id) : [];
     s.settings.cur = accs.map(a => str(a.currency).trim().toUpperCase()).find(isCur) || (accs.length ? "USD" : "");
   }
-  if (!["jalali", "gregorian"].includes(s.settings.calendar)) s.settings.calendar = LOC.ui === "fa" ? "jalali" : "gregorian";
+  if (!["jalali", "gregorian"].includes(s.settings.calendar))
+    s.settings.calendar = LOC.ui === "fa" ? "jalali" : "gregorian";
   s.settings.week = Number.isInteger(os.week) && os.week >= 0 && os.week <= 6 ? os.week : 1;
   if (!["day", "month", "year"].includes(s.settings.home)) s.settings.home = "day";
   /* saves from before the Time format setting keep what the phone showed them */
