@@ -646,7 +646,12 @@
     "version": "Version {{version}}",
     "by": "By {{name}}",
     "source": "Source on GitHub",
-    "language": "Language"
+    "language": "Language",
+    "calendar": "Calendar",
+    "calendars": {
+      "jalali": "Jalali",
+      "gregorian": "Gregorian"
+    }
   },
   "privacy": {
     "title": "Privacy",
