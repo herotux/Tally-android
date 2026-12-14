@@ -61,5 +61,6 @@ function reportsView() {
     '</div>';
   h += '<div class="sec">' + TH("reports.expenseBreakdown") + '</div>' + reportRows(expenseRows, spent, "out");
   h += '<div class="gap"></div><div class="sec">' + TH("reports.incomeBreakdown") + '</div>' + reportRows(incomeRows, income, "in");
+  h += '<div class="gap"></div><button class="btn tonal" data-act="summary">' + TH("summary.title") + '</button>';
   return subBar(T("reports.title")) + h;
 }
