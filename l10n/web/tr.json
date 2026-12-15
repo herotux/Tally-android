@@ -1090,5 +1090,7 @@
     "review": "Gözden geçir",
     "pending": "Bekleyen banka işlemleri ({{count}})",
     "sourceFallback": "Banka"
-  }
+  },
+  "bank.enabled": "Bildirim erişimi etkin",
+  "bank.disabled": "Bildirim erişimi devre dışı"
 }
