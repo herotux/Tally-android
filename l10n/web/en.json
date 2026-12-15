@@ -1089,6 +1089,8 @@
     "enable": "Allow notification access",
     "review": "Review",
     "pending": "Pending bank transactions ({{count}})",
-    "sourceFallback": "Bank"
+    "sourceFallback": "Bank",
+    "enabled": "Notification access is enabled",
+    "disabled": "Notification access is disabled"
   }
 }
