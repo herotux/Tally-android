@@ -1039,6 +1039,13 @@
     "incomeBreakdown": "按类别划分的收入",
     "noData": "此时间段没有数据",
     "period": "报表期间",
-    "currency": "货币"
+    "currency": "货币",
+    "trend": "收入与支出趋势",
+    "compared": "与上一周期相比",
+    "average": "平均支出",
+    "perDay": "每天",
+    "bestExpense": "支出最多的类别",
+    "savingsRate": "支出后剩余收入占比",
+    "noCompare": "没有上一周期的数据"
   }
 }
