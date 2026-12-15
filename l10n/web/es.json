@@ -1124,6 +1124,8 @@
     "enable": "Permitir acceso a notificaciones",
     "review": "Revisar",
     "pending": "Movimientos bancarios pendientes ({{count}})",
-    "sourceFallback": "Banco"
+    "sourceFallback": "Banco",
+    "enabled": "El acceso a notificaciones está activado",
+    "disabled": "El acceso a notificaciones está desactivado"
   }
 }
