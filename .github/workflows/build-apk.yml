@@ -104,7 +104,33 @@ jobs:
           export TALLY_KEYSTORE="$RUNNER_TEMP/throwaway.p12" TALLY_KEYSTORE_PASSWORD=throwaway
           keytool -genkeypair -keystore "$TALLY_KEYSTORE" -storetype PKCS12 -storepass "$TALLY_KEYSTORE_PASSWORD" \
             -alias tally -keyalg RSA -keysize 4096 -sigalg SHA384withRSA -validity 1 -dname "CN=Tally CI throwaway"
-          gradle assembleDebug assembleRelease testDebugUnitTest --no-daemon
+          run_gradle_with_retry() {
+            local attempt=1 max_attempts=4 delay=15 status
+            local log_file="$RUNNER_TEMP/gradle-build.log"
+            while [ "$attempt" -le "$max_attempts" ]; do
+              echo "::group::Gradle build — attempt $attempt/$max_attempts"
+              if gradle assembleDebug assembleRelease testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee "$log_file"; then
+                echo "::endgroup::"
+                return 0
+              else
+                status=${PIPESTATUS[0]}
+              fi
+              echo "::endgroup::"
+              if ! grep -Eiq 'HTTP 429|status code 429|Too Many Requests|HTTP 5[0-9][0-9]|status code 5[0-9][0-9]|Read timed out|Connection reset|UnknownHostException|Temporary failure in name resolution|Could not GET' "$log_file"; then
+                echo "Non-transient Gradle failure; not retrying."
+                return "$status"
+              fi
+              if [ "$attempt" -eq "$max_attempts" ]; then
+                echo "Transient repository failure persisted after $max_attempts attempts."
+                return "$status"
+              fi
+              echo "Transient repository failure; retrying in ${delay}s..."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$((delay * 2))
+            done
+          }
+          run_gradle_with_retry
           rm -f "$TALLY_KEYSTORE"
       # exactly Tally's languages in the APK besides English (the default folder, '--_--'): one per values-xx folder
       # with a lang.xml, none of the libraries' own, none dropped by the build (resourceConfigurations, app/build.gradle)
