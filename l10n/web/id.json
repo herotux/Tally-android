@@ -1047,5 +1047,13 @@
     "bestExpense": "Kategori pengeluaran terbesar",
     "savingsRate": "pendapatan tersisa setelah pengeluaran",
     "noCompare": "Tidak ada data periode sebelumnya"
+  },
+  "bank": {
+    "title": "Draf notifikasi bank",
+    "hint": "Dengan izin Anda, Tally memeriksa notifikasi di ponsel untuk kemungkinan setoran dan penarikan. Hanya jumlah, jenis, tanggal, dan nama aplikasi yang disimpan — bukan isi notifikasi lengkap.",
+    "enable": "Izinkan akses notifikasi",
+    "review": "Tinjau",
+    "pending": "Draf transaksi bank ({{count}})",
+    "sourceFallback": "Bank"
   }
 }
