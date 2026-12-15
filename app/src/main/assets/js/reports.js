@@ -65,7 +65,7 @@ function reportTrendChart(buckets, cur) {
   const ticks=[0,.5,1].map(k=>'<line x1="'+p+'" y1="'+(h-p-k*(h-2*p))+'" x2="'+(w-p)+'" y2="'+(h-p-k*(h-2*p))+'" class="rgrid"/>').join("");
   return '<div class="report-chart"><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+esc(TH("reports.trend"))+'">'+ticks+
     '<polyline points="'+outs+'" class="rline rout"/><polyline points="'+ins+'" class="rline rin"/>'+
-    buckets.map((b,i)=>'<circle cx="'+(p+i*(w-2*p)/Math.max(1,buckets.length-1))+'" cy="'+(h-p-b.in/max*(h-2*p))+'" r="3" class="rdot din"/>').join("")+
+    buckets.map((b,i)=>'<circle cx="'+(p+i*(w-2*p)/Math.max(1,buckets.length-1))+'" cy="'+(h-p-b.in/max*(h-2*p))+'" r="3" class="rdot"/>').join("")+
     '</svg><div class="report-legend"><span class="expense">'+TH("reports.expense")+'</span><span class="income">'+TH("reports.income")+'</span></div>'+
     '<div class="report-axis"><span>'+esc(buckets[0].label)+'</span><span>'+esc(buckets[buckets.length-1].label)+'</span></div></div>';
 }
