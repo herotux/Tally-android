@@ -1,0 +1,171 @@
+package app.tally.expenses;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Conservative, offline parser for Iranian bank SMS and transaction notifications.
+ * Amounts are normalized to Rial. Messages without an explicit Rial/Toman unit,
+ * with conflicting units, OTP/security content, or unclear transaction direction are rejected.
+ */
+final class BankSmsParser {
+    private static final Pattern AMOUNT_AFTER_KEYWORD = Pattern.compile(
+            "(?:مبلغ|برداشت|واریز|خرید|پرداخت|کسر|دریافت|بدهکار|بستانکار|انتقال|deposit|withdrawal|purchase|debit|credit)"
+            + "[^\\d\\n]{0,45}([+-]?\\s*(?:\\d{1,3}(?:[,٬، ]+\\d{3})+|\\d{4,}))"
+            + "\\s*([+-])?\\s*(ریال|تومان)?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AMOUNT_WITH_UNIT = Pattern.compile(
+            "([+-]?\\s*(?:\\d{1,3}(?:[,٬، ]+\\d{3})+|\\d{4,}))\\s*([+-])?\\s*(ریال|تومان)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern NUMBER = Pattern.compile("(?:\\d{1,3}(?:[,٬، ]+\\d{3})+|\\d{4,})");
+    private static final Pattern OTP = Pattern.compile(
+            "(otp|رمز\\s*پویا|رمز\\s*یکبار\\s*مصرف|رمز\\s*ورود|کد\\s*تایید|کد\\s*تأیید|کد\\s*امنیتی|cvv|verification|one.time.password)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern BANK = Pattern.compile(
+            "(بانک\\s*)?(ملی|ملت|صادرات|تجارت|سپه|رفاه|کشاورزی|مسکن|پست\\s*بانک|توسعه\\s*تعاون|اقتصاد\\s*نوین|پارسیان|پاسارگاد|سامان|شهر|دی|سرمایه|کارآفرین|آینده|خاورمیانه|ایران\\s*زمین|گردشگری|رسالت|مهر\\s*ایران|بلو\\s*بانک|ویپاد|بانکینو)",
+            Pattern.CASE_INSENSITIVE);
+
+    static final class Parsed {
+        final String type;
+        final long amountRial;
+        final String bank;
+        Parsed(String type, long amountRial, String bank) {
+            this.type = type;
+            this.amountRial = amountRial;
+            this.bank = bank;
+        }
+    }
+
+    private BankSmsParser() { }
+
+    static Parsed parse(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return null;
+        String s = normalize(raw);
+        if (OTP.matcher(s).find()) return null;
+        boolean rial = s.contains("ریال");
+        boolean toman = s.contains("تومان");
+        if (rial == toman) return null; // neither unit, or conflicting units
+
+        String lower = s.toLowerCase(Locale.ROOT);
+        int outAt = first(lower, "برداشت", "خرید", "پرداخت", "کسر", "بدهکار", "withdraw", "debit", "purchase");
+        int inAt = first(lower, "واریز", "دریافت", "بستانکار", "افزایش موجودی", "deposit", "credited", "credit");
+        String type = null;
+        if (outAt >= 0 && (inAt < 0 || outAt < inAt)) type = "expense";
+        else if (inAt >= 0) type = "income";
+        else if (lower.contains("انتقال")) {
+            if (Pattern.compile("انتقال[^\\n]{0,24}به\\s*(?:حساب|کارت)?\\s*شما").matcher(lower).find()
+                    || Pattern.compile("انتقال[^\\n]{0,20}از\\s*(?:حساب|کارت)").matcher(lower).find()) {
+                type = "income";
+            } else if (Pattern.compile("انتقال[^\\n]{0,24}(?:به|برای)\\s*(?:حساب|کارت)?").matcher(lower).find()) {
+                type = "expense";
+            }
+        }
+        if (type == null) return null;
+
+        String work = s.replaceAll("(?im)(?:مانده|موجودی|باقی\\s*مانده)[^\\n]*", " ")
+                .replaceAll("(?i)(?:حساب|کارت|شماره|شبا|پیگیری|رهگیری|مرجع)\\s*[:：]?\\s*(?:\\*{2,}|x{2,})?[0-9*Xx-]{4,}", " ")
+                .replaceAll("(?<![\\d])\\d{11,}(?![\\d])", " ")
+                .replaceAll("(?<![\\d])\\d{2,4}[-/.]\\d{1,2}[-/.]\\d{1,4}(?![\\d])", " ")
+                .replaceAll("(?<![\\d])\\d{1,2}:\\d{2}(?![\\d])", " ");
+
+        Matcher m = AMOUNT_AFTER_KEYWORD.matcher(work);
+        String amountText = null;
+        String unit = null;
+        if (m.find()) {
+            amountText = m.group(1);
+            unit = m.group(3);
+        }
+        if (amountText == null) {
+            Matcher fallback = AMOUNT_WITH_UNIT.matcher(work);
+            if (!fallback.find()) return null;
+            amountText = fallback.group(1);
+            unit = fallback.group(3);
+            if (fallback.find()) return null; // more than one plausible amount: ask the user to enter it manually
+        }
+        if (unit == null) unit = rial ? "ریال" : "تومان";
+        String digits = amountText.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) return null;
+        long amount;
+        try { amount = Long.parseLong(digits); }
+        catch (NumberFormatException ex) { return null; }
+        if (amount <= 0 || amount > 9_000_000_000_000L) return null;
+        if ("تومان".equals(unit)) {
+            if (amount > Long.MAX_VALUE / 10) return null;
+            amount *= 10L;
+        }
+        Matcher bank = BANK.matcher(s);
+        String bankName = bank.find() ? bank.group(2).replaceAll("\\s+", " ").trim() : "";
+        return new Parsed(type, amount, bankName);
+    }
+
+    static void saveDraft(Context context, Parsed parsed, String source, long when, String fingerprint) {
+        if (context == null || parsed == null) return;
+        String id = digest((source == null ? "" : source) + "|" + parsed.type + "|" + parsed.amountRial + "|" +
+                normalize(fingerprint == null ? "" : fingerprint));
+        String day = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(when));
+        synchronized (BankSmsParser.class) {
+            SharedPreferences prefs = context.getSharedPreferences("tally_bank_drafts", Context.MODE_PRIVATE);
+            JSONArray old;
+            try { old = new JSONArray(prefs.getString("pending", "[]")); }
+            catch (JSONException ex) { old = new JSONArray(); }
+            for (int i = 0; i < old.length(); i++) {
+                JSONObject item = old.optJSONObject(i);
+                if (item != null && id.equals(item.optString("id"))) return;
+            }
+            JSONArray next = new JSONArray();
+            try {
+                JSONObject draft = new JSONObject().put("id", id).put("type", parsed.type)
+                        .put("amountRial", parsed.amountRial).put("date", day)
+                        .put("source", source == null || source.isEmpty()
+                                ? (parsed.bank.isEmpty() ? "بانک" : "بانک " + parsed.bank) : source)
+                        .put("when", when).put("currency", "IRR");
+                next.put(draft);
+                for (int i = 0; i < old.length() && next.length() < 50; i++) {
+                    JSONObject item = old.optJSONObject(i);
+                    if (item != null) next.put(item);
+                }
+                prefs.edit().putString("pending", next.toString()).apply();
+            } catch (JSONException ignored) { }
+        }
+    }
+
+    private static int first(String s, String... words) {
+        int best = -1;
+        for (String word : words) {
+            int at = s.indexOf(word);
+            if (at >= 0 && (best < 0 || at < best)) best = at;
+        }
+        return best;
+    }
+
+    static String normalize(String s) {
+        return s.replace('۰','0').replace('۱','1').replace('۲','2').replace('۳','3').replace('۴','4')
+                .replace('۵','5').replace('۶','6').replace('۷','7').replace('۸','8').replace('۹','9')
+                .replace('٠','0').replace('١','1').replace('٢','2').replace('٣','3').replace('٤','4')
+                .replace('٥','5').replace('٦','6').replace('٧','7').replace('٨','8').replace('٩','9')
+                .replace('ي','ی').replace('ك','ک').replace('٬', ',').replace('،', ',')
+                .replace('٫', '.').replace('−', '-').replace('–', '-')
+                .replace('\u200c', ' ').replace('\u200f', ' ').replace('\u200e', ' ').trim();
+    }
+
+    private static String digest(String value) {
+        try {
+            byte[] bytes = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < 16; i++) out.append(String.format(Locale.US, "%02x", bytes[i]));
+            return out.toString();
+        } catch (Exception ex) { return Integer.toHexString(value.hashCode()); }
+    }
+}

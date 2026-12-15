@@ -9,6 +9,8 @@
 interface TallyBridge {
   appLanguage(): boolean;
   backupNow(id: number): void;
+  bankSmsPermission(): boolean;
+  requestBankSmsPermission(): void;
   bankDrafts(): string;
   resolveBankDraft(id: string): void;
   openBankNotificationAccess(): void;

@@ -80,8 +80,8 @@ document.addEventListener(
         V.cur = v;
         render();
         break;
-      case "bank-access":
-        if (window.Android && Android.openBankNotificationAccess) Android.openBankNotificationAccess();
+      case "bank-sms-access":
+        if (window.Android && Android.requestBankSmsPermission) Android.requestBankSmsPermission();
         break;
       case "bank-draft-open":
         openBankDraft(v);

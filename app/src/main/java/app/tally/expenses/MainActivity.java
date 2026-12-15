@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
     private static int saveSlot;
     private static final int PICK_FOLDER = 4;
     private static final int PICK_RESTORE = 5;
-    private static final int NOTIF_REQ = 3;
+    private static final int NOTIF_REQ = 3, SMS_REQ = 7;
     /** Android 7-10's "confirm your screen lock" screen (App lock), answered in onActivityResult. */
     private static final int CONFIRM_REQ = 6;
     /** Set while the activity is in the background (the WebView pauses once the page has saved what it must). */
@@ -379,6 +379,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == SMS_REQ) {
+            perms();
+            return;
+        }
         if (requestCode != NOTIF_REQ) return;
         asking = false;
         // empty: the request was interrupted (a second one while the prompt was up), not refused
@@ -1132,6 +1136,26 @@ public class MainActivity extends Activity {
                 }
                 getSharedPreferences(RECENT_PREFS, MODE_PRIVATE).edit().putString("list", a.toString()).apply();
             } catch (JSONException | RuntimeException ignored) { } // not an array (or null): ignored
+        }
+
+        /** Whether Android has granted access to newly arriving SMS (the existing inbox is never read). */
+        @JavascriptInterface
+        public boolean bankSmsPermission() {
+            return Build.VERSION.SDK_INT < 23
+                    || checkSelfPermission("android.permission.RECEIVE_SMS") == PackageManager.PERMISSION_GRANTED;
+        }
+
+        /** Ask only for RECEIVE_SMS, after the user enables bank SMS drafts in Settings. */
+        @JavascriptInterface
+        public void requestBankSmsPermission() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT < 23
+                        || checkSelfPermission("android.permission.RECEIVE_SMS") == PackageManager.PERMISSION_GRANTED) {
+                    perms();
+                    return;
+                }
+                requestPermissions(new String[]{"android.permission.RECEIVE_SMS"}, SMS_REQ);
+            });
         }
 
         /** Pending bank notification drafts. Only the parsed amount, type, date and source label are retained. */
