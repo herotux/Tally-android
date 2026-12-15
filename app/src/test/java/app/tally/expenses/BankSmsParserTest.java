@@ -1,0 +1,43 @@
+package app.tally.expenses;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class BankSmsParserTest {
+    @Test public void parsesPersianDigitsAndRial() {
+        BankSmsParser.Parsed p = BankSmsParser.parse(
+                "بانک ملت\nواریز: ۱۲٬۳۴۵٬۰۰۰ ریال\nمانده: ۴۰٬۰۰۰٬۰۰۰ ریال\n۱۴۰۵/۰۷/۲۲");
+        assertNotNull(p);
+        assertEquals("income", p.type);
+        assertEquals(12345000L, p.amountRial);
+        assertEquals("ملت", p.bank);
+    }
+    @Test public void convertsTomanToRial() {
+        BankSmsParser.Parsed p = BankSmsParser.parse(
+                "بانک سامان\nخرید از فروشگاه نمونه\nمبلغ: ۵۰۰٬۰۰۰ تومان\nمانده: ۲٬۰۰۰٬۰۰۰ تومان");
+        assertNotNull(p);
+        assertEquals("expense", p.type);
+        assertEquals(5000000L, p.amountRial);
+    }
+    @Test public void usesTrailingMinusWhenDirectionWordIsMissing() {
+        BankSmsParser.Parsed p = BankSmsParser.parse(
+                "بانک ملی\nمبلغ: ۲۵۰٬۰۰۰- ریال\nمانده: ۱٬۰۰۰٬۰۰۰ ریال");
+        assertNotNull(p);
+        assertEquals("expense", p.type);
+        assertEquals(250000L, p.amountRial);
+    }
+    @Test public void ignoresOneTimePasswords() {
+        assertNull(BankSmsParser.parse("رمز پویا بانک ملت: ۱۲۳۴۵۶"));
+        assertNull(BankSmsParser.parse("کد تأیید تراکنش 123456"));
+    }
+    @Test public void rejectsMissingOrConflictingCurrencyUnits() {
+        assertNull(BankSmsParser.parse("بانک ملی\nواریز ۵۰۰٬۰۰۰\nمانده ۲٬۰۰۰٬۰۰۰"));
+        assertNull(BankSmsParser.parse("بانک ملی\nواریز ۵۰۰٬۰۰۰ ریال\nمانده ۲٬۰۰۰٬۰۰۰ تومان"));
+    }
+    @Test public void doesNotTreatCardOrTrackingNumbersAsAmounts() {
+        BankSmsParser.Parsed p = BankSmsParser.parse(
+                "بانک تجارت\nخرید با کارت ۶۰۳۷۹۹۱۲۳۴۵۶۷۸۹۰\nمبلغ ۷۰٬۰۰۰ ریال\nپیگیری ۱۲۳۴۵۶۷۸۹۰۱۲");
+        assertNotNull(p);
+        assertEquals(70000L, p.amountRial);
+    }
+}

@@ -72,8 +72,6 @@ final class BankSmsParser {
                 type = "expense";
             }
         }
-        if (type == null) return null;
-
         String work = s.replaceAll("(?im)(?:مانده|موجودی|باقی\\s*مانده)[^\\n]*", " ")
                 .replaceAll("(?i)(?:حساب|کارت|شماره|شبا|پیگیری|رهگیری|مرجع)\\s*[:：]?\\s*(?:\\*{2,}|x{2,})?[0-9*Xx-]{4,}", " ")
                 .replaceAll("(?<![\\d])\\d{11,}(?![\\d])", " ")
@@ -95,6 +93,12 @@ final class BankSmsParser {
             if (fallback.find()) return null; // more than one plausible amount: ask the user to enter it manually
         }
         if (unit == null) unit = rial ? "ریال" : "تومان";
+        if (type == null) {
+            String signed = amountText.trim();
+            if (signed.startsWith("+")) type = "income";
+            else if (signed.startsWith("-") || (m.group(2) != null && "-".equals(m.group(2)))) type = "expense";
+        }
+        if (type == null) return null;
         String digits = amountText.replaceAll("[^0-9]", "");
         if (digits.isEmpty()) return null;
         long amount;
