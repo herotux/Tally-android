@@ -16,7 +16,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Conservative, offline parser for Iranian bank SMS and transaction notifications.
+ * Conservative, offline parser for newly received Iranian bank SMS.
  * Amounts are normalized to Rial. Messages without an explicit Rial/Toman unit,
  * with conflicting units, OTP/security content, or unclear transaction direction are rejected.
  */

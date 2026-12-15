@@ -20,7 +20,7 @@ public final class BankSmsReceiver extends BroadcastReceiver {
         for (SmsMessage message : messages) {
             if (message == null) continue;
             if (sender.isEmpty() && message.getOriginatingAddress() != null) sender = message.getOriginatingAddress();
-            if (message.getMessageBody() != null) body.append(message.getMessageBody()).append('\n');
+            if (message.getMessageBody() != null) body.append(message.getMessageBody());
             if (message.getTimestampMillis() > when) when = message.getTimestampMillis();
         }
         if (body.length() == 0) return;
