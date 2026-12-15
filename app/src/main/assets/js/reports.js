@@ -69,6 +69,7 @@ function reportTrendChart(buckets, cur) {
     '</svg><div class="report-legend"><span class="expense">'+TH("reports.expense")+'</span><span class="income">'+TH("reports.income")+'</span></div>'+
     '<div class="report-axis"><span>'+esc(buckets[0].label)+'</span><span>'+esc(buckets[buckets.length-1].label)+'</span></div></div>';
 }
+function reportCategoryName(id) { const item = cat(id); return item ? catName(item) : String(id); }
 function reportDonut(rows, total) {
   if (!rows.length || !total) return '<div class="report-note">'+TH("reports.noData")+'</div>';
   let at=0;
@@ -77,7 +78,7 @@ function reportDonut(rows, total) {
     return REPORT_COLORS[i%REPORT_COLORS.length]+' '+from.toFixed(2)+'% '+at.toFixed(2)+'%';
   });
   return '<div class="report-donut-wrap"><div class="report-donut" style="background:conic-gradient('+stops.join(",")+')"><span>'+esc(money(total,V.cur))+'</span></div>'+
-    '<div class="report-donut-key">'+rows.slice(0,6).map(([id,v],i)=>'<div><i style="background:'+REPORT_COLORS[i%REPORT_COLORS.length]+'"></i><span>'+esc(catName(cat(id))||String(id))+'</span><b>'+esc(money(v,V.cur))+'</b></div>').join("")+'</div></div>';
+    '<div class="report-donut-key">'+rows.slice(0,6).map(([id,v],i)=>'<div><i style="background:'+REPORT_COLORS[i%REPORT_COLORS.length]+'"></i><span>'+esc(reportCategoryName(id))+'</span><b>'+esc(money(v,V.cur))+'</b></div>').join("")+'</div></div>';
 }
 function reportPercent(value) {
   try { return new Intl.NumberFormat(LOC.fmt,{maximumFractionDigits:1}).format(value)+"٪"; }
@@ -105,7 +106,7 @@ function reportsView() {
     '<div class="report-card primary"><div class="t">'+TH("reports.net")+'</div><div class="v">'+esc(money(net,cur))+'</div><div class="s">'+esc(reportPercent(rate))+' '+TH("reports.savingsRate")+'</div></div></div>';
   h+='<section class="report-section"><div class="sec">'+TH("reports.trend")+'</div>'+reportTrendChart(buckets,cur)+'</section>';
   h+='<div class="report-grid report-smallgrid"><div class="report-card"><div class="t">'+TH("reports.average")+'</div><div class="v">'+esc(money(avg,cur))+'</div><div class="s">'+TH("reports.perDay")+'</div></div>'+
-    '<div class="report-card"><div class="t">'+TH("reports.bestExpense")+'</div><div class="v">'+esc(expenseRows.length?catName(cat(expenseRows[0][0]))||String(expenseRows[0][0]):"—")+'</div><div class="s">'+esc(expenseRows.length?money(expenseRows[0][1],cur):TH("reports.noData"))+'</div></div></div>';
+    '<div class="report-card"><div class="t">'+TH("reports.bestExpense")+'</div><div class="v">'+esc(expenseRows.length?reportCategoryName(expenseRows[0][0]):"—")+'</div><div class="s">'+esc(expenseRows.length?money(expenseRows[0][1],cur):TH("reports.noData"))+'</div></div></div>';
   h+='<section class="report-section"><div class="sec">'+TH("reports.expenseBreakdown")+'</div>'+reportDonut(expenseRows,spent)+reportRows(expenseRows,spent,"out")+'</section>';
   h+='<section class="report-section"><div class="sec">'+TH("reports.incomeBreakdown")+'</div>'+reportRows(incomeRows,income,"in")+'</section>';
   h+='<div class="gap"></div><button class="btn tonal" data-act="summary">'+TH("summary.title")+'</button>';
