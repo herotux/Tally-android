@@ -4424,3 +4424,9 @@ html[lang="fa"] .lbl {
 .report-donut-key span { overflow-wrap:anywhere; }
 .report-donut-key b { font-size:.76rem; font-weight:600; color:var(--on-surface-variant); }
 @media(max-width:360px) { .report-donut-wrap { grid-template-columns:1fr; } .report-donut { width:132px; } }
+
+/* Pending bank notification drafts: separate review and reject actions, with no automatic posting. */
+.bank-draft { display:flex; flex-direction:column; gap:10px; padding:12px 4px; border-bottom:1px solid var(--outline-variant); }
+.bank-draft:last-child { border-bottom:0; }
+.bank-draft .row { display:flex; gap:8px; }
+.bank-draft .row .btn { flex:1; min-width:0; }
