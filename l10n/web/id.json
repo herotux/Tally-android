@@ -1056,6 +1056,9 @@
     "pending": "Draf transaksi bank ({{count}})",
     "sourceFallback": "Bank"
   },
-  "bank.enabled": "Akses notifikasi aktif",
-  "bank.disabled": "Akses notifikasi nonaktif"
+  "bank.enabled": "Akses SMS bank aktif",
+  "bank.disabled": "Akses SMS bank tidak aktif",
+  "bank.title": "Draf SMS bank",
+  "bank.hint": "Dengan izin Anda, Tally hanya memproses SMS bank baru di perangkat ini. Isi pesan lengkap tidak disimpan. Transaksi tetap menjadi draf sampai Anda meninjau dan mengonfirmasinya.",
+  "bank.enable": "Aktifkan SMS bank"
 }

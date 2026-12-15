@@ -1126,6 +1126,9 @@
     "pending": "Opérations bancaires en attente ({{count}})",
     "sourceFallback": "Banque"
   },
-  "bank.enabled": "L’accès aux notifications est activé",
-  "bank.disabled": "L’accès aux notifications est désactivé"
+  "bank.enabled": "L’accès aux SMS bancaires est activé",
+  "bank.disabled": "L’accès aux SMS bancaires n’est pas activé",
+  "bank.title": "Brouillons de SMS bancaires",
+  "bank.hint": "Avec votre autorisation, Tally traite uniquement les nouveaux SMS bancaires sur cet appareil. Le texte complet du message n’est pas enregistré. Les opérations restent en brouillon jusqu’à leur vérification et confirmation.",
+  "bank.enable": "Activer les SMS bancaires"
 }
