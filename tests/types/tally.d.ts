@@ -13,8 +13,6 @@ interface TallyBridge {
   requestBankSmsPermission(): void;
   bankDrafts(): string;
   resolveBankDraft(id: string): void;
-  openBankNotificationAccess(): void;
-  bankNotificationAccess(): boolean;
   backupStatus(): string;
   fontScale(): number;
   getColors(): string | null;

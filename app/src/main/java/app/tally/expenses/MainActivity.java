@@ -1180,26 +1180,6 @@ public class MainActivity extends Activity {
             } catch (JSONException ignored) { }
         }
 
-        /** Opens Android's special notification-access screen; the user grants or revokes access there. */
-        @JavascriptInterface
-        public void openBankNotificationAccess() {
-            runOnUiThread(() -> {
-                try {
-                    startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-                } catch (ActivityNotFoundException ignored) {
-                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:" + getPackageName()))); }
-                    catch (ActivityNotFoundException ignoredAgain) { }
-                }
-            });
-        }
-
-        @JavascriptInterface
-        public boolean bankNotificationAccess() {
-            String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
-            return enabled != null && enabled.contains(getPackageName() + "/" + BankNotificationListener.class.getName());
-        }
-
         @JavascriptInterface
         public String getVersion() {
             return BuildConfig.VERSION_NAME;
