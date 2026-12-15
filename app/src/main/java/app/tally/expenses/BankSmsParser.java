@@ -119,7 +119,7 @@ final class BankSmsParser {
     static void saveDraft(Context context, Parsed parsed, String source, long when, String fingerprint) {
         if (context == null || parsed == null) return;
         String id = digest((source == null ? "" : source) + "|" + parsed.type + "|" + parsed.amountRial + "|" +
-                normalize(fingerprint == null ? "" : fingerprint));
+                when + "|" + normalize(fingerprint == null ? "" : fingerprint));
         String day = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(when));
         synchronized (BankSmsParser.class) {
             SharedPreferences prefs = context.getSharedPreferences("tally_bank_drafts", Context.MODE_PRIVATE);
@@ -129,6 +129,12 @@ final class BankSmsParser {
             for (int i = 0; i < old.length(); i++) {
                 JSONObject item = old.optJSONObject(i);
                 if (item != null && id.equals(item.optString("id"))) return;
+            }
+            JSONArray processed;
+            try { processed = new JSONArray(prefs.getString("processed", "[]")); }
+            catch (JSONException ex) { processed = new JSONArray(); }
+            for (int i = 0; i < processed.length(); i++) {
+                if (id.equals(processed.optString(i))) return;
             }
             JSONArray next = new JSONArray();
             try {

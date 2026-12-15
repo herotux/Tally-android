@@ -1176,7 +1176,17 @@ public class MainActivity extends Activity {
                     JSONObject item = old.optJSONObject(i);
                     if (item != null && !id.equals(item.optString("id"))) next.put(item);
                 }
-                p.edit().putString("pending", next.toString()).apply();
+                JSONArray processed;
+                try { processed = new JSONArray(p.getString("processed", "[]")); }
+                catch (JSONException ex) { processed = new JSONArray(); }
+                boolean alreadyProcessed = false;
+                for (int i = 0; i < processed.length(); i++) {
+                    if (id.equals(processed.optString(i))) { alreadyProcessed = true; break; }
+                }
+                if (!alreadyProcessed) processed.put(id);
+                while (processed.length() > 100) processed.remove(0);
+                p.edit().putString("pending", next.toString())
+                        .putString("processed", processed.toString()).apply();
             } catch (JSONException ignored) { }
         }
 
