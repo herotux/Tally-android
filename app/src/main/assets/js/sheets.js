@@ -279,7 +279,7 @@ function pickPayee(name) {
 function txSheet(id, type, catId, draft) {
   if (!id && !activeAccounts().length) {
     snack(T("account.addFirst"));
-    accForm(null, () => txSheet(id, type, catId));
+    accForm(null, () => txSheet(id, type, catId, draft));
     return;
   }
   const t = id ? entry(id) : null;
@@ -321,6 +321,7 @@ function txSheet(id, type, catId, draft) {
     account: d ? d.account : t ? t.account : def,
   };
   if (d && d.fixOpt) F.fixOpt = d.fixOpt;
+  if (d && d.bankDraftId) F.bankDraftId = d.bankDraftId;
   const k = F.cat ? cat(F.cat) : null,
     a = acc(F.account),
     fee = inc ? null : addOnOf(t);
@@ -1813,6 +1814,7 @@ function entriesSheet(at, was) {
   dayWatch("#sheet");
 }
 function saveTx() {
+  const bankDraftId = F && F.bankDraftId;
   const v = readVals(),
     amt = evalAmt(v.amount);
   if (!F.cat) {
@@ -1869,6 +1871,7 @@ function saveTx() {
     closeSheet();
     buzz("confirm");
     withUndo(said, m, { row: id || nid, cat: t.cat });
+    if (bankDraftId && window.Android && Android.resolveBankDraft) Android.resolveBankDraft(bankDraftId);
   });
 }
 /* Spending's or Received's change: entry t (an edit of entry id gives what it took out of a balance fix back first, as its
