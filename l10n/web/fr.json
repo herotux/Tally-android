@@ -1117,5 +1117,13 @@
     "bestExpense": "Catégorie de dépense principale",
     "savingsRate": "des revenus restants après dépenses",
     "noCompare": "Aucune donnée pour la période précédente"
+  },
+  "bank": {
+    "title": "Brouillons de notifications bancaires",
+    "hint": "Avec votre autorisation, Tally vérifie les notifications du téléphone pour repérer les dépôts et retraits probables. Seuls le montant, le type, la date et le nom de l’application sont conservés, jamais la notification complète.",
+    "enable": "Autoriser l’accès aux notifications",
+    "review": "Vérifier",
+    "pending": "Opérations bancaires en attente ({{count}})",
+    "sourceFallback": "Banque"
   }
 }
