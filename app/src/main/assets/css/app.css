@@ -4395,3 +4395,32 @@ html[lang="fa"] .lbl {
 .report-row.income .fill { background:var(--received); }
 .report-note { color:var(--on-surface-variant); font-size:.82rem; padding:8px 2px 14px; }
 @media(min-width:600px){ .report-grid{grid-template-columns:repeat(3,minmax(0,1fr));} }
+
+/* Reports: trend chart, category share and period comparisons. */
+.report-currency { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0; }
+.report-currency .seg { flex:1; min-width:0; }
+.report-section { margin:18px 0; }
+.report-chart { padding:10px 10px 6px; border-radius:18px; background:var(--surface-high); }
+.report-chart svg { display:block; width:100%; height:auto; overflow:visible; }
+.rgrid { stroke:var(--outline-variant); stroke-width:1; stroke-dasharray:3 5; }
+.rline { fill:none; stroke-width:3.5; stroke-linecap:round; stroke-linejoin:round; }
+.rout { stroke:var(--spent); }
+.rin { stroke:var(--received); }
+.rdot { fill:var(--received); stroke:var(--surface-high); stroke-width:2; }
+.report-legend { display:flex; justify-content:center; gap:22px; margin:4px 0 0; font-size:.8rem; }
+.report-legend span::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-inline-end:6px; background:currentColor; }
+.report-legend .expense { color:var(--spent); }
+.report-legend .income { color:var(--received); }
+.report-axis { display:flex; justify-content:space-between; margin-top:5px; color:var(--on-surface-variant); font-size:.72rem; }
+.report-smallgrid { margin-top:10px; }
+.report-smallgrid .report-card { padding:12px; }
+.report-donut-wrap { display:grid; grid-template-columns:minmax(112px,.8fr) minmax(0,1.5fr); gap:16px; align-items:center; margin:8px 0 18px; }
+.report-donut { width:min(100%,170px); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; margin:auto; position:relative; }
+.report-donut::before { content:""; position:absolute; inset:22%; border-radius:50%; background:var(--surface); }
+.report-donut span { position:relative; z-index:1; max-width:76%; text-align:center; font-size:.72rem; font-weight:700; overflow-wrap:anywhere; }
+.report-donut-key { min-width:0; display:flex; flex-direction:column; gap:9px; }
+.report-donut-key > div { display:grid; grid-template-columns:10px minmax(0,1fr); gap:4px 8px; align-items:center; font-size:.78rem; }
+.report-donut-key i { width:9px; height:9px; border-radius:50%; grid-row:span 2; }
+.report-donut-key span { overflow-wrap:anywhere; }
+.report-donut-key b { font-size:.76rem; font-weight:600; color:var(--on-surface-variant); }
+@media(max-width:360px) { .report-donut-wrap { grid-template-columns:1fr; } .report-donut { width:132px; } }
