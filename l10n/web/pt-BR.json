@@ -1125,5 +1125,7 @@
     "review": "Revisar",
     "pending": "Transações bancárias pendentes ({{count}})",
     "sourceFallback": "Banco"
-  }
+  },
+  "bank.enabled": "Acesso às notificações ativado",
+  "bank.disabled": "Acesso às notificações desativado"
 }
