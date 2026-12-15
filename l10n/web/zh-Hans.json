@@ -1056,6 +1056,9 @@
     "pending": "待处理的银行交易（{{count}}）",
     "sourceFallback": "银行"
   },
-  "bank.enabled": "通知访问已启用",
-  "bank.disabled": "通知访问未启用"
+  "bank.enabled": "银行短信访问已启用",
+  "bank.disabled": "银行短信访问未启用",
+  "bank.title": "银行短信草稿",
+  "bank.hint": "经你授权后，Tally 仅在此设备上处理新收到的银行短信。不会保存完整短信内容。交易会保留为草稿，直到你检查并确认。",
+  "bank.enable": "启用银行短信"
 }
