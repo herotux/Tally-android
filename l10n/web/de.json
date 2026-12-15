@@ -1092,5 +1092,10 @@
     "sourceFallback": "Bank",
     "enabled": "Benachrichtigungszugriff ist aktiviert",
     "disabled": "Benachrichtigungszugriff ist deaktiviert"
-  }
+  },
+  "bank.title": "Bank-SMS-Entwürfe",
+  "bank.hint": "Mit deiner Erlaubnis verarbeitet Tally nur neu eingehende Bank-SMS auf diesem Gerät. Der vollständige Nachrichtentext wird nicht gespeichert. Buchungen bleiben Entwürfe, bis du sie prüfst und bestätigst.",
+  "bank.enable": "Bank-SMS aktivieren",
+  "bank.enabled": "Zugriff auf Bank-SMS ist aktiviert",
+  "bank.disabled": "Zugriff auf Bank-SMS ist nicht aktiviert"
 }
