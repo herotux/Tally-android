@@ -926,5 +926,7 @@
   "bank.enable": "فعال‌سازی دسترسی اعلان‌ها",
   "bank.review": "بررسی و ویرایش",
   "bank.pending": "پیش‌نویس‌های بانکی ({{count}})",
-  "bank.sourceFallback": "بانک"
+  "bank.sourceFallback": "بانک",
+  "bank.enabled": "دسترسی اعلان‌ها فعال است",
+  "bank.disabled": "دسترسی اعلان‌ها فعال نیست"
 }
