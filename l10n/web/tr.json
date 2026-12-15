@@ -1091,6 +1091,9 @@
     "pending": "Bekleyen banka işlemleri ({{count}})",
     "sourceFallback": "Banka"
   },
-  "bank.enabled": "Bildirim erişimi etkin",
-  "bank.disabled": "Bildirim erişimi devre dışı"
+  "bank.enabled": "Banka SMS erişimi etkin",
+  "bank.disabled": "Banka SMS erişimi etkin değil",
+  "bank.title": "Banka SMS taslakları",
+  "bank.hint": "İzninizle Tally yalnızca bu cihazda yeni gelen banka SMS'lerini işler. Mesajın tam metni kaydedilmez. İşlemler siz inceleyip onaylayana kadar taslak olarak kalır.",
+  "bank.enable": "Banka SMS'lerini etkinleştir"
 }

@@ -1126,6 +1126,9 @@
     "pending": "Transações bancárias pendentes ({{count}})",
     "sourceFallback": "Banco"
   },
-  "bank.enabled": "Acesso às notificações ativado",
-  "bank.disabled": "Acesso às notificações desativado"
+  "bank.enabled": "O acesso a SMS bancários está ativado",
+  "bank.disabled": "O acesso a SMS bancários não está ativado",
+  "bank.title": "Rascunhos de SMS bancários",
+  "bank.hint": "Com sua permissão, o Tally processa apenas novos SMS bancários neste dispositivo. O texto completo da mensagem não é armazenado. As transações ficam como rascunhos até você revisar e confirmar.",
+  "bank.enable": "Ativar SMS bancários"
 }
