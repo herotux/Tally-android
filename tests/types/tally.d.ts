@@ -9,6 +9,10 @@
 interface TallyBridge {
   appLanguage(): boolean;
   backupNow(id: number): void;
+  bankDrafts(): string;
+  resolveBankDraft(id: string): void;
+  openBankNotificationAccess(): void;
+  bankNotificationAccess(): boolean;
   backupStatus(): string;
   fontScale(): number;
   getColors(): string | null;
@@ -63,3 +67,6 @@ interface Window {
   tallyAutoBackup?: (...a: any[]) => void;
   tallyPerms?: (...a: any[]) => void;
 }
+
+/** Rendered by reports.js and called by screens.js. */
+declare function reportsView(): string;
