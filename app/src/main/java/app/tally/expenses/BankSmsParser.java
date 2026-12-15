@@ -112,7 +112,7 @@ final class BankSmsParser {
             amount *= 10L;
         }
         Matcher bank = BANK.matcher(s);
-        String bankName = bank.find() ? bank.group(2).replaceAll("\\s+", " ").trim() : "";
+        String bankName = bank.find() ? bank.group(1).replaceAll("\\s+", " ").trim() : "";
         return new Parsed(type, amount, bankName);
     }
 
