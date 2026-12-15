@@ -556,7 +556,7 @@ function checkBankDrafts() {
   const drafts = bankDraftList();
   if (!drafts.length) return;
   const rows = drafts.map(d =>
-    '<div class="bank-draft"><div class="mid"><b>' + esc(d.source || "بانک") + '</b><div class="s">' +
+    '<div class="bank-draft"><div class="mid"><b>' + esc(d.source || T("bank.sourceFallback")) + '</b><div class="s">' +
     esc(d.date || "") + ' · ' + esc(money(d.amount, viewCur())) + '</div></div><div class="row">' +
     '<button class="btn tonal" data-act="bank-draft-open" data-v="' + esc(d.id) + '">' + TH("bank.review") + '</button>' +
     '<button class="btn text" data-act="bank-draft-reject" data-v="' + esc(d.id) + '">' + TH("common.delete") + '</button></div></div>'
