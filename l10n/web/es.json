@@ -1117,5 +1117,13 @@
     "bestExpense": "Categoría de mayor gasto",
     "savingsRate": "de los ingresos restantes tras los gastos",
     "noCompare": "No hay datos del período anterior"
+  },
+  "bank": {
+    "title": "Borradores de avisos bancarios",
+    "hint": "Con tu permiso, Tally revisa las notificaciones del teléfono en busca de posibles ingresos y retiros. Solo guarda importe, tipo, fecha y nombre de la aplicación, nunca el aviso completo.",
+    "enable": "Permitir acceso a notificaciones",
+    "review": "Revisar",
+    "pending": "Movimientos bancarios pendientes ({{count}})",
+    "sourceFallback": "Banco"
   }
 }
