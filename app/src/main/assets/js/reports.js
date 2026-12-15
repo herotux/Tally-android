@@ -39,8 +39,8 @@ function reportRows(rows, total, kind) {
 
 function reportsView() {
   const [start, end] = range(),
-    currencies = viewCurs(),
-    cur = currencies.includes(V.cur) ? V.cur : viewCur();
+    reportCurrencies = viewCurs(),
+    cur = reportCurrencies.includes(V.cur) ? V.cur : viewCur();
   V.cur = cur;
   const spent = rnd(spendItems(cur).filter(x => x.date >= start && x.date <= end).reduce((n,x) => n+x.amount,0)),
     income = gotIn(cur, start, end),
@@ -51,7 +51,7 @@ function reportsView() {
   let h = '<div class="report-period"><button class="fieldbtn" data-act="period-open" aria-haspopup="dialog"><span>' +
     esc(periodLabel()) + '</span>' + ic("down") + '</button><span class="muted small">' +
     TH("reports.period") + '</span></div>';
-  if (currencies.length > 1) h += '<div class="seg">' + currencies.map(c =>
+  if (reportCurrencies.length > 1) h += '<div class="seg">' + reportCurrencies.map(c =>
     '<button data-act="report-cur" data-v="' + esc(c) + '" aria-pressed="' + (c === cur) + '">' + esc(formCurrencyLabel(c)) + '</button>'
   ).join("") + '</div>';
   h += '<div class="report-grid">' +
