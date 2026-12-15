@@ -913,5 +913,12 @@
   "reports.incomeBreakdown": "درآمدها بر اساس دسته",
   "reports.noData": "در این بازه داده‌ای برای نمایش وجود ندارد",
   "reports.period": "بازه گزارش",
-  "reports.currency": "واحد پول"
+  "reports.currency": "واحد پول",
+  "reports.trend": "روند درآمد و هزینه",
+  "reports.compared": "در مقایسه با بازهٔ قبل",
+  "reports.average": "میانگین هزینه",
+  "reports.perDay": "در روز",
+  "reports.bestExpense": "بیشترین دستهٔ هزینه",
+  "reports.savingsRate": "درصد درآمد باقی‌مانده",
+  "reports.noCompare": "داده‌ای از بازهٔ قبلی نیست"
 }
