@@ -80,6 +80,15 @@ document.addEventListener(
         V.cur = v;
         render();
         break;
+      case "bank-access":
+        if (window.Android && Android.openBankNotificationAccess) Android.openBankNotificationAccess();
+        break;
+      case "bank-draft-open":
+        openBankDraft(v);
+        break;
+      case "bank-draft-reject":
+        rejectBankDraft(v);
+        break;
       case "tab":
         V.screen = v;
         FLIP = v;
