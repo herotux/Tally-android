@@ -1109,6 +1109,13 @@
     "incomeBreakdown": "Ingresos por categoría",
     "noData": "No hay datos en este período",
     "period": "Período del informe",
-    "currency": "Moneda"
+    "currency": "Moneda",
+    "trend": "Ingresos y gastos a lo largo del tiempo",
+    "compared": "en comparación con el período anterior",
+    "average": "Gasto medio",
+    "perDay": "por día",
+    "bestExpense": "Categoría de mayor gasto",
+    "savingsRate": "de los ingresos restantes tras los gastos",
+    "noCompare": "No hay datos del período anterior"
   }
 }
