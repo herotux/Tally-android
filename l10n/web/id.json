@@ -1039,6 +1039,13 @@
     "incomeBreakdown": "Pemasukan menurut kategori",
     "noData": "Tidak ada data pada periode ini",
     "period": "Periode laporan",
-    "currency": "Mata uang"
+    "currency": "Mata uang",
+    "trend": "Tren pemasukan dan pengeluaran",
+    "compared": "dibandingkan periode sebelumnya",
+    "average": "Pengeluaran rata-rata",
+    "perDay": "per hari",
+    "bestExpense": "Kategori pengeluaran terbesar",
+    "savingsRate": "pendapatan tersisa setelah pengeluaran",
+    "noCompare": "Tidak ada data periode sebelumnya"
   }
 }
