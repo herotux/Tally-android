@@ -1055,5 +1055,7 @@
     "review": "查看",
     "pending": "待处理的银行交易（{{count}}）",
     "sourceFallback": "银行"
-  }
+  },
+  "bank.enabled": "通知访问已启用",
+  "bank.disabled": "通知访问未启用"
 }
