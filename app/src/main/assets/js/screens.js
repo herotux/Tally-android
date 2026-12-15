@@ -1686,6 +1686,7 @@ function settingsView() {
   if (window.Android && Android.openBankNotificationAccess)
     h += sec(TH("bank.title")) +
       '<p class="muted small" style="margin:0 4px 12px">' + TH("bank.hint") + '</p>' +
+      '<p class="small muted">' + (Android.bankNotificationAccess && Android.bankNotificationAccess() ? TH("bank.enabled") : TH("bank.disabled")) + '</p>' +
       '<button class="btn tonal" data-act="bank-access">' + TH("bank.enable") + '</button>';
   /* whether search finds archived entries too (docs/specs/history-archive.md, C) */
   h +=
