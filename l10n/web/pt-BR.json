@@ -1117,5 +1117,13 @@
     "bestExpense": "Maior categoria de despesas",
     "savingsRate": "da renda restante após os gastos",
     "noCompare": "Sem dados do período anterior"
+  },
+  "bank": {
+    "title": "Rascunhos de notificações bancárias",
+    "hint": "Com sua permissão, o Tally verifica notificações do telefone em busca de depósitos e saques prováveis. Apenas valor, tipo, data e nome do app são armazenados — nunca a notificação completa.",
+    "enable": "Permitir acesso às notificações",
+    "review": "Revisar",
+    "pending": "Transações bancárias pendentes ({{count}})",
+    "sourceFallback": "Banco"
   }
 }
