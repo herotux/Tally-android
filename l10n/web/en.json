@@ -1074,6 +1074,13 @@
     "incomeBreakdown": "Income by category",
     "noData": "Nothing to show in this period",
     "period": "Report period",
-    "currency": "Currency"
+    "currency": "Currency",
+    "trend": "Income and spending over time",
+    "compared": "compared with the previous period",
+    "average": "Average spending",
+    "perDay": "per day",
+    "bestExpense": "Largest expense category",
+    "savingsRate": "of income left after spending",
+    "noCompare": "No previous-period data"
   }
 }
