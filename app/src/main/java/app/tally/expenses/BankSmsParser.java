@@ -12,7 +12,6 @@ import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
-import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,16 +24,15 @@ final class BankSmsParser {
     private static final Pattern AMOUNT_AFTER_KEYWORD = Pattern.compile(
             "(?:مبلغ|برداشت|واریز|خرید|پرداخت|کسر|دریافت|بدهکار|بستانکار|انتقال|deposit|withdrawal|purchase|debit|credit)"
             + "[^\\d\\n]{0,45}([+-]?\\s*(?:\\d{1,3}(?:[,٬، ]+\\d{3})+|\\d{4,}))"
-            + "\\s*([+-])?\\s*(ریال|تومان)?", Pattern.CASE_INSENSITIVE);
+            + "\\s*([+-])?\\s*(ریال|تومان|rials?|irr|tomans?|irt)?", Pattern.CASE_INSENSITIVE);
     private static final Pattern AMOUNT_WITH_UNIT = Pattern.compile(
-            "([+-]?\\s*(?:\\d{1,3}(?:[,٬، ]+\\d{3})+|\\d{4,}))\\s*([+-])?\\s*(ریال|تومان)",
+            "([+-]?\\s*(?:\\d{1,3}(?:[,٬، ]+\\d{3})+|\\d{4,}))\\s*([+-])?\\s*(ریال|تومان|rials?|irr|tomans?|irt)",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern NUMBER = Pattern.compile("(?:\\d{1,3}(?:[,٬، ]+\\d{3})+|\\d{4,})");
     private static final Pattern OTP = Pattern.compile(
             "(otp|رمز\\s*پویا|رمز\\s*یکبار\\s*مصرف|رمز\\s*ورود|کد\\s*تایید|کد\\s*تأیید|کد\\s*امنیتی|cvv|verification|one.time.password)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern BANK = Pattern.compile(
-            "(بانک\\s*)?(ملی|ملت|صادرات|تجارت|سپه|رفاه|کشاورزی|مسکن|پست\\s*بانک|توسعه\\s*تعاون|اقتصاد\\s*نوین|پارسیان|پاسارگاد|سامان|شهر|دی|سرمایه|کارآفرین|آینده|خاورمیانه|ایران\\s*زمین|گردشگری|رسالت|مهر\\s*ایران|بلو\\s*بانک|ویپاد|بانکینو)",
+            "(?:(?:بانک|bank)\\s*)?(ملی|ملت|صادرات|تجارت|سپه|رفاه|کشاورزی|مسکن|پست\\s*بانک|توسعه\\s*تعاون|توسعه\\s*صادرات|اقتصاد\\s*نوین|پارسیان|پاسارگاد|سامان|شهر|دی|سرمایه|کارآفرین|سینا|حکمت(?:\\s*ایرانیان)?|انصار|آینده|خاورمیانه|ایران\\s*زمین|گردشگری|رسالت|مهر\\s*ایران|مهر\\s*اقتصاد|قوامین|نور|کوثر|ملل|صنعت\\s*و\\s*معدن|توسعه|ونزوئلا|بلو\\s*بانک|ویپاد|بانکینو|Melli|Mellat|Saderat|Tejarat|Sepah|Refah|Keshavarzi|Maskan|Post\\s*Bank|Tosee\\s*Taavon|Tosee\\s*Saderat|Eghtesad\\s*Novin|Parsian|Pasargad|Saman|Shahr|Dey|Sarmayeh|Karafarin|Sina|Hekmat|Ansar|Middle\\s*East|Iran\\s*Zamin|Gardeshgari|Resalat|Mehr(?:\\s*Iran)?|Ghavamin|Noor|Kosar|Melal|Sanat\\s*Madan|Iran\\s*Venezuela|Blu|Wepod|Bankino|Mofid|EDBI)",
             Pattern.CASE_INSENSITIVE);
 
     static final class Parsed {
@@ -54,11 +52,10 @@ final class BankSmsParser {
         if (raw == null || raw.trim().isEmpty()) return null;
         String s = normalize(raw);
         if (OTP.matcher(s).find()) return null;
-        boolean rial = s.contains("ریال");
-        boolean toman = s.contains("تومان");
-        if (rial == toman) return null; // neither unit, or conflicting units
-
         String lower = s.toLowerCase(Locale.ROOT);
+        boolean rial = s.contains("ریال") || Pattern.compile("\\b(?:rials?|irr)\\b", Pattern.CASE_INSENSITIVE).matcher(s).find();
+        boolean toman = s.contains("تومان") || Pattern.compile("\\b(?:tomans?|irt)\\b", Pattern.CASE_INSENSITIVE).matcher(s).find();
+        if (rial == toman) return null; // neither unit, or conflicting units
         int outAt = first(lower, "برداشت", "خرید", "پرداخت", "کسر", "بدهکار", "withdraw", "debit", "purchase");
         int inAt = first(lower, "واریز", "دریافت", "بستانکار", "افزایش موجودی", "deposit", "credited", "credit");
         String type = null;
@@ -109,7 +106,8 @@ final class BankSmsParser {
         try { amount = Long.parseLong(digits); }
         catch (NumberFormatException ex) { return null; }
         if (amount <= 0 || amount > 9_000_000_000_000L) return null;
-        if ("تومان".equals(unit)) {
+        if ("تومان".equals(unit) || "irt".equalsIgnoreCase(unit) || "toman".equalsIgnoreCase(unit)
+                || "tomans".equalsIgnoreCase(unit)) {
             if (amount > Long.MAX_VALUE / 10) return null;
             amount *= 10L;
         }

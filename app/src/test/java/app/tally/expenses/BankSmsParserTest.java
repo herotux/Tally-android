@@ -33,6 +33,21 @@ public class BankSmsParserTest {
         assertEquals(250000L, p.amountRial);
     }
 
+    @Test public void recognizesEnglishBankNameAndRialUnit() {
+        BankSmsParser.Parsed p = BankSmsParser.parse("Bank Mellat\\nDeposit 250,000 IRR");
+        assertNotNull(p);
+        assertEquals("income", p.type);
+        assertEquals(250000L, p.amountRial);
+        assertEquals("Mellat", p.bank);
+    }
+
+    @Test public void convertsEnglishTomanUnit() {
+        BankSmsParser.Parsed p = BankSmsParser.parse("Bank Saman\\nPurchase 25,000 Tomans");
+        assertNotNull(p);
+        assertEquals("expense", p.type);
+        assertEquals(250000L, p.amountRial);
+    }
+
     @Test public void ignoresOneTimePasswords() {
         assertNull(BankSmsParser.parse("رمز پویا بانک ملت: ۱۲۳۴۵۶"));
         assertNull(BankSmsParser.parse("کد تأیید تراکنش 123456"));
