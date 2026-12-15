@@ -81,14 +81,17 @@ final class BankSmsParser {
         Matcher m = AMOUNT_AFTER_KEYWORD.matcher(work);
         String amountText = null;
         String unit = null;
+        String amountSign = null;
         if (m.find()) {
             amountText = m.group(1);
+            amountSign = m.group(2);
             unit = m.group(3);
         }
         if (amountText == null) {
             Matcher fallback = AMOUNT_WITH_UNIT.matcher(work);
             if (!fallback.find()) return null;
             amountText = fallback.group(1);
+            amountSign = fallback.group(2);
             unit = fallback.group(3);
             if (fallback.find()) return null; // more than one plausible amount: ask the user to enter it manually
         }
@@ -96,7 +99,8 @@ final class BankSmsParser {
         if (type == null) {
             String signed = amountText.trim();
             if (signed.startsWith("+")) type = "income";
-            else if (signed.startsWith("-") || (m.group(2) != null && "-".equals(m.group(2)))) type = "expense";
+            else if (signed.startsWith("-") || "-".equals(amountSign)) type = "expense";
+            else if ("+".equals(amountSign)) type = "income";
         }
         if (type == null) return null;
         String digits = amountText.replaceAll("[^0-9]", "");

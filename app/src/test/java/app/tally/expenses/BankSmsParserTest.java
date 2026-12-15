@@ -26,6 +26,13 @@ public class BankSmsParserTest {
         assertEquals("expense", p.type);
         assertEquals(250000L, p.amountRial);
     }
+    @Test public void usesSignWhenNoDirectionKeywordExists() {
+        BankSmsParser.Parsed p = BankSmsParser.parse("۲۵۰٬۰۰۰- ریال");
+        assertNotNull(p);
+        assertEquals("expense", p.type);
+        assertEquals(250000L, p.amountRial);
+    }
+
     @Test public void ignoresOneTimePasswords() {
         assertNull(BankSmsParser.parse("رمز پویا بانک ملت: ۱۲۳۴۵۶"));
         assertNull(BankSmsParser.parse("کد تأیید تراکنش 123456"));
