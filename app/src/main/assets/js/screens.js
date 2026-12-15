@@ -440,9 +440,8 @@ function checkCard(b, cur) {
     "</button></section>"
   );
 }
-/* Search (on every tab: Home, Assets, Liabilities), History + Settings, always one tap away in the top bar. While
-   Hide balances is on, the eye takes their room and History and Settings move into the ⋮ menu (moreMenu): the bar
-   needs no more room than without it (docs/specs/plan-limits-cards.md §6.1; 22-layout.js checks the period's ‹ ›) */
+/* Search and the ⋮ menu stay in the top bar on every tab. Reports, History and Settings are available from that menu;
+   the eye appears there too when Hide balances is enabled. */
 const searchBtn = () =>
   '<button class="icon" data-act="search-open" aria-label="' + TH("search.title") + '">' + ic("search") + "</button>";
 const settingsBtn = () =>
@@ -461,21 +460,13 @@ const eyeBtn = () =>
       "</button>"
     : "";
 const topIcons = search =>
-  S.settings.hide
-    ? eyeBtn() +
-      (search ? searchBtn() : "") +
-      '<button class="icon" data-act="more" aria-haspopup="dialog" aria-label="' +
-      TH("privacy.more") +
-      '">' +
-      ic("more") +
-      "</button>"
-    : (search ? searchBtn() : "") +
-      '<button class="icon" data-act="go" data-v="history" aria-label="' +
-      TH("common.history") +
-      '">' +
-      ic("history") +
-      "</button>" +
-      settingsBtn();
+  (S.settings.hide ? eyeBtn() : "") +
+  (search ? searchBtn() : "") +
+  '<button class="icon" data-act="more" aria-haspopup="dialog" aria-label="' +
+  TH("privacy.more") +
+  '">' +
+  ic("more") +
+  "</button>";
 /* the ⋮ menu: History and Settings, under the button (or above it, without room below) */
 function moreMenu(btn) {
   const item = (v, icon, key) =>
