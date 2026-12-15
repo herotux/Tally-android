@@ -1082,5 +1082,13 @@
     "bestExpense": "Größte Ausgabenkategorie",
     "savingsRate": "des Einkommens nach Ausgaben übrig",
     "noCompare": "Keine Daten aus dem vorherigen Zeitraum"
+  },
+  "bank": {
+    "title": "Bankbenachrichtigungs-Entwürfe",
+    "hint": "Mit Ihrer Erlaubnis prüft Tally Benachrichtigungen auf diesem Gerät auf mögliche Ein- und Ausgänge. Gespeichert werden nur Betrag, Art, Datum und App-Name – niemals der vollständige Text.",
+    "enable": "Benachrichtigungszugriff erlauben",
+    "review": "Prüfen",
+    "pending": "Ausstehende Bankbuchungen ({{count}})",
+    "sourceFallback": "Bank"
   }
 }
