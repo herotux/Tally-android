@@ -1682,6 +1682,11 @@ function settingsView() {
     remRow("check", "rem-check", T("remind.check"), T("remind.checkHint"), r.check, r.checkTime) +
     remRow("due", "rem-dues", T("remind.dues"), T("remind.duesHint"), r.dues, r.dueTime) +
     "</div>";
+  /* Optional Android notification access: transaction-shaped notices become local drafts, never saved automatically. */
+  if (window.Android && Android.openBankNotificationAccess)
+    h += sec(TH("bank.title")) +
+      '<p class="muted small" style="margin:0 4px 12px">' + TH("bank.hint") + '</p>' +
+      '<button class="btn tonal" data-act="bank-access">' + TH("bank.enable") + '</button>';
   /* whether search finds archived entries too (docs/specs/history-archive.md, C) */
   h +=
     sec(TH("common.history")) +
