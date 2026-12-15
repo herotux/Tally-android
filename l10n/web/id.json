@@ -1055,5 +1055,7 @@
     "review": "Tinjau",
     "pending": "Draf transaksi bank ({{count}})",
     "sourceFallback": "Bank"
-  }
+  },
+  "bank.enabled": "Akses notifikasi aktif",
+  "bank.disabled": "Akses notifikasi nonaktif"
 }
