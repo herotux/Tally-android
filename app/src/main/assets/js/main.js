@@ -25,6 +25,7 @@ if (unreadable)
     { cancel: T("common.notNow") }
   );
 else if (!permsIntro()) backupNudge();
+checkBankDrafts();
 /* follow the phone's light/dark switch */
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   applyTheme();
