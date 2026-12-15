@@ -48,20 +48,52 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Build APK
-        run: gradle assembleDebug --no-daemon
-
-      - name: Run unit tests (retry transient repository errors)
+      - name: Build APK and run unit tests (retry transient repository errors)
         shell: bash
         run: |
-          for attempt in 1 2 3; do
-            if gradle testDebugUnitTest --no-daemon; then exit 0; fi
-            if [ "$attempt" -lt 3 ]; then sleep 20; fi
-          done
-          exit 1
+          set -uo pipefail
+
+          run_gradle_with_retry() {
+            local task="$1"
+            local attempt=1
+            local max_attempts=4
+            local delay=15
+            local log_file="/tmp/gradle-${task}.log"
+
+            while [ "$attempt" -le "$max_attempts" ]; do
+              echo "::group::${task} — attempt ${attempt}/${max_attempts}"
+              if gradle "$task" --no-daemon --stacktrace 2>&1 | tee "$log_file"; then
+                echo "::endgroup::"
+                return 0
+              else
+                local status=${PIPESTATUS[0]}
+              fi
+              echo "::endgroup::"
+
+              # Retry only repository/network throttling failures. Real compile or test
+              # failures should fail immediately instead of being hidden by retries.
+              if ! grep -Eiq 'HTTP 429|status code 429|Too Many Requests|HTTP 5[0-9][0-9]|status code 5[0-9][0-9]|Read timed out|Connection reset|UnknownHostException|Temporary failure in name resolution|Could not GET' "$log_file"; then
+                echo "Non-transient Gradle failure; not retrying."
+                return "$status"
+              fi
+
+              if [ "$attempt" -eq "$max_attempts" ]; then
+                echo "Transient repository failure persisted after ${max_attempts} attempts."
+                return "$status"
+              fi
+
+              echo "Transient repository failure; retrying in ${delay}s..."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$((delay * 2))
+            done
+          }
+
+          run_gradle_with_retry assembleDebug
+          run_gradle_with_retry testDebugUnitTest
 
       - name: Upload APK
-        if: always()
+        if: success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Tally-Persian-debug-${{ github.sha }}
