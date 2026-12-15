@@ -1074,6 +1074,13 @@
     "incomeBreakdown": "Einnahmen nach Kategorie",
     "noData": "Keine Daten in diesem Zeitraum",
     "period": "Berichtszeitraum",
-    "currency": "Währung"
+    "currency": "Währung",
+    "trend": "Einnahmen und Ausgaben im Zeitverlauf",
+    "compared": "im Vergleich zum vorherigen Zeitraum",
+    "average": "Durchschnittliche Ausgaben",
+    "perDay": "pro Tag",
+    "bestExpense": "Größte Ausgabenkategorie",
+    "savingsRate": "des Einkommens nach Ausgaben übrig",
+    "noCompare": "Keine Daten aus dem vorherigen Zeitraum"
   }
 }
