@@ -1074,6 +1074,13 @@
     "incomeBreakdown": "Kategoriye göre gelirler",
     "noData": "Bu dönemde gösterilecek veri yok",
     "period": "Rapor dönemi",
-    "currency": "Para birimi"
+    "currency": "Para birimi",
+    "trend": "Zaman içindeki gelir ve giderler",
+    "compared": "önceki dönemle karşılaştırıldığında",
+    "average": "Ortalama harcama",
+    "perDay": "günde",
+    "bestExpense": "En yüksek harcama kategorisi",
+    "savingsRate": "harcamalardan sonra kalan gelir oranı",
+    "noCompare": "Önceki dönem verisi yok"
   }
 }
