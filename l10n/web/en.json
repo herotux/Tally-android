@@ -1082,5 +1082,13 @@
     "bestExpense": "Largest expense category",
     "savingsRate": "of income left after spending",
     "noCompare": "No previous-period data"
+  },
+  "bank": {
+    "title": "Bank notification drafts",
+    "hint": "With your permission, Tally checks notifications for likely deposits and withdrawals on this phone. It stores only the amount, type, date and app name — never the full notification. Nothing is recorded until you review and save it.",
+    "enable": "Allow notification access",
+    "review": "Review",
+    "pending": "Pending bank transactions ({{count}})",
+    "sourceFallback": "Bank"
   }
 }
