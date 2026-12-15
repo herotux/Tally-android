@@ -548,20 +548,40 @@ function openFromNative(s) {
 
 /* Bank notifications are parsed and held by Android as local drafts. The original notification text is never returned. */
 function bankDraftList() {
-  try { return window.Android && Android.bankDrafts ? JSON.parse(Android.bankDrafts() || "[]") : []; }
-  catch (e) { return []; }
+  try {
+    return window.Android && Android.bankDrafts ? JSON.parse(Android.bankDrafts() || "[]") : [];
+  } catch (e) {
+    return [];
+  }
 }
 function checkBankDrafts() {
-  if (!(window.Android && Android.bankDrafts) || $("#sheet").innerHTML || $("#sheet2").innerHTML || $("#pop").innerHTML) return;
+  if (!(window.Android && Android.bankDrafts) || $("#sheet").innerHTML || $("#sheet2").innerHTML || $("#pop").innerHTML)
+    return;
   const drafts = bankDraftList();
   if (!drafts.length) return;
-  const rows = drafts.map(d =>
-    '<div class="bank-draft"><div class="mid"><b>' + esc(d.source || T("bank.sourceFallback")) + '</b><div class="s">' +
-    esc(d.date || "") + ' · ' + esc(money(d.amount, viewCur())) + '</div></div><div class="row">' +
-    '<button class="btn tonal" data-act="bank-draft-open" data-v="' + esc(d.id) + '">' + TH("bank.review") + '</button>' +
-    '<button class="btn text" data-act="bank-draft-reject" data-v="' + esc(d.id) + '">' + TH("common.delete") + '</button></div></div>'
-  ).join("");
-  openSheet(T("bank.pending", {count:drafts.length}), rows);
+  const rows = drafts
+    .map(
+      d =>
+        '<div class="bank-draft"><div class="mid"><b>' +
+        esc(d.source || T("bank.sourceFallback")) +
+        '</b><div class="s">' +
+        esc(d.date || "") +
+        " · " +
+        esc(money(d.amount, viewCur())) +
+        '</div></div><div class="row">' +
+        '<button class="btn tonal" data-act="bank-draft-open" data-v="' +
+        esc(d.id) +
+        '">' +
+        TH("bank.review") +
+        "</button>" +
+        '<button class="btn text" data-act="bank-draft-reject" data-v="' +
+        esc(d.id) +
+        '">' +
+        TH("common.delete") +
+        "</button></div></div>"
+    )
+    .join("");
+  openSheet(T("bank.pending", { count: drafts.length }), rows);
 }
 function openBankDraft(id) {
   const d = bankDraftList().find(x => x.id === id);
@@ -569,14 +589,16 @@ function openBankDraft(id) {
   closeSheet();
   const account = activeAccounts().find(a => a.currency === "IRR" || a.currency === "IRT") || null;
   const amountRial = Number(d.amountRial != null ? d.amountRial : d.amount);
-  const amount = account && Number.isFinite(amountRial)
-    ? (account.currency === "IRT" ? amountRial / 10 : amountRial)
-    : "";
+  const amount =
+    account && Number.isFinite(amountRial) ? (account.currency === "IRT" ? amountRial / 10 : amountRial) : "";
   txSheet(null, d.type === "income" ? "income" : "expense", null, {
-    amt: amount === "" ? "" : groupDigits(String(amount)), account: account ? account.id : null,
-    date: d.date || entryDate(), now: false, payee: d.source || "",
+    amt: amount === "" ? "" : groupDigits(String(amount)),
+    account: account ? account.id : null,
+    date: d.date || entryDate(),
+    now: false,
+    payee: d.source || "",
     note: account ? "" : "مبلغ پیامک بانکی: " + groupDigits(String(amountRial)) + " ریال",
-    bankDraftId: d.id
+    bankDraftId: d.id,
   });
 }
 function rejectBankDraft(id) {

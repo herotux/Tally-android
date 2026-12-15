@@ -1684,10 +1684,17 @@ function settingsView() {
     "</div>";
   /* Optional SMS access: only newly arriving messages are parsed on-device; drafts wait for review. */
   if (window.Android && Android.requestBankSmsPermission)
-    h += sec(TH("bank.title")) +
-      '<p class="muted small" style="margin:0 4px 12px">' + TH("bank.hint") + '</p>' +
-      '<p class="small muted">' + (Android.bankSmsPermission && Android.bankSmsPermission() ? TH("bank.enabled") : TH("bank.disabled")) + '</p>' +
-      '<button class="btn tonal" data-act="bank-sms-access">' + TH("bank.enable") + '</button>';
+    h +=
+      sec(TH("bank.title")) +
+      '<p class="muted small" style="margin:0 4px 12px">' +
+      TH("bank.hint") +
+      "</p>" +
+      '<p class="small muted">' +
+      (Android.bankSmsPermission && Android.bankSmsPermission() ? TH("bank.enabled") : TH("bank.disabled")) +
+      "</p>" +
+      '<button class="btn tonal" data-act="bank-sms-access">' +
+      TH("bank.enable") +
+      "</button>";
   /* whether search finds archived entries too (docs/specs/history-archive.md, C) */
   h +=
     sec(TH("common.history")) +
