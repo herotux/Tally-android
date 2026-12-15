@@ -1082,5 +1082,13 @@
     "bestExpense": "En yüksek harcama kategorisi",
     "savingsRate": "harcamalardan sonra kalan gelir oranı",
     "noCompare": "Önceki dönem verisi yok"
+  },
+  "bank": {
+    "title": "Banka bildirimi taslakları",
+    "hint": "İzninizle Tally, telefondaki bildirimleri olası para yatırma ve çekme işlemleri için kontrol eder. Yalnızca tutar, tür, tarih ve uygulama adı saklanır; bildirimin tamamı kaydedilmez.",
+    "enable": "Bildirim erişimine izin ver",
+    "review": "Gözden geçir",
+    "pending": "Bekleyen banka işlemleri ({{count}})",
+    "sourceFallback": "Banka"
   }
 }
