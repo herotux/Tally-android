@@ -1125,5 +1125,7 @@
     "review": "Vérifier",
     "pending": "Opérations bancaires en attente ({{count}})",
     "sourceFallback": "Banque"
-  }
+  },
+  "bank.enabled": "L’accès aux notifications est activé",
+  "bank.disabled": "L’accès aux notifications est désactivé"
 }
