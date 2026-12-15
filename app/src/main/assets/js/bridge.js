@@ -545,6 +545,40 @@ function openFromNative(s) {
   const due = pay === "due" && $("#f-due2");
   if (due) due.click();
 }
+
+/* Bank notifications are parsed and held by Android as local drafts. The original notification text is never returned. */
+function bankDraftList() {
+  try { return window.Android && Android.bankDrafts ? JSON.parse(Android.bankDrafts() || "[]") : []; }
+  catch (e) { return []; }
+}
+function checkBankDrafts() {
+  if (!(window.Android && Android.bankDrafts) || $("#sheet").innerHTML || $("#sheet2").innerHTML || $("#pop").innerHTML) return;
+  const drafts = bankDraftList();
+  if (!drafts.length) return;
+  const rows = drafts.map(d =>
+    '<div class="bank-draft"><div class="mid"><b>' + esc(d.source || "بانک") + '</b><div class="s">' +
+    esc(d.date || "") + ' · ' + esc(money(d.amount, viewCur())) + '</div></div><div class="row">' +
+    '<button class="btn tonal" data-act="bank-draft-open" data-v="' + esc(d.id) + '">' + TH("bank.review") + '</button>' +
+    '<button class="btn text" data-act="bank-draft-reject" data-v="' + esc(d.id) + '">' + TH("common.delete") + '</button></div></div>'
+  ).join("");
+  openSheet(T("bank.pending", {count:drafts.length}), rows);
+}
+function openBankDraft(id) {
+  const d = bankDraftList().find(x => x.id === id);
+  if (!d) return;
+  closeSheet();
+  const account = activeAccounts()[0];
+  txSheet(null, d.type === "income" ? "income" : "expense", null, {
+    amt: groupDigits(String(d.amount)), account: account ? account.id : null,
+    date: d.date || entryDate(), now: false, payee: d.source || "", note: "", bankDraftId: d.id
+  });
+}
+function rejectBankDraft(id) {
+  if (window.Android && Android.resolveBankDraft) Android.resolveBankDraft(id);
+  closeSheet();
+  checkBankDrafts();
+}
+
 /* the app came back to the foreground (window.tallyResume) */
 function onAppResume() {
   readLock(); // the phone's screen lock may have been set or removed meanwhile (Settings redraws in onPerms below)
@@ -558,6 +592,7 @@ function onAppResume() {
   if (V.screen === "home" && !$("#sheet").innerHTML && !$("#pop").innerHTML && checkDue() !== !!$("#app .check"))
     render();
   backupNudge();
+  checkBankDrafts();
 }
 /* a file through Android's save dialog; `then` runs once it is saved (onFileSaved) */
 function saveOut(name, mime, text, then) {
