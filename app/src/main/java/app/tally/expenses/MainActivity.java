@@ -1134,6 +1134,48 @@ public class MainActivity extends Activity {
             } catch (JSONException | RuntimeException ignored) { } // not an array (or null): ignored
         }
 
+        /** Pending bank notification drafts. Only the parsed amount, type, date and source label are retained. */
+        @JavascriptInterface
+        public String bankDrafts() {
+            return getSharedPreferences("tally_bank_drafts", MODE_PRIVATE).getString("pending", "[]");
+        }
+
+        /** Remove a draft only after the user explicitly saves it or rejects it. */
+        @JavascriptInterface
+        public void resolveBankDraft(String id) {
+            if (id == null || id.length() > 80) return;
+            SharedPreferences p = getSharedPreferences("tally_bank_drafts", MODE_PRIVATE);
+            try {
+                JSONArray old = new JSONArray(p.getString("pending", "[]"));
+                JSONArray next = new JSONArray();
+                for (int i = 0; i < old.length(); i++) {
+                    JSONObject item = old.optJSONObject(i);
+                    if (item != null && !id.equals(item.optString("id"))) next.put(item);
+                }
+                p.edit().putString("pending", next.toString()).apply();
+            } catch (JSONException ignored) { }
+        }
+
+        /** Opens Android's special notification-access screen; the user grants or revokes access there. */
+        @JavascriptInterface
+        public void openBankNotificationAccess() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                } catch (ActivityNotFoundException ignored) {
+                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()))); }
+                    catch (ActivityNotFoundException ignoredAgain) { }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean bankNotificationAccess() {
+            String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            return enabled != null && enabled.contains(getPackageName() + "/" + BankNotificationListener.class.getName());
+        }
+
         @JavascriptInterface
         public String getVersion() {
             return BuildConfig.VERSION_NAME;
