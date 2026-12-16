@@ -147,7 +147,7 @@ function drawScreen() {
     HF = histBlank();
     histUnwatch();
   }
-  const tabs = ["home", "assets", "liabs", "commitments"].includes(V.screen) && S.accounts.length > 0; // archived ones too
+  const tabs = ["home", "assets", "commitments"].includes(V.screen) && S.accounts.length > 0; // archived ones too
   const land = phoneLand();
   document.body.classList.toggle("hasnav", tabs);
   document.body.classList.toggle("land", land);
@@ -193,7 +193,6 @@ function drawScreen() {
       [
         ["home", "home"],
         ["assets", "wallet"],
-        ["liabs", "card"],
         ["commitments", "event", "commitments.title"],
       ]
         .map(
@@ -477,7 +476,6 @@ function moreMenu(btn) {
     '<div class="pop" data-act="pop-bg"><div class="hmenu" role="dialog" aria-modal="true" aria-label="' +
     TH("privacy.more") +
     '">' +
-    item("commitments", "event", "commitments.title") +
     item("reports", "chart", "reports.title") +
     item("history", "history", "common.history") +
     item("settings", "settings", "settings.title") +

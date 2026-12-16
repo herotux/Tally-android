@@ -210,7 +210,7 @@ function drawPd() {
     currentYear = jalaliCalendar() ? jalaliParts(t).year : +t.slice(0, 4);
   let h =
     '<div class="seg">' +
-    ["day", "range", "month", "year"]
+    (PD.p.commitment ? ["range", "month"] : ["day", "range", "month", "year"])
       .map(
         k =>
           '<button data-act="pd-tab" data-v="' +
@@ -234,7 +234,7 @@ function drawPd() {
       '</b><button class="icon" data-act="pd-year" data-v="1" aria-label="' +
       TH("period.nextYear") +
       '"' +
-      (PD.year >= currentYear ? " disabled" : "") +
+      (PD.year >= currentYear && !PD.p.commitment ? " disabled" : "") +
       ">" +
       ic("right") +
       "</button></div>";
@@ -256,7 +256,7 @@ function drawPd() {
           '" data-act="pd-month" data-v="' +
           m +
           '"' +
-          (m > tm ? " disabled" : "") +
+          (m > tm && !PD.p.commitment ? " disabled" : "") +
           ">" +
           esc(
             jalaliCalendar()
@@ -283,7 +283,7 @@ function drawPd() {
       '</b><button class="icon" data-act="pd-years" data-v="12" aria-label="' +
       TH("period.laterYears") +
       '"' +
-      (PD.yEnd >= now ? " disabled" : "") +
+      (PD.yEnd >= now && !PD.p.commitment ? " disabled" : "") +
       ">" +
       ic("right") +
       "</button></div>" +
@@ -306,7 +306,7 @@ function drawPd() {
           '" data-act="pd-yr" data-v="' +
           y +
           '"' +
-          (y > now ? " disabled" : "") +
+          (y > now && !PD.p.commitment ? " disabled" : "") +
           ">" +
           calendarYearLabel(y) +
           "</button>"
@@ -322,11 +322,9 @@ function drawPd() {
           "</p>"
         : "");
   h +=
-    '<div class="dlg-act"><button class="btn text" data-act="pd-today">' +
-    TH("day.today") +
-    '</button><button class="btn text" data-act="pd-close">' +
-    TH("common.cancel") +
-    "</button></div>";
+    (PD.p.commitment ? "" : '<div class="dlg-act"><button class="btn text" data-act="pd-today">' +
+      TH("day.today") + "</button>") +
+    '<button class="btn text" data-act="pd-close">' + TH("common.cancel") + "</button></div>";
   el.innerHTML = h;
   el.classList.toggle("rg", PD.tab === "range"); // dragging across days: the calendar doesn't scroll
   fitCal(el);
@@ -338,7 +336,7 @@ function calendar() {
   return calGrid(PD.month, {
     act: rg ? "pd-rday" : "pd-day",
     monAct: "pd-mon",
-    max: today(),
+    max: PD.p.commitment ? "9999-12-31" : today(),
     sel: !rg && p.period === "day" ? p.anchor : null,
     hs: rg ? PD.pick || (p.period === "range" ? p.rs : null) : null,
     he: rg ? PD.pick || (p.period === "range" ? p.re : null) : null,
@@ -360,6 +358,12 @@ function setPeriod(o) {
   const p = PD.p;
   Object.assign(p, o);
   closePop();
+  if (p.commitment) {
+    delete p.commitment;
+    V.commitPeriod = { ...p };
+    render();
+    return;
+  }
   if (V.sel) V.sel = new Set();
   render();
 }

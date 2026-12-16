@@ -102,6 +102,12 @@ document.addEventListener(
         V.showCleared = !V.showCleared;
         render();
         break;
+      case "commitment-period":
+        periodDialog({ ...(V.commitPeriod || { period: "month", anchor: today() }), commitment: true });
+        break;
+      case "commitment-account":
+        commitmentAccountPick(v);
+        break;
       case "commitment-new":
         commitmentForm(v);
         break;
@@ -130,7 +136,7 @@ document.addEventListener(
         commitmentDelete(v);
         break;
       case "commitment-month":
-        V.commitMonth = commitmentShiftMonth(V.commitMonth || today(), +v);
+        V.commitPeriod = { period: "month", anchor: commitmentShiftMonth((V.commitPeriod || {}).anchor || today(), +v) };
         render();
         break;
       case "loan-new":
