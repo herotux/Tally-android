@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
 
 /**
  * Conservative, offline parser for newly received Iranian bank SMS.
- * Amounts are normalized to Rial. Messages without an explicit Rial/Toman unit,
- * with conflicting units, OTP/security content, or unclear transaction direction are rejected.
+ * Amounts are normalized to Rial. Messages without an explicit unit default to Rial;
+ * conflicting units, OTP/security content, or unclear transaction direction are rejected.
  */
 final class BankSmsParser {
     private static final Pattern AMOUNT_AFTER_KEYWORD = Pattern.compile(
@@ -32,8 +32,8 @@ final class BankSmsParser {
     private static final Pattern OTP = Pattern.compile(
             "(otp|رمز\\s*پویا|رمز\\s*یکبار\\s*مصرف|رمز\\s*ورود|کد\\s*تایید|کد\\s*تأیید|کد\\s*امنیتی|cvv|verification|one.time.password)",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern ACCOUNT = Pattern.compile("(?:شماره\\s*)?حساب\\s*[:：]?\\s*([0-9]{8,20})", Pattern.CASE_INSENSITIVE);
     private static final Pattern BANK = Pattern.compile(
-    private static final Pattern ACCOUNT = Pattern.compile("(?:شماره\\\\s*)?حساب\\\\s*[:：]?\\\\s*([0-9]{8,20})", Pattern.CASE_INSENSITIVE);
             "(?:(?:بانک|bank)\\s*)?(ملی|ملت|صادرات|تجارت|سپه|رفاه|کشاورزی|مسکن|پست\\s*بانک|توسعه\\s*تعاون|توسعه\\s*صادرات|اقتصاد\\s*نوین|پارسیان|پاسارگاد|سامان|شهر|دی|سرمایه|کارآفرین|سینا|حکمت(?:\\s*ایرانیان)?|انصار|آینده|خاورمیانه|ایران\\s*زمین|گردشگری|رسالت|مهر\\s*ایران|مهر\\s*اقتصاد|قوامین|نور|کوثر|ملل|صنعت\\s*و\\s*معدن|توسعه|ونزوئلا|بلو(?:\\s*بانک)?|ویپاد|بانکینو|Melli|Mellat|Saderat|Tejarat|Sepah|Refah|Keshavarzi|Maskan|Post\\s*Bank|Tosee\\s*Taavon|Tosee\\s*Saderat|Eghtesad\\s*Novin|Parsian|Pasargad|Saman|Shahr|Dey|Sarmayeh|Karafarin|Sina|Hekmat|Ansar|Middle\\s*East|Iran\\s*Zamin|Gardeshgari|Resalat|Mehr(?:\\s*Iran)?|Ghavamin|Noor|Kosar|Melal|Sanat\\s*Madan|Iran\\s*Venezuela|Blu|Wepod|Bankino|Mofid|EDBI)",
             Pattern.CASE_INSENSITIVE);
 
