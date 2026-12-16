@@ -1097,5 +1097,9 @@
   "bank.hint": "With your permission, Tally processes only newly received bank SMS on this device. The full message text is not stored. Transactions remain drafts until you review and confirm them.",
   "bank.enable": "Enable bank SMS",
   "bank.enabled": "Bank SMS access is enabled",
-  "bank.disabled": "Bank SMS access is not enabled"
+  "bank.disabled": "Bank SMS access is not enabled",
+  "bank.notifyHint": "Allow Tally to read banking app notifications on this device. Notification text is processed locally; only transaction details are saved.",
+  "bank.notifyEnabled": "Bank app notification access is enabled",
+  "bank.notifyDisabled": "Bank app notification access is off",
+  "bank.notifyEnable": "Enable notification access"
 }

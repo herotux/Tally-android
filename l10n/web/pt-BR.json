@@ -1130,5 +1130,9 @@
   "bank.disabled": "O acesso a SMS bancários não está ativado",
   "bank.title": "Rascunhos de SMS bancários",
   "bank.hint": "Com sua permissão, o Tally processa apenas novos SMS bancários neste dispositivo. O texto completo da mensagem não é armazenado. As transações ficam como rascunhos até você revisar e confirmar.",
-  "bank.enable": "Ativar SMS bancários"
+  "bank.enable": "Ativar SMS bancários",
+  "bank.notifyHint": "Permita que o Tally leia notificações de aplicativos bancários neste dispositivo. O texto é processado localmente; apenas os dados da transação são salvos.",
+  "bank.notifyEnabled": "O acesso às notificações bancárias está ativado",
+  "bank.notifyDisabled": "O acesso às notificações bancárias está desativado",
+  "bank.notifyEnable": "Ativar acesso às notificações"
 }

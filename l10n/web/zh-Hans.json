@@ -1060,5 +1060,9 @@
   "bank.disabled": "银行短信访问未启用",
   "bank.title": "银行短信草稿",
   "bank.hint": "经你授权后，Tally 仅在此设备上处理新收到的银行短信。不会保存完整短信内容。交易会保留为草稿，直到你检查并确认。",
-  "bank.enable": "启用银行短信"
+  "bank.enable": "启用银行短信",
+  "bank.notifyHint": "允许 Tally 在此设备上读取银行应用通知。通知文本仅在本地处理；只保存交易详情。",
+  "bank.notifyEnabled": "银行应用通知访问权限已开启",
+  "bank.notifyDisabled": "银行应用通知访问权限已关闭",
+  "bank.notifyEnable": "开启通知访问权限"
 }

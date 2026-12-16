@@ -1060,5 +1060,9 @@
   "bank.disabled": "Akses SMS bank tidak aktif",
   "bank.title": "Draf SMS bank",
   "bank.hint": "Dengan izin Anda, Tally hanya memproses SMS bank baru di perangkat ini. Isi pesan lengkap tidak disimpan. Transaksi tetap menjadi draf sampai Anda meninjau dan mengonfirmasinya.",
-  "bank.enable": "Aktifkan SMS bank"
+  "bank.enable": "Aktifkan SMS bank",
+  "bank.notifyHint": "Izinkan Tally membaca notifikasi aplikasi bank di perangkat ini. Teks diproses secara lokal; hanya detail transaksi yang disimpan.",
+  "bank.notifyEnabled": "Akses notifikasi aplikasi bank aktif",
+  "bank.notifyDisabled": "Akses notifikasi aplikasi bank nonaktif",
+  "bank.notifyEnable": "Aktifkan akses notifikasi"
 }

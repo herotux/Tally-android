@@ -1132,5 +1132,9 @@
   "bank.hint": "Con tu permiso, Tally procesa solo los nuevos SMS bancarios en este dispositivo. No se guarda el texto completo del mensaje. Las operaciones quedan como borradores hasta que las revises y confirmes.",
   "bank.enable": "Activar SMS bancarios",
   "bank.enabled": "El acceso a SMS bancarios está activado",
-  "bank.disabled": "El acceso a SMS bancarios no está activado"
+  "bank.disabled": "El acceso a SMS bancarios no está activado",
+  "bank.notifyHint": "Permite que Tally lea las notificaciones bancarias en este dispositivo. El texto se procesa localmente; solo se guardan los datos de la transacción.",
+  "bank.notifyEnabled": "El acceso a notificaciones bancarias está activado",
+  "bank.notifyDisabled": "El acceso a notificaciones bancarias está desactivado",
+  "bank.notifyEnable": "Activar acceso a notificaciones"
 }

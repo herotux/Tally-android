@@ -1095,5 +1095,9 @@
   "bank.disabled": "Banka SMS erişimi etkin değil",
   "bank.title": "Banka SMS taslakları",
   "bank.hint": "İzninizle Tally yalnızca bu cihazda yeni gelen banka SMS'lerini işler. Mesajın tam metni kaydedilmez. İşlemler siz inceleyip onaylayana kadar taslak olarak kalır.",
-  "bank.enable": "Banka SMS'lerini etkinleştir"
+  "bank.enable": "Banka SMS'lerini etkinleştir",
+  "bank.notifyHint": "Tally'nin bu cihazdaki bankacılık uygulaması bildirimlerini okumasına izin verin. Metin yerel olarak işlenir; yalnızca işlem ayrıntıları kaydedilir.",
+  "bank.notifyEnabled": "Banka uygulaması bildirim erişimi açık",
+  "bank.notifyDisabled": "Banka uygulaması bildirim erişimi kapalı",
+  "bank.notifyEnable": "Bildirim erişimini etkinleştir"
 }
