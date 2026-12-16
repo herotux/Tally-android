@@ -147,7 +147,7 @@ function drawScreen() {
     HF = histBlank();
     histUnwatch();
   }
-  const tabs = ["home", "assets", "liabs"].includes(V.screen) && S.accounts.length > 0; // archived ones too
+  const tabs = ["home", "assets", "liabs", "commitments"].includes(V.screen) && S.accounts.length > 0; // archived ones too
   const land = phoneLand();
   document.body.classList.toggle("hasnav", tabs);
   document.body.classList.toggle("land", land);
@@ -194,9 +194,10 @@ function drawScreen() {
         ["home", "home"],
         ["assets", "wallet"],
         ["liabs", "card"],
+        ["commitments", "event", "commitments.title"],
       ]
         .map(
-          ([k, i]) =>
+          ([k, i, label]) =>
             '<button data-act="tab" data-v="' +
             k +
             '"' +
@@ -204,7 +205,7 @@ function drawScreen() {
             '><span class="ind">' +
             (FLIP === k ? ic(i).replace('class="ic"', 'class="ic flip"') : ic(i)) +
             "</span>" +
-            TH("nav." + k) +
+            TH(label || "nav." + k) +
             "</button>"
         )
         .join("") +

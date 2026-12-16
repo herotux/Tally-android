@@ -62,6 +62,15 @@ function commitmentSums(items, direction) {
   });
   return Object.entries(sums).sort((a,b) => a[0] === S.settings.cur ? -1 : b[0] === S.settings.cur ? 1 : a[0].localeCompare(b[0]));
 }
+function commitmentLoanSumHtml(kind) {
+  const sums = {};
+  S.loans.filter(l => l.kind === kind).forEach(l => {
+    const i = loanInfo(l);
+    if (i.open) sums[i.cur] = rnd((sums[i.cur] || 0) + i.left);
+  });
+  const rows = Object.entries(sums).sort((a,b) => a[0] === S.settings.cur ? -1 : b[0] === S.settings.cur ? 1 : a[0].localeCompare(b[0]));
+  return rows.length ? rows.map(([c,n]) => '<div class="big" style="font-size:1.05rem">' + figHTML(money(n,c)) + '</div>').join("") : '<div class="muted small">' + TH("commitments.none") + "</div>";
+}
 function commitmentSumHtml(items, direction) {
   const rows = commitmentSums(items, direction);
   return rows.length ? rows.map(([c,n]) => '<div class="big" style="font-size:1.15rem">' + figHTML(money(n,c)) + '</div>').join("") :
@@ -92,7 +101,10 @@ function commitmentsView() {
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">' +
     '<div class="soft" style="padding:12px;border-radius:14px"><div class="muted small">' + TH("commitments.toPay") + '</div>' + commitmentSumHtml(openItems,"pay") + '</div>' +
     '<div class="soft" style="padding:12px;border-radius:14px"><div class="muted small">' + TH("commitments.toReceive") + '</div>' + commitmentSumHtml(openItems,"receive") + '</div></div>' +
-    '<div class="muted small" style="margin-top:10px">' + TH("commitments.netHint") + '</div></div>';
+    '<div class="muted small" style="margin-top:10px">' + TH("commitments.netHint") + '</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">' +
+    '<div class="soft" style="padding:10px;border-radius:12px"><div class="muted small">' + TH("liabs.owe") + '</div>' + commitmentLoanSumHtml("borrow") + '</div>' +
+    '<div class="soft" style="padding:10px;border-radius:12px"><div class="muted small">' + TH("assets.owedToYou") + '</div>' + commitmentLoanSumHtml("lend") + '</div></div></div>';
   h += '<div class="row" style="gap:8px;margin-bottom:16px;flex-wrap:wrap">' +
     '<button class="btn tonal" data-act="commitment-new" data-v="installment">' + ic("add") + TH("commitments.addInstallment") + '</button>' +
     '<button class="btn tonal" data-act="commitment-new" data-v="check">' + ic("add") + TH("commitments.addCheck") + '</button></div>';
@@ -165,7 +177,7 @@ function commitmentOpen(id) {
   if(x.status==="open") h+='<button class="btn" data-act="commitment-settle" data-v="'+esc(x.id)+'">'+ic("check")+TH(x.direction==="pay"?"commitments.markPaid":"commitments.markReceived")+'</button>';
   if(x.status==="returned") h+='<button class="btn tonal" data-act="commitment-reopen" data-v="'+esc(x.id)+'">'+TH("commitments.reopen")+'</button>';
   if(x.kind==="check"&&x.direction==="receive"&&x.status==="open") h+='<button class="btn text" data-act="commitment-return" data-v="'+esc(x.id)+'">'+TH("commitments.markReturned")+'</button>';
-  h+='<div class="gap"></div><button class="btn text" data-act="commitment-edit" data-v="'+esc(x.id)+'">'+ic("edit")+TH("common.edit")+'</button>' +
+  if(x.status!=="done"&&x.status!=="cancelled") h+='<div class="gap"></div><button class="btn text" data-act="commitment-edit" data-v="'+esc(x.id)+'">'+ic("edit")+TH("common.edit")+'</button>' +
     '<button class="btn danger" data-act="commitment-delete" data-v="'+esc(x.id)+'">'+ic("delete")+TH("common.delete")+'</button>';
   openSheet(x.title,h);
 }
