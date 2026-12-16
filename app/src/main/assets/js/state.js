@@ -17,7 +17,7 @@ function blank() {
        and drops what it doesn't know: saved again there, the file comes back without onTop, a purchase's charge as a
        plain expense in its category, a lend's transfer charge as a second draw, with Fees and every entry shown; every
        balance (and what is owed, apart from onTop) stays right. */
-    v: 8,
+    v: 9,
     settings: {
       /* the main currency, chosen when the notebook starts ("" until then); weeks start on Monday (0 = Sunday) and
          times show as 24-hour (ISO 8601) until changed in Settings → Region */
@@ -47,6 +47,7 @@ function blank() {
     txns: [],
     loans: [],
     assets: [],
+    commitments: [],
   };
 }
 /* a note Tally wrote itself on a balance fix or a fee, in any language: never one the user typed. 1.4.1 and earlier
@@ -450,6 +451,29 @@ function migrate(o) {
       currency: curOf(x.currency),
     }));
   uniq(s.assets);
+  /* Scheduled payments and checks are commitments, not transactions. Only a settled commitment creates a transaction. */
+  s.commitments = (Array.isArray(o.commitments) ? o.commitments : [])
+    .filter(x => x && x.id && isDay(x.due) && okNum(x.amount) && +x.amount > 0)
+    .map(x => ({
+      id: sid(x.id),
+      groupId: x.groupId ? sid(x.groupId) : "",
+      kind: x.kind === "check" ? "check" : "installment",
+      direction: x.direction === "receive" ? "receive" : "pay",
+      title: str(x.title).slice(0, 60) || T("commitments.untitled"),
+      person: str(x.person).slice(0, 60),
+      amount: rnd(+x.amount),
+      currency: curOf(x.currency),
+      due: day(x.due),
+      status: ["open", "done", "returned", "cancelled"].includes(x.status) ? x.status : "open",
+      ...(Number.isInteger(x.part) && x.part > 0 ? { part: x.part } : {}),
+      ...(Number.isInteger(x.parts) && x.parts > 0 ? { parts: x.parts } : {}),
+      ...(str(x.checkNo) ? { checkNo: str(x.checkNo).slice(0, 40) } : {}),
+      ...(str(x.bank) ? { bank: str(x.bank).slice(0, 40) } : {}),
+      ...(str(x.note) ? { note: str(x.note).slice(0, 240) } : {}),
+      ...(isDay(x.settledDate) ? { settledDate: day(x.settledDate) } : {}),
+      ...(str(x.txnId) ? { txnId: sid(x.txnId) } : {}),
+    }));
+  uniq(s.commitments);
   return s;
 }
 let S = blank();
@@ -893,6 +917,7 @@ function withUndo(msg, change, fx, after) {
       accounts: copy(S.accounts),
       assets: copy(S.assets),
       cats: copy(S.cats),
+      commitments: copy(S.commitments || []),
     },
     row = fx && fx.row,
     drawn = () => !!$("#app").querySelector('.tx.en[data-v="' + CSS.escape(row) + '"]'),

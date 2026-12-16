@@ -172,6 +172,7 @@ function drawScreen() {
     histWatch();
   } else if (V.screen === "assets") app.innerHTML = assetsView();
   else if (V.screen === "liabs") app.innerHTML = liabsView();
+  else if (V.screen === "commitments") app.innerHTML = commitmentsView();
   else if (V.screen === "reports") app.innerHTML = reportsView();
   else if (V.screen === "settings") {
     app.innerHTML = settingsView();
@@ -475,6 +476,7 @@ function moreMenu(btn) {
     '<div class="pop" data-act="pop-bg"><div class="hmenu" role="dialog" aria-modal="true" aria-label="' +
     TH("privacy.more") +
     '">' +
+    item("commitments", "event", "commitments.title") +
     item("reports", "chart", "reports.title") +
     item("history", "history", "common.history") +
     item("settings", "settings", "settings.title") +

@@ -102,6 +102,37 @@ document.addEventListener(
         V.showCleared = !V.showCleared;
         render();
         break;
+      case "commitment-new":
+        commitmentForm(v);
+        break;
+      case "commitment-save":
+        commitmentSave();
+        break;
+      case "commitment-open":
+        commitmentOpen(v);
+        break;
+      case "commitment-edit":
+        commitmentForm("", v);
+        break;
+      case "commitment-settle":
+        commitmentSettle(v);
+        break;
+      case "commitment-confirm":
+        commitmentConfirm();
+        break;
+      case "commitment-return":
+        commitmentReturn(v);
+        break;
+      case "commitment-reopen":
+        commitmentReopen(v);
+        break;
+      case "commitment-delete":
+        commitmentDelete(v);
+        break;
+      case "commitment-month":
+        V.commitMonth = commitmentShiftMonth(V.commitMonth || today(), +v);
+        render();
+        break;
       case "loan-new":
         loanForm(v);
         break;
