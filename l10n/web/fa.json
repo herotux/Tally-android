@@ -1121,7 +1121,6 @@
     "installmentCount": "تعداد قسط‌های ماهانه",
     "checkNo": "شماره چک",
     "bank": "بانک",
-    "new": "تعهد جدید",
     "edit": "ویرایش تعهد",
     "installmentExample": "مثلاً قسط وام خودرو",
     "checkExample": "مثلاً چک اجاره",
@@ -1157,8 +1156,6 @@
     "checkPrefix": "چک:",
     "installmentPrefix": "قسط:",
     "newCheck": "ثبت چک جدید",
-    "newInstallment": "ثبت برنامه اقساط",
-    "amount": "مبلغ",
-    "note": "یادداشت"
+    "newInstallment": "ثبت برنامه اقساط"
   }
 }

@@ -89,7 +89,7 @@ function commitmentsView() {
   h += '<div class="card" style="padding:16px;margin:8px 0 16px;border-radius:20px;background:var(--surface-container)">' +
     '<div class="row" style="align-items:center;justify-content:space-between"><button class="icon" data-act="commitment-month" data-v="-1">' + ic("left") +
     '</button><strong>' + esc(commitmentMonthTitle(anchor)) + '</strong><button class="icon" data-act="commitment-month" data-v="1">' + ic("right") + '</button></div>' +
-    '<div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">' +
     '<div class="soft" style="padding:12px;border-radius:14px"><div class="muted small">' + TH("commitments.toPay") + '</div>' + commitmentSumHtml(openItems,"pay") + '</div>' +
     '<div class="soft" style="padding:12px;border-radius:14px"><div class="muted small">' + TH("commitments.toReceive") + '</div>' + commitmentSumHtml(openItems,"receive") + '</div></div>' +
     '<div class="muted small" style="margin-top:10px">' + TH("commitments.netHint") + '</div></div>';
