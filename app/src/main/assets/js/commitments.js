@@ -467,12 +467,15 @@ function commitmentConfirm() {
       note: (x.kind === "check" ? T("commitments.checkPrefix") : T("commitments.installmentPrefix")) + " " + x.title,
     };
   closeSheet();
-  withUndo(T("commitments.settled"), () => {
-    S.txns.push(txn);
-    x.status = "done";
-    x.settledDate = date;
-    x.txnId = txnId;
-  });
+  const addTransaction = () => S.txns.push(txn);
+  guardOverdraw(addTransaction, date, () =>
+    withUndo(T("commitments.settled"), () => {
+      S.txns.push(txn);
+      x.status = "done";
+      x.settledDate = date;
+      x.txnId = txnId;
+    })
+  );
 }
 function commitmentReturn(id) {
   const x = commitment(id);
