@@ -218,6 +218,7 @@ function migrate(o) {
         i: own(ICONS, a.i) ? a.i : "",
         e: a.i ? "" : str(a.e),
         c: hex(a.c) ? a.c : "",
+        ...(typeof a.bankKey === "string" && /^[a-f0-9]{32}$/.test(a.bankKey) ? { bankKey: a.bankKey } : {}),
       };
     });
   /* the built-in categories deleted (settings.goneCats): built-in ids only, each once */

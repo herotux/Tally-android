@@ -28,6 +28,7 @@ final class BankSmsParser {
     private static final Pattern AMOUNT_WITH_UNIT = Pattern.compile(
             "([+-]?\\s*(?:\\d{1,3}(?:[,٬، ]+\\d{3})+|\\d{4,}))\\s*([+-])?\\s*(ریال|تومان|rials?|irr|tomans?|irt)",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern ACCOUNT = Pattern.compile("(?:حساب|شماره\\s*حساب|account)\\s*[:：]?\\s*([0-9]{6,20})", Pattern.CASE_INSENSITIVE);
     private static final Pattern OTP = Pattern.compile(
             "(otp|رمز\\s*پویا|رمز\\s*یکبار\\s*مصرف|رمز\\s*ورود|کد\\s*تایید|کد\\s*تأیید|کد\\s*امنیتی|cvv|verification|one.time.password)",
             Pattern.CASE_INSENSITIVE);
@@ -39,10 +40,12 @@ final class BankSmsParser {
         final String type;
         final long amountRial;
         final String bank;
-        Parsed(String type, long amountRial, String bank) {
+        final String bankKey;
+        Parsed(String type, long amountRial, String bank, String bankKey) {
             this.type = type;
             this.amountRial = amountRial;
             this.bank = bank;
+            this.bankKey = bankKey;
         }
     }
 
@@ -113,7 +116,9 @@ final class BankSmsParser {
         }
         Matcher bank = BANK.matcher(s);
         String bankName = bank.find() ? bank.group(1).replaceAll("\\s+", " ").trim() : "";
-        return new Parsed(type, amount, bankName);
+        Matcher account = ACCOUNT.matcher(s);
+        String bankKey = account.find() ? digest("bank-account|" + account.group(1)) : "";
+        return new Parsed(type, amount, bankName, bankKey);
     }
 
     static void saveDraft(Context context, Parsed parsed, String source, long when, String fingerprint) {
@@ -142,7 +147,7 @@ final class BankSmsParser {
                         .put("amountRial", parsed.amountRial).put("date", day)
                         .put("source", source == null || source.isEmpty()
                                 ? (parsed.bank.isEmpty() ? "بانک" : "بانک " + parsed.bank) : source)
-                        .put("when", when).put("currency", "IRR");
+                        .put("when", when).put("currency", "IRR").put("bankKey", parsed.bankKey).put("bank", parsed.bank);
                 next.put(draft);
                 for (int i = 0; i < old.length() && next.length() < 50; i++) {
                     JSONObject item = old.optJSONObject(i);

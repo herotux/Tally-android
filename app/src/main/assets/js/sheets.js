@@ -277,7 +277,7 @@ function pickPayee(name) {
    Spending has "+ Add a charge" and its card under the account chips (docs/specs/charges.md, "The buttons"), open from
    the start for a purchase that has one; Received has none. */
 function txSheet(id, type, catId, draft) {
-  if (!id && !activeAccounts().length) {
+  if (!id && !activeAccounts().length && !(draft && draft.bankKey)) {
     snack(T("account.addFirst"));
     accForm(null, () => txSheet(id, type, catId, draft));
     return;
@@ -318,10 +318,11 @@ function txSheet(id, type, catId, draft) {
     /* a new entry, spent or received, starts with its categories to pick from; a draft's category may have been
        deleted meanwhile */
     cat: d ? (d.cat === FREE_CHARGE || S.cats.some(c => c.id === d.cat) ? d.cat : null) : t ? t.cat : catId || null,
-    account: d ? d.account : t ? t.account : def,
+    account: d ? (d.bankKey ? (activeAccounts().find(a => a.bankKey === d.bankKey) || {}).id || null : d.account) : t ? t.account : def,
   };
   if (d && d.fixOpt) F.fixOpt = d.fixOpt;
   if (d && d.bankDraftId) F.bankDraftId = d.bankDraftId;
+  if (d && d.bankKey) { F.bankKey = d.bankKey; F.bankName = d.bankName || d.payee || "بانک"; }
   const k = F.cat ? cat(F.cat) : null,
     a = acc(F.account),
     fee = inc ? null : addOnOf(t);
@@ -354,6 +355,9 @@ function txSheet(id, type, catId, draft) {
     '<div class="lbl">' +
     TH("common.account") +
     "</div>" +
+    (F.bankKey && !F.account
+      ? '<p class="hint">حساب بانکی جدید پس از تأیید تراکنش ساخته می‌شود.</p>'
+      : "") +
     accChips("f-acc", F.account, null, accChoices(F.account), "f-acc-new");
   /* the purchase's charge (the preview is in its card only: none while nothing is added) */
   if (!inc)
@@ -1825,7 +1829,7 @@ function saveTx() {
     snack(T("common.enterAmount"));
     return;
   }
-  if (!acc(F.account)) {
+  if (!acc(F.account) && !pendingBankAccount) {
     snack(T("common.pickAccount"));
     return;
   }
@@ -1842,6 +1846,19 @@ function saveTx() {
     closeSheet();
     snack(T("entry.gone"));
     return;
+  }
+  if (pendingBankAccount) {
+    const bankAccount = {
+      id: newId(),
+      name: ((F.bankName || "بانک") + " · " + (F.bankKey ? "حساب بانکی" : "")).slice(0, 30),
+      type: "bank",
+      currency: "IRR",
+      opening: 0,
+      archived: false,
+      bankKey: F.bankKey,
+    };
+    S.accounts.push(bankAccount);
+    F.account = bankAccount.id;
   }
   const t = { type: F.type, amount: amt, account: F.account, cat: F.cat, date: v.date, note: (v.note || "").trim() },
     payee = (v.payee || "").trim(); // the box takes 40 characters; a longer one (an old backup) stays as written
