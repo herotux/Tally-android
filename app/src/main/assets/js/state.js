@@ -219,7 +219,7 @@ function migrate(o) {
         e: a.i ? "" : str(a.e),
         c: hex(a.c) ? a.c : "",
         ...(typeof a.bankKey === "string" && /^[a-f0-9]{32}$/.test(a.bankKey) ? { bankKey: a.bankKey } : {}),
-        ...(typeof a.bankLast4 === "string" && /^\\d{4}$/.test(a.bankLast4) ? { bankLast4: a.bankLast4 } : {}),
+        ...(typeof a.bankLast4 === "string" && /^\d{4}$/.test(a.bankLast4) ? { bankLast4: a.bankLast4 } : {}),
       };
     });
   /* the built-in categories deleted (settings.goneCats): built-in ids only, each once */
