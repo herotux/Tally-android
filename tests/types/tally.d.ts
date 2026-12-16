@@ -72,3 +72,15 @@ interface Window {
 
 /** Rendered by reports.js and called by screens.js. */
 declare function reportsView(): string;
+
+/** Monthly commitments and the installments/checks dashboard (commitments.js). */
+declare function commitmentsView(): string;
+declare function commitmentForm(kind: string, id?: string): void;
+declare function commitmentSave(): void;
+declare function commitmentOpen(id: string): void;
+declare function commitmentSettle(id: string): void;
+declare function commitmentConfirm(): void;
+declare function commitmentReturn(id: string): void;
+declare function commitmentReopen(id: string): void;
+declare function commitmentDelete(id: string): void;
+declare function commitmentShiftMonth(date: string, offset: number): string;
