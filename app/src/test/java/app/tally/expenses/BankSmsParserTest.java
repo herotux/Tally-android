@@ -62,4 +62,14 @@ public class BankSmsParserTest {
         assertNotNull(p);
         assertEquals(70000L, p.amountRial);
     }
+
+    @Test public void extractsBankAccountFingerprintAndSuffixWithoutKeepingFullNumber() {
+        BankSmsParser.Parsed p = BankSmsParser.parse(
+                "بانک سپه\\nبرداشت: ۱۰۰٬۰۰۰٬۰۰۰ ریال\\nحساب ۲۲۲۲۲۲۴۴۴۷۷۱\\nمانده: ۷٬۶۲۹٬۰۰۶ ریال");
+        assertNotNull(p);
+        assertEquals("سپه", p.bank);
+        assertNotNull(p.bankKey);
+        assertEquals(32, p.bankKey.length());
+        assertEquals("4771", p.bankAccountLast4);
+    }
 }
