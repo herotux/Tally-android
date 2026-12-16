@@ -28,7 +28,7 @@ final class BankSmsParser {
     private static final Pattern AMOUNT_WITH_UNIT = Pattern.compile(
             "([+-]?\\s*(?:\\d{1,3}(?:[,٬، ]+\\d{3})+|\\d{4,}))\\s*([+-])?\\s*(ریال|تومان|rials?|irr|tomans?|irt)",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern ACCOUNT = Pattern.compile("(?:حساب|شماره\\s*حساب|account)\\s*[:：]?\\s*([0-9]{6,20})", Pattern.CASE_INSENSITIVE);
+    private static final Pattern BLUE_AMOUNT = Pattern.compile("([+-]?\\\\s*(?:\\\\d{1,3}(?:[,٬، ]+\\\\d{3})+|\\\\d{4,}))\\\\s*([+-])?\\\\s*(ریال|تومان|rials?|irr|tomans?|irt)?[^\\\\n]{0,40}(?:به\\\\s*حساب(?:\\\\s*شما)?\\\\s*نشست|از\\\\s*حساب(?:\\\\s*شما)?\\\\s*پرید)", Pattern.CASE_INSENSITIVE);\n    private static final Pattern ACCOUNT = Pattern.compile("(?:حساب|شماره\\s*حساب|account)\\s*[:：]?\\s*([0-9]{6,20})", Pattern.CASE_INSENSITIVE);
     private static final Pattern OTP = Pattern.compile(
             "(otp|رمز\\s*پویا|رمز\\s*یکبار\\s*مصرف|رمز\\s*ورود|کد\\s*تایید|کد\\s*تأیید|کد\\s*امنیتی|cvv|verification|one.time.password)",
             Pattern.CASE_INSENSITIVE);
@@ -97,7 +97,7 @@ final class BankSmsParser {
             unit = fallback.group(3);
             if (fallback.find()) return null; // more than one plausible amount: ask the user to enter it manually
         }
-        if (unit == null) unit = rial ? "ریال" : "تومان";
+        // Internal amounts are stored in Rial. When a bank omits the unit, treat the figure as Rial.\n        if (unit == null) unit = "ریال";
         if (type == null) {
             String signed = amountText.trim();
             if (signed.startsWith("+")) type = "income";
