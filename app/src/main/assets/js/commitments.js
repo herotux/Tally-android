@@ -132,19 +132,17 @@ function commitmentsView() {
   const isMonth = period.period !== "range";
   let h = '<header class="appbar"><h1>' + esc(T("commitments.title")) + "</h1>" + topIcons(false) + "</header>";
   h += '<section class="commit-period-card"><div class="commit-period-head"><div><div class="muted small">' +
-    TH("commitments.periodLabel") + '</div><button class="commit-period-value" data-act="commitment-period">' +
+    TH("period.title") + '</div><button class="commit-period-value" data-act="commitment-period">' +
     ic("event") + '<span>' + esc(label) + "</span>⌄</button></div>" +
     (isMonth ? '<div class="commit-month-nav"><button class="icon" data-act="commitment-month" data-v="-1" aria-label="' +
       TH("picker.prevMonth") + '">' + ic("right") + '</button><button class="icon" data-act="commitment-month" data-v="1" aria-label="' +
       TH("picker.nextMonth") + '">' + ic("left") + "</button></div>" : "") + "</div>" +
     '<div class="commit-summary-grid"><article class="commit-summary-card pay"><span class="commit-summary-icon">' +
     ic("payments") + '</span><div class="muted small">' + TH("commitments.toPay") + "</div>" +
-    commitmentSumHtml(openItems, "pay") + '<div class="commit-summary-foot">' +
-    TH("commitments.openItems", { count: openItems.filter(x => x.direction === "pay").length }) + "</div></article>" +
+    commitmentSumHtml(openItems, "pay") + "</article>" +
     '<article class="commit-summary-card receive"><span class="commit-summary-icon">' + ic("account_balance_wallet") +
     '</span><div class="muted small">' + TH("commitments.toReceive") + "</div>" +
-    commitmentSumHtml(openItems, "receive") + '<div class="commit-summary-foot">' +
-    TH("commitments.openItems", { count: openItems.filter(x => x.direction === "receive").length }) + "</div></article></div>" +
+    commitmentSumHtml(openItems, "receive") + "</article></div>" +
     '<div class="commit-summary-note">' + TH("commitments.netHint") + "</div></section>";
   h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="installment">' +
     ic("add") + TH("commitments.addInstallment") + "</button><button class="btn tonal" data-act="commitment-new" data-v="check">' +

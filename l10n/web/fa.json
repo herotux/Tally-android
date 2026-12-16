@@ -1156,8 +1156,6 @@
     "checkPrefix": "چک:",
     "installmentPrefix": "قسط:",
     "newCheck": "ثبت چک جدید",
-    "newInstallment": "ثبت برنامه اقساط",
-    "periodLabel": "ماه یا بازه انتخاب‌شده",
-    "openItems": "{{count}} مورد باز"
+    "newInstallment": "ثبت برنامه اقساط"
   }
 }

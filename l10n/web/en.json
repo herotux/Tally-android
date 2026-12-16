@@ -1156,8 +1156,6 @@
     "checkPrefix": "Check:",
     "installmentPrefix": "Installment:",
     "newCheck": "New check",
-    "newInstallment": "New installment plan",
-    "periodLabel": "Selected month or date range",
-    "openItems": "{{count}} open"
+    "newInstallment": "New installment plan"
   }
 }
