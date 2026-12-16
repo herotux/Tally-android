@@ -990,5 +990,7 @@
   "commitments.deleteTitle": "تعهد حذف شود؟",
   "commitments.deleteBody": "«{{title}}» حذف شود؟",
   "commitments.checkPrefix": "چک:",
-  "commitments.installmentPrefix": "قسط:"
+  "commitments.installmentPrefix": "قسط:",
+  "commitments.newCheck": "ثبت چک جدید",
+  "commitments.newInstallment": "ثبت برنامه اقساط"
 }

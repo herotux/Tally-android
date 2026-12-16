@@ -81,7 +81,7 @@ function commitmentsView() {
   const anchor = V.commitMonth || today(), [start,end] = commitmentMonthRange(anchor);
   const monthItems = (S.commitments || []).filter(x => x.due >= start && x.due <= end);
   const openItems = monthItems.filter(x => x.status === "open");
-  const overdue = (S.commitments || []).filter(x => x.status === "open" && x.due < today()).sort((a,b) => cmpDay(a.due,b.due));
+  const overdue = (S.commitments || []).filter(x => x.status === "open" && x.due < today() && (x.due < start || x.due > end)).sort((a,b) => cmpDay(a.due,b.due));
   const returned = (S.commitments || []).filter(x => x.status === "returned").sort((a,b) => cmpDay(a.due,b.due));
   const dueItems = monthItems.slice().sort((a,b) => cmpDay(a.due,b.due) || a.title.localeCompare(b.title));
   let h = '<header class="appbar"><button class="icon" data-act="home" aria-label="' + TH("common.back") + '">' + ic("back") +
@@ -128,13 +128,13 @@ function commitmentForm(kind, id) {
     '<label class="field"><span>' + TH("commitments.person") + '</span><input id="cm-person" maxlength="60" value="' + esc(x.person) + '" placeholder="' + TH("commitments.personHint") + '"></label>' +
     '<div class="row" style="gap:10px"><label class="field"><span>' + TH("common.amount") + '</span><input id="cm-amount" inputmode="decimal" value="' + esc(x.amount===""?"":groupDigits(String(x.amount))) + '"></label>' +
     '<label class="field"><span>' + TH("common.currency") + '</span><select id="cm-currency">' + curOptions + '</select></label></div>' +
-    '<label class="field"><span>' + TH("commitments.dueDate") + '</span>' + dateField("cm-due",x.due,{min:"today"}) + '</label>';
+    '<label class="field"><span>' + TH("commitments.dueDate") + '</span>' + dateField("cm-due",x.due) + '</label>';
   if (type==="installment") h += '<label class="field"><span>' + TH("commitments.installmentCount") + '</span><input id="cm-count" type="number" min="1" max="360" value="' + esc(String(x.parts || 12)) + '" ' + (old?"disabled":"") + '></label>';
   if (type==="check") h += '<div class="row" style="gap:10px"><label class="field"><span>' + TH("commitments.checkNo") + '</span><input id="cm-checkno" maxlength="40" value="' + esc(x.checkNo||"") + '"></label>' +
     '<label class="field"><span>' + TH("commitments.bank") + '</span><input id="cm-bank" maxlength="40" value="' + esc(x.bank||"") + '"></label></div>';
   h += '<label class="field"><span>' + TH("common.note") + '</span><input id="cm-note" maxlength="240" value="' + esc(x.note||"") + '"></label>' +
     '<div class="gap"></div><button class="btn" data-act="commitment-save">' + ic("check") + TH(old?"common.save":"common.add") + '</button>';
-  openSheet(T(old?"commitments.edit":"commitments.new" + (type==="check"?"Check":"Installment")),h);
+  openSheet(T(old?"commitments.edit":type==="check"?"commitments.newCheck":"commitments.newInstallment"),h);
 }
 function commitmentSave() {
   if (!F || F.kind!=="commitmentf") return;

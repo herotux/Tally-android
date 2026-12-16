@@ -1162,6 +1162,8 @@
     "deleteTitle": "Delete commitment?",
     "deleteBody": "Delete “{{title}}”?",
     "checkPrefix": "Check:",
-    "installmentPrefix": "Installment:"
+    "installmentPrefix": "Installment:",
+    "newCheck": "New check",
+    "newInstallment": "New installment plan"
   }
 }
