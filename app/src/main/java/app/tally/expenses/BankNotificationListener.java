@@ -5,16 +5,17 @@ import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
-import java.util.Locale;
-
 /**
- * Optional on-device parser for transaction notifications from banking apps.
- * Android grants this broad special access only after the user explicitly enables Tally.
+ * Optional on-device parser for transaction notifications from the official Blu app only.
+ * Android grants notification access broadly, but this listener reads content only from Blu's exact package.
  * Original notification text is parsed in memory and is never persisted or exposed to JavaScript.
  */
 public final class BankNotificationListener extends NotificationListenerService {
+    private static final String BLU_PACKAGE = "com.samanpr.blu";
+
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
-        if (sbn == null || sbn.getPackageName() == null || getPackageName().equals(sbn.getPackageName())) return;
+        // Do not inspect notification content from any app except Blu.
+        if (sbn == null || !BLU_PACKAGE.equals(sbn.getPackageName())) return;
         Notification n = sbn.getNotification();
         if (n == null || (n.flags & (Notification.FLAG_GROUP_SUMMARY | Notification.FLAG_ONGOING_EVENT)) != 0) return;
         Bundle extras = n.extras;
@@ -29,13 +30,10 @@ public final class BankNotificationListener extends NotificationListenerService 
         if (lines != null) for (CharSequence line : lines) append(content, string(line));
         if (content.length() == 0) return;
 
-        BankSmsParser.Parsed parsed = BankSmsParser.parse(content.toString());
+        BankSmsParser.Parsed parsed = BankSmsParser.parse(content.toString(), true);
         if (parsed == null) return;
 
-        String source = applicationLabel(sbn.getPackageName());
-        if (source.isEmpty()) source = sbn.getPackageName();
-        String lower = source.toLowerCase(Locale.ROOT);
-        if (!lower.contains("بانک") && !lower.contains("bank")) source = "اعلان " + source;
+        String source = "بلو";
         long when = sbn.getPostTime() > 0 ? sbn.getPostTime() : System.currentTimeMillis();
         // Raw content is used only as a one-way deduplication fingerprint inside saveDraft().
         BankSmsParser.saveDraft(this, parsed, source, when,

@@ -1158,7 +1158,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** Whether the user granted access to notifications from other apps. */
+        /** Whether the user granted notification-listener access; the listener processes Blu only. */
         @JavascriptInterface
         public boolean bankNotificationPermission() {
             String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
@@ -1178,7 +1178,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** Pending bank notification drafts. Only the parsed amount, type, date and source label are retained. */
+        /** Pending SMS / Blu notification drafts. Only the parsed amount, type, date and source label are retained. */
         @JavascriptInterface
         public String bankDrafts() {
             return getSharedPreferences("tally_bank_drafts", MODE_PRIVATE).getString("pending", "[]");

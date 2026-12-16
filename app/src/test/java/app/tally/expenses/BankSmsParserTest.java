@@ -26,11 +26,23 @@ public class BankSmsParserTest {
         assertEquals("expense", p.type);
         assertEquals(250000L, p.amountRial);
     }
-    @Test public void usesSignWhenNoDirectionKeywordExists() {
-        BankSmsParser.Parsed p = BankSmsParser.parse("۲۵۰٬۰۰۰- ریال");
+    @Test public void rejectsSignedAmountWithoutBankIdentity() {
+        assertNull(BankSmsParser.parse("۲۵۰٬۰۰۰- ریال"));
+    }
+
+    @Test public void rejectsMobileOperatorBundleAdvertisementsEvenWhenTheyContainAmounts() {
+        assertNull(BankSmsParser.parse(
+                "همراه اول\\nبسته اینترنتی ویژه با خرید امروز فقط ۱۰۰٬۰۰۰ تومان"));
+        assertNull(BankSmsParser.parse(
+                "همراه اول\\nپرداخت ۷۵٬۰۰۰ تومان برای فعال‌سازی بسته مکالمه"));
+    }
+
+    @Test public void trustedBluNotificationCanOmitBluNameInItsText() {
+        BankSmsParser.Parsed p = BankSmsParser.parse("برداشت پول\\n1,300,000 ریال از حساب شما پرید", true);
         assertNotNull(p);
         assertEquals("expense", p.type);
-        assertEquals(250000L, p.amountRial);
+        assertEquals("بلو", p.bank);
+        assertEquals(1300000L, p.amountRial);
     }
 
     @Test public void recognizesEnglishBankNameAndRialUnit() {

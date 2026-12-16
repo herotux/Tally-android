@@ -55,9 +55,18 @@ final class BankSmsParser {
     private BankSmsParser() { }
 
     static Parsed parse(String raw) {
+        return parse(raw, false);
+    }
+
+    /** Trusted only for notifications delivered by the official Blu app package. */
+    static Parsed parse(String raw, boolean trustedBluNotification) {
         if (raw == null || raw.trim().isEmpty()) return null;
         String s = normalize(raw);
         if (OTP.matcher(s).find()) return null;
+        Matcher bank = BANK.matcher(s);
+        boolean knownBank = bank.find();
+        // SMS must identify a known bank in its own text. Only Blu's exact app package may bypass this.
+        if (!knownBank && !trustedBluNotification) return null;
         String lower = s.toLowerCase(Locale.ROOT);
         int outAt = first(lower, "برداشت", "خرید", "پرداخت", "کسر", "بدهکار", "پرید", "withdraw", "debit", "purchase");
         int inAt = first(lower, "واریز", "دریافت", "بستانکار", "افزایش موجودی", "نشست", "deposit", "credited", "credit");
@@ -123,8 +132,8 @@ final class BankSmsParser {
             if (amount > Long.MAX_VALUE / 10) return null;
             amount *= 10L;
         }
-        Matcher bank = BANK.matcher(s);
-        String bankName = bank.find() ? bank.group(1).replaceAll("\\s+", " ").trim() : "";
+        String bankName = knownBank ? bank.group(1).replaceAll("\\s+", " ").trim()
+                : (trustedBluNotification ? "بلو" : "");
         Matcher account = ACCOUNT.matcher(s);
         String accountNumber = account.find() ? account.group(1) : "";
         String bankKey = accountNumber.isEmpty() ? "" : digest("bank-account|" + accountNumber);
