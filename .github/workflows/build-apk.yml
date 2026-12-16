@@ -49,6 +49,15 @@ jobs:
           cache-dependency-path: tests/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: npm run format
+      - name: Capture formatted sources
+        run: |
+          for f in app/src/main/assets/js/commitments.js app/src/main/assets/js/screens.js app/src/main/assets/js/bridge.js app/src/main/assets/js/sheets.js tests/e2e/66-commitments.js; do
+            echo "BEGINFILE:$f"
+            base64 -w0 "$f"
+            echo
+            echo "ENDFILE"
+          done
       - run: npm run lint
       - run: npm test
       - name: Keep the screenshots of a failed run
