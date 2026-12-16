@@ -323,6 +323,7 @@ function txSheet(id, type, catId, draft) {
   if (d && d.fixOpt) F.fixOpt = d.fixOpt;
   if (d && d.bankDraftId) F.bankDraftId = d.bankDraftId;
   if (d && d.bankKey) { F.bankKey = d.bankKey; F.bankName = d.bankName || d.payee || "بانک"; F.bankAccountLast4 = d.bankAccountLast4 || ""; }
+  if (d && d.bankKey) { F.bankKey = d.bankKey; F.bankName = d.bankName || d.payee || "بانک"; F.bankAccountLast4 = d.bankAccountLast4 || ""; }
   const k = F.cat ? cat(F.cat) : null,
     a = acc(F.account),
     fee = inc ? null : addOnOf(t);
@@ -1825,7 +1826,9 @@ function saveTx() {
     snack(T("entry.pickCat"));
     return;
   }
-  if (!(shown(amt, (acc(F.account) || {}).currency) > 0)) {
+  const pendingBankAccount = !!(F.bankKey && !acc(F.account));
+  const draftCurrency = pendingBankAccount ? "IRR" : (acc(F.account) || {}).currency;
+  if (!(shown(amt, draftCurrency) > 0)) {
     snack(T("common.enterAmount"));
     return;
   }
@@ -1835,7 +1838,7 @@ function saveTx() {
   }
   /* a purchase's charge: an empty card, or one that shows as 0, saves none (and an edit's goes) */
   const inc = F.type === "income",
-    ao = inc ? {} : addOnAmounts($("#sheet .p"), acc(F.account).currency);
+    ao = inc ? {} : addOnAmounts($("#sheet .p"), draftCurrency);
   if (!ao) return;
   const fee = ao.charge || 0;
   if (!v.date) {
@@ -1856,6 +1859,7 @@ function saveTx() {
       opening: 0,
       archived: false,
       bankKey: F.bankKey,
+      bankLast4: F.bankAccountLast4 || "",
     };
     S.accounts.push(bankAccount);
     F.account = bankAccount.id;
