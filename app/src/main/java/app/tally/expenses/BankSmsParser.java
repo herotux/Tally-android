@@ -41,11 +41,13 @@ final class BankSmsParser {
         final long amountRial;
         final String bank;
         final String bankKey;
-        Parsed(String type, long amountRial, String bank, String bankKey) {
+        final String bankAccountLast4;
+        Parsed(String type, long amountRial, String bank, String bankKey, String bankAccountLast4) {
             this.type = type;
             this.amountRial = amountRial;
             this.bank = bank;
             this.bankKey = bankKey;
+            this.bankAccountLast4 = bankAccountLast4;
         }
     }
 
@@ -117,8 +119,10 @@ final class BankSmsParser {
         Matcher bank = BANK.matcher(s);
         String bankName = bank.find() ? bank.group(1).replaceAll("\\s+", " ").trim() : "";
         Matcher account = ACCOUNT.matcher(s);
-        String bankKey = account.find() ? digest("bank-account|" + account.group(1)) : "";
-        return new Parsed(type, amount, bankName, bankKey);
+        String accountNumber = account.find() ? account.group(1) : "";
+        String bankKey = accountNumber.isEmpty() ? "" : digest("bank-account|" + accountNumber);
+        String accountLast4 = accountNumber.length() >= 4 ? accountNumber.substring(accountNumber.length() - 4) : "";
+        return new Parsed(type, amount, bankName, bankKey, accountLast4);
     }
 
     static void saveDraft(Context context, Parsed parsed, String source, long when, String fingerprint) {
@@ -147,7 +151,7 @@ final class BankSmsParser {
                         .put("amountRial", parsed.amountRial).put("date", day)
                         .put("source", source == null || source.isEmpty()
                                 ? (parsed.bank.isEmpty() ? "بانک" : "بانک " + parsed.bank) : source)
-                        .put("when", when).put("currency", "IRR").put("bankKey", parsed.bankKey).put("bank", parsed.bank);
+                        .put("when", when).put("currency", "IRR").put("bankKey", parsed.bankKey).put("bank", parsed.bank).put("bankAccountLast4", parsed.bankAccountLast4);
                 next.put(draft);
                 for (int i = 0; i < old.length() && next.length() < 50; i++) {
                     JSONObject item = old.optJSONObject(i);

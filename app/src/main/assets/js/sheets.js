@@ -1850,7 +1850,7 @@ function saveTx() {
   if (pendingBankAccount) {
     const bankAccount = {
       id: newId(),
-      name: ((F.bankName || "بانک") + " · " + (F.bankKey ? "حساب بانکی" : "")).slice(0, 30),
+      name: (("بانک " + (F.bankName || "ناشناس")) + (F.bankAccountLast4 ? " · " + F.bankAccountLast4 : "")).slice(0, 30),
       type: "bank",
       currency: "IRR",
       opening: 0,
