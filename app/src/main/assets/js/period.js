@@ -371,7 +371,7 @@ function applyRange(a, b) {
   let s = a < b ? a : b,
     e = a < b ? b : a;
   const t = today();
-  if (e > t) e = t;
+  if (!PD.p.commitment && e > t) e = t;
   if (s > e) s = e;
   setPeriod({ period: "range", rs: s, re: e });
 }
