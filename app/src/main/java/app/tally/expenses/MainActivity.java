@@ -1065,8 +1065,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean permsIntro() {
             SharedPreferences p = getSharedPreferences(PERMS_PREFS, MODE_PRIVATE);
-            if (p.getBoolean("intro", false) && p.getBoolean("bankIntro", false)) return false;
-            p.edit().putBoolean("intro", true).putBoolean("bankIntro", true).apply();
+            if (p.getBoolean("intro", false)) return false;
+            p.edit().putBoolean("intro", true).apply();
             return true;
         }
 

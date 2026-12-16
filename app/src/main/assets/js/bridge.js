@@ -261,10 +261,7 @@ function permsIntro() {
     first = !!(window.Android && Android.permsIntro && Android.permsIntro());
   } catch (e) {}
   const h = first && reminderHealth();
-  if (!first) return false;
-  const rows = h ? permRows(h).map(r => permRow(r, h[r[0]] !== false)).join("") : "";
-  const smsOk = !!(window.Android && Android.bankSmsPermission && Android.bankSmsPermission());
-  const notifyOk = !!(window.Android && Android.bankNotificationPermission && Android.bankNotificationPermission());
+  if (!h || permRows(h).every(([k]) => h[k] !== false)) return false;
   $("#pop").innerHTML =
     '<div class="pop scrim" data-act="pop-bg"><div class="dialog" role="dialog" aria-modal="true" aria-label="' +
     TH("perms.title") +
@@ -274,12 +271,9 @@ function permsIntro() {
     '</h3><p class="dlg-x">' +
     TH("perms.intro") +
     '</p><div id="pp-rows">' +
-    rows +
-    '<div class="setrow"><span class="mid"><div>' + TH("bank.title") + '</div><div class="s">' + TH("bank.hint") + '</div></span>' +
-    (smsOk ? '<span class="pok">' + ic("check") + TH("bank.enabled") + '</span>' : '<button class="btn tonal" data-act="bank-sms-access">' + TH("bank.enable") + '</button>') +
-    '</div><div class="setrow"><span class="mid"><div>' + TH("bank.notifyEnable") + '</div><div class="s">' + TH("bank.notifyHint") + '</div></span>' +
-    (notifyOk ? '<span class="pok">' + ic("check") + TH("bank.notifyEnabled") + '</span>' : '<button class="btn tonal" data-act="bank-notify-access">' + TH("bank.notifyEnable") + '</button>') +
-    '</div>' +
+    permRows(h)
+      .map(r => permRow(r, h[r[0]] !== false))
+      .join("") +
     '</div><div class="dlg-act end"><button class="btn text" data-act="pd-close">' +
     TH("common.done") +
     "</button></div></div></div>";
@@ -293,12 +287,7 @@ function onPerms() {
   if (h)
     rows.innerHTML = permRows(h)
       .map(r => permRow(r, h[r[0]] !== false))
-      .join("") +
-      '<div class="setrow"><span class="mid"><div>' + TH("bank.title") + '</div><div class="s">' + TH("bank.hint") + '</div></span>' +
-      (window.Android && Android.bankSmsPermission && Android.bankSmsPermission() ? '<span class="pok">' + ic("check") + TH("bank.enabled") + '</span>' : '<button class="btn tonal" data-act="bank-sms-access">' + TH("bank.enable") + '</button>') +
-      '</div><div class="setrow"><span class="mid"><div>' + TH("bank.notifyEnable") + '</div><div class="s">' + TH("bank.notifyHint") + '</div></span>' +
-      (window.Android && Android.bankNotificationPermission && Android.bankNotificationPermission() ? '<span class="pok">' + ic("check") + TH("bank.notifyEnabled") + '</span>' : '<button class="btn tonal" data-act="bank-notify-access">' + TH("bank.notifyEnable") + '</button>') +
-      '</div>';
+      .join("");
   else if (V.screen === "settings" && !$("#sheet").innerHTML && !$("#pop").innerHTML) render();
 }
 /* +1 day / +1 week tapped on a notification while the app was closed; true when a due day moved */
@@ -598,24 +587,18 @@ function openBankDraft(id) {
   const d = bankDraftList().find(x => x.id === id);
   if (!d) return;
   closeSheet();
-  const account = d.bankKey
-    ? activeAccounts().find(a => a.bankKey === d.bankKey) || null
-    : activeAccounts().find(a => a.currency === "IRR" || a.currency === "IRT") || null;
+  const account = activeAccounts().find(a => a.currency === "IRR" || a.currency === "IRT") || null;
   const amountRial = Number(d.amountRial != null ? d.amountRial : d.amount);
-  const amount = Number.isFinite(amountRial)
-    ? (account && account.currency === "IRT" ? amountRial / 10 : amountRial)
-    : "";
+  const amount =
+    account && Number.isFinite(amountRial) ? (account.currency === "IRT" ? amountRial / 10 : amountRial) : "";
   txSheet(null, d.type === "income" ? "income" : "expense", null, {
     amt: amount === "" ? "" : groupDigits(String(amount)),
     account: account ? account.id : null,
     date: d.date || entryDate(),
     now: false,
     payee: d.source || "",
-    note: "",
+    note: account ? "" : "مبلغ پیامک بانکی: " + groupDigits(String(amountRial)) + " ریال",
     bankDraftId: d.id,
-    bankKey: d.bankKey || "",
-    bankName: d.bank || d.source || "بانک",
-    bankAccountLast4: d.bankAccountLast4 || "",
   });
 }
 function rejectBankDraft(id) {

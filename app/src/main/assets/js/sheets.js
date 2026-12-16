@@ -323,7 +323,6 @@ function txSheet(id, type, catId, draft) {
   if (d && d.fixOpt) F.fixOpt = d.fixOpt;
   if (d && d.bankDraftId) F.bankDraftId = d.bankDraftId;
   if (d && d.bankKey) { F.bankKey = d.bankKey; F.bankName = d.bankName || d.payee || "بانک"; F.bankAccountLast4 = d.bankAccountLast4 || ""; }
-  if (d && d.bankKey) { F.bankKey = d.bankKey; F.bankName = d.bankName || d.payee || "بانک"; F.bankAccountLast4 = d.bankAccountLast4 || ""; }
   const k = F.cat ? cat(F.cat) : null,
     a = acc(F.account),
     fee = inc ? null : addOnOf(t);

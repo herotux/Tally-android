@@ -28,7 +28,6 @@ final class BankSmsParser {
     private static final Pattern AMOUNT_WITH_UNIT = Pattern.compile(
             "([+-]?\\s*(?:\\d{1,3}(?:[,٬، ]+\\d{3})+|\\d{4,}))\\s*([+-])?\\s*(ریال|تومان|rials?|irr|tomans?|irt)",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern ACCOUNT = Pattern.compile("(?:حساب|شماره\\s*حساب|account)\\s*[:：]?\\s*([0-9]{6,20})", Pattern.CASE_INSENSITIVE);
     private static final Pattern OTP = Pattern.compile(
             "(otp|رمز\\s*پویا|رمز\\s*یکبار\\s*مصرف|رمز\\s*ورود|کد\\s*تایید|کد\\s*تأیید|کد\\s*امنیتی|cvv|verification|one.time.password)",
             Pattern.CASE_INSENSITIVE);
@@ -40,14 +39,10 @@ final class BankSmsParser {
         final String type;
         final long amountRial;
         final String bank;
-        final String bankKey;
-        final String bankAccountLast4;
-        Parsed(String type, long amountRial, String bank, String bankKey, String bankAccountLast4) {
+        Parsed(String type, long amountRial, String bank) {
             this.type = type;
             this.amountRial = amountRial;
             this.bank = bank;
-            this.bankKey = bankKey;
-            this.bankAccountLast4 = bankAccountLast4;
         }
     }
 
@@ -118,11 +113,7 @@ final class BankSmsParser {
         }
         Matcher bank = BANK.matcher(s);
         String bankName = bank.find() ? bank.group(1).replaceAll("\\s+", " ").trim() : "";
-        Matcher account = ACCOUNT.matcher(s);
-        String accountNumber = account.find() ? account.group(1) : "";
-        String bankKey = accountNumber.isEmpty() ? "" : digest("bank-account|" + accountNumber);
-        String accountLast4 = accountNumber.length() >= 4 ? accountNumber.substring(accountNumber.length() - 4) : "";
-        return new Parsed(type, amount, bankName, bankKey, accountLast4);
+        return new Parsed(type, amount, bankName);
     }
 
     static void saveDraft(Context context, Parsed parsed, String source, long when, String fingerprint) {
@@ -151,7 +142,7 @@ final class BankSmsParser {
                         .put("amountRial", parsed.amountRial).put("date", day)
                         .put("source", source == null || source.isEmpty()
                                 ? (parsed.bank.isEmpty() ? "بانک" : "بانک " + parsed.bank) : source)
-                        .put("when", when).put("currency", "IRR").put("bankKey", parsed.bankKey).put("bank", parsed.bank).put("bankAccountLast4", parsed.bankAccountLast4);
+                        .put("when", when).put("currency", "IRR");
                 next.put(draft);
                 for (int i = 0; i < old.length() && next.length() < 50; i++) {
                     JSONObject item = old.optJSONObject(i);
