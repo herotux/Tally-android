@@ -52,9 +52,33 @@ public class BankSmsParserTest {
         assertNull(BankSmsParser.parse("رمز پویا بانک ملت: ۱۲۳۴۵۶"));
         assertNull(BankSmsParser.parse("کد تأیید تراکنش 123456"));
     }
-    @Test public void rejectsMissingOrConflictingCurrencyUnits() {
-        assertNull(BankSmsParser.parse("بانک ملی\nواریز ۵۰۰٬۰۰۰\nمانده ۲٬۰۰۰٬۰۰۰"));
-        assertNull(BankSmsParser.parse("بانک ملی\nواریز ۵۰۰٬۰۰۰ ریال\nمانده ۲٬۰۰۰٬۰۰۰ تومان"));
+    @Test public void acceptsMissingUnitAndDefaultsToRial() {
+        BankSmsParser.Parsed p = BankSmsParser.parse("بانک سپه\nبرداشت: ۱۰۰٬۰۰۰٬۰۰۰\nمانده: ۷٬۶۲۹٬۰۰۶");
+        assertNotNull(p);
+        assertEquals("expense", p.type);
+        assertEquals(100000000L, p.amountRial);
+    }
+
+    @Test public void ignoresBalanceUnitWhenReadingTransactionAmount() {
+        BankSmsParser.Parsed p = BankSmsParser.parse("بانک ملی\nواریز ۵۰۰٬۰۰۰ ریال\nمانده ۲٬۰۰۰٬۰۰۰ تومان");
+        assertNotNull(p);
+        assertEquals(500000L, p.amountRial);
+    }
+
+    @Test public void parsesExactBluWithdrawalNotifications() {
+        BankSmsParser.Parsed first = BankSmsParser.parse(
+                "12/15/26 بلو\nبرداشت پول\nحمید عزيز، 1,300,000 ریال از حساب شما پرید\nموجودی: 3,234,807 ريال\n۱۳:۵۴\n۱۴۰۵.۰۹۲۴");
+        assertNotNull(first);
+        assertEquals("expense", first.type);
+        assertEquals(1300000L, first.amountRial);
+        assertEquals("بلو", first.bank);
+
+        BankSmsParser.Parsed second = BankSmsParser.parse(
+                "12/15/26 بلو\nانتقال پل\nحميد عزيز، 100,000,000 ریال از حساب شما پرید\nموجودی: 4,534,807 ريال\n۱۳:۰۰\n۱۴۰۵.۰۹۲۴");
+        assertNotNull(second);
+        assertEquals("expense", second.type);
+        assertEquals(100000000L, second.amountRial);
+        assertEquals("بلو", second.bank);
     }
     @Test public void doesNotTreatCardOrTrackingNumbersAsAmounts() {
         BankSmsParser.Parsed p = BankSmsParser.parse(
