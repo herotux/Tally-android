@@ -1158,6 +1158,26 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Whether the user granted access to notifications from other apps. */
+        @JavascriptInterface
+        public boolean bankNotificationPermission() {
+            String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            return enabled != null && enabled.contains(getPackageName() + "/" + BankNotificationListener.class.getName());
+        }
+
+        /** Open Android's special notification access settings. The user must enable Tally manually. */
+        @JavascriptInterface
+        public void requestBankNotificationPermission() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                } catch (ActivityNotFoundException ignored) {
+                    try { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+                    catch (ActivityNotFoundException ignoredAgain) { }
+                }
+            });
+        }
+
         /** Pending bank notification drafts. Only the parsed amount, type, date and source label are retained. */
         @JavascriptInterface
         public String bankDrafts() {

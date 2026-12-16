@@ -1682,7 +1682,7 @@ function settingsView() {
     remRow("check", "rem-check", T("remind.check"), T("remind.checkHint"), r.check, r.checkTime) +
     remRow("due", "rem-dues", T("remind.dues"), T("remind.duesHint"), r.dues, r.dueTime) +
     "</div>";
-  /* Optional SMS access: only newly arriving messages are parsed on-device; drafts wait for review. */
+  /* SMS and app notifications are separate opt-in sources; both create local drafts only. */
   if (window.Android && Android.requestBankSmsPermission)
     h +=
       sec(TH("bank.title")) +
@@ -1694,6 +1694,15 @@ function settingsView() {
       "</p>" +
       '<button class="btn tonal" data-act="bank-sms-access">' +
       TH("bank.enable") +
+      "</button>" +
+      '<p class="small muted" style="margin:14px 4px 8px">' +
+      TH("bank.notifyHint") +
+      "</p>" +
+      '<p class="small muted">' +
+      (Android.bankNotificationPermission && Android.bankNotificationPermission() ? TH("bank.notifyEnabled") : TH("bank.notifyDisabled")) +
+      "</p>" +
+      '<button class="btn tonal" data-act="bank-notify-access">' +
+      TH("bank.notifyEnable") +
       "</button>";
   /* whether search finds archived entries too (docs/specs/history-archive.md, C) */
   h +=

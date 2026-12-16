@@ -83,6 +83,9 @@ document.addEventListener(
       case "bank-sms-access":
         if (window.Android && Android.requestBankSmsPermission) Android.requestBankSmsPermission();
         break;
+      case "bank-notify-access":
+        if (window.Android && Android.requestBankNotificationPermission) Android.requestBankNotificationPermission();
+        break;
       case "bank-draft-open":
         openBankDraft(v);
         break;
