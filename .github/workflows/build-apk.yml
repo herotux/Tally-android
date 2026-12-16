@@ -57,6 +57,7 @@ jobs:
             echo
             echo "ENDFILE"
           done
+          exit 0 # temporary: retrieve Prettier output before running browser tests
       - run: npm run lint
       - run: npx playwright install --with-deps chromium
       - run: npm test
