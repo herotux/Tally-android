@@ -140,7 +140,7 @@ button.cat {
   box-shadow: none;
 }
 :focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--got);
   outline-offset: 2px;
 }
 /* inside a box that clips what it holds, the ring is drawn just inside the control, so it shows whole */
@@ -164,7 +164,7 @@ main {
   color: var(--on-surface-variant);
 }
 a {
-  color: var(--primary);
+  color: var(--got);
   text-decoration: none;
 }
 .small {
@@ -202,7 +202,7 @@ a {
   color: var(--on-surface-variant);
 }
 .srbox:focus-within {
-  box-shadow: inset 0 0 0 2px var(--primary);
+  box-shadow: inset 0 0 0 2px var(--got);
 }
 .srbox input {
   flex: 1;
@@ -452,7 +452,7 @@ html[dir="rtl"] .strip.fade {
 }
 .check .btn {
   margin-top: 10px;
-  background: var(--primary);
+  background: var(--got);
   color: var(--on-primary);
 }
 
@@ -805,7 +805,7 @@ html[dir="rtl"] .strip.fade {
   line-height: 1.2;
   text-align: center;
   font-weight: 600;
-  background: var(--primary);
+  background: var(--got);
   color: var(--on-primary);
 }
 /* buttons side by side keep their label on one line a little longer */
@@ -825,7 +825,7 @@ html[dir="rtl"] .strip.fade {
 }
 .btn.text {
   background: transparent;
-  color: var(--primary);
+  color: var(--got);
 }
 .btn.danger {
   background: transparent;
@@ -1365,7 +1365,7 @@ input {
   outline: none;
 }
 input:focus {
-  border: 2px solid var(--primary);
+  border: 2px solid var(--got);
   padding: 0 13px;
 }
 input:focus-visible {
@@ -1375,7 +1375,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
-  border-bottom: 2px solid var(--primary);
+  border-bottom: 2px solid var(--got);
   padding: 4px 2px;
   margin-top: 8px;
 }
@@ -1391,7 +1391,7 @@ input:focus-visible {
   font-size: min(2.4rem, 12vw); /* a long amount still fits a narrow phone */
   font-weight: 700;
   letter-spacing: -0.02em;
-  caret-color: var(--primary);
+  caret-color: var(--got);
 }
 .amtwrap input:focus {
   border: 0;
@@ -1461,7 +1461,7 @@ input:focus-visible {
   height: 2.6rem;
   margin-left: 2px;
   vertical-align: middle;
-  background: var(--primary);
+  background: var(--got);
   animation: blink 1s step-end infinite;
 }
 @keyframes blink {
@@ -1570,7 +1570,7 @@ input {
 .calcname {
   font-size: 0.9rem;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--got);
 }
 .calceq {
   white-space: nowrap; /* "= 1,250" stays whole */
@@ -1714,7 +1714,7 @@ input {
   padding: 0;
   font-size: 1.35rem;
   font-weight: 700;
-  caret-color: var(--primary);
+  caret-color: var(--got);
 }
 .aov .caretmirror {
   font-size: 1.35rem;
@@ -1745,12 +1745,12 @@ input {
    its keyboard switch meanwhile */
 .aorow:focus-within,
 .aorow.calcing {
-  border-bottom: 2px solid var(--primary);
+  border-bottom: 2px solid var(--got);
   margin-bottom: -1px;
 }
 .aorow:focus-within .aol,
 .aorow.calcing .aol {
-  color: var(--primary);
+  color: var(--got);
 }
 .aorow.calcing .aocalc {
   display: none;
@@ -1782,7 +1782,7 @@ input {
 .catgrid .cat[aria-pressed="true"] .ci {
   box-shadow:
     0 0 0 3px var(--surface-low),
-    0 0 0 5px var(--primary);
+    0 0 0 5px var(--got);
 }
 /* the Move picker (deleteCat): the same grid on a dialog's surface */
 .mvgrid {
@@ -1791,7 +1791,7 @@ input {
 .dialog .catgrid .cat[aria-pressed="true"] .ci {
   box-shadow:
     0 0 0 3px var(--surface-high),
-    0 0 0 5px var(--primary);
+    0 0 0 5px var(--got);
 }
 .catchip {
   display: inline-flex;
@@ -1939,7 +1939,7 @@ input {
   border-radius: 10px;
   font-size: 0.9rem;
   font-weight: 500;
-  color: var(--primary);
+  color: var(--got);
   text-align: end;
 }
 .recq .recem {
@@ -2081,7 +2081,7 @@ mark.hl {
 .txo .added .ic {
   width: 20px;
   height: 20px;
-  color: var(--primary);
+  color: var(--got);
 }
 .txo .added b {
   font-weight: 600;
@@ -2197,7 +2197,7 @@ mark.hl {
 .txo .ltrack span {
   display: block;
   height: 100%;
-  background: var(--primary);
+  background: var(--got);
   border-radius: 4px;
 }
 /* a draw's own parts inside its loan's box, and a tab's under the loan sheet's figure (lend-refine): small outlined
@@ -2303,7 +2303,7 @@ mark.hl {
 }
 .tx .em.pick {
   background: transparent;
-  color: var(--primary);
+  color: var(--got);
 }
 .tx .code {
   font-weight: 700;
@@ -2311,7 +2311,7 @@ mark.hl {
   flex: none;
 }
 .tx > .ic {
-  color: var(--primary);
+  color: var(--got);
 }
 /* the line under an amount (a converted amount, a status) is sized in em, not rem: it follows the amount when
    fitFigures() sets it smaller */
@@ -2375,7 +2375,7 @@ mark.hl {
 .sec {
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--got);
   margin: 24px 4px 8px;
 }
 /* the heading search puts the focus on after Enter (tabindex -1): read by TalkBack, never ringed */
@@ -2559,7 +2559,7 @@ mark.hl {
   flex: none;
   width: 1.4rem;
   height: 1.4rem;
-  color: var(--primary);
+  color: var(--got);
 }
 .lname-in {
   text-align: center;
@@ -2707,7 +2707,7 @@ mark.hl {
 .icbtn[aria-pressed="true"] {
   box-shadow:
     0 0 0 3px var(--surface-low),
-    0 0 0 5px var(--primary);
+    0 0 0 5px var(--got);
 }
 /* a 34px dot in a 48px touch target: the padding is clear (so no gap between them), the selection ring sits at its
    edge */
@@ -2959,7 +2959,7 @@ body.hasnav .snack {
 .bar span {
   display: block;
   height: 100%;
-  background: var(--primary);
+  background: var(--got);
   border-radius: 4px;
 }
 .sumcard {
@@ -3132,7 +3132,7 @@ body.hasnav .snack {
 .ms-act {
   left: 0;
   width: max(0px, calc(var(--f) * (100% - 4px) - 6px));
-  background: var(--primary);
+  background: var(--got);
   border-radius: 8px 2px 2px 8px;
 }
 .ms-in {
@@ -3148,7 +3148,7 @@ body.hasnav .snack {
   width: 4px;
   height: 44px;
   border-radius: 2px;
-  background: var(--primary);
+  background: var(--got);
   transition: left 0.12s cubic-bezier(0.2, 0, 0, 1);
 }
 .mslider.drag .ms-thumb {
@@ -3161,7 +3161,7 @@ body.hasnav .snack {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--got);
 }
 .ms-dot.on {
   background: var(--on-primary);
@@ -3207,9 +3207,9 @@ body.hasnav .snack {
 }
 .sw[aria-checked="true"],
 .fxo[aria-checked="true"] .sw {
-  background: var(--primary);
+  background: var(--got);
   background-clip: padding-box;
-  box-shadow: inset 0 0 0 2px var(--primary);
+  box-shadow: inset 0 0 0 2px var(--got);
 }
 .sw[aria-checked="true"]::after,
 .fxo[aria-checked="true"] .sw::after {
@@ -3372,7 +3372,7 @@ input[data-fill] {
 }
 .dropbox.dropover {
   border-style: solid;
-  border-color: var(--primary);
+  border-color: var(--got);
   background: var(--primary-container);
   color: var(--on-primary-container);
   opacity: 1;
@@ -3583,11 +3583,11 @@ html.lock {
   color: var(--on-surface-variant);
 }
 .dd.now {
-  color: var(--primary);
+  color: var(--got);
   font-weight: 600;
 }
 .dd.now::after {
-  box-shadow: inset 0 0 0 1px var(--primary);
+  box-shadow: inset 0 0 0 1px var(--got);
 }
 .dd.in {
   background: linear-gradient(var(--secondary-container), var(--secondary-container)) center / 100% var(--dd) no-repeat;
@@ -3617,7 +3617,7 @@ html.lock {
 .dd.sel::after,
 .dd.rs::after,
 .dd.re::after {
-  background: var(--primary);
+  background: var(--got);
   box-shadow: none;
 }
 .dd .dt {
@@ -3660,11 +3660,11 @@ html.lock {
   font-weight: 400;
 }
 .mgrid button.now {
-  box-shadow: inset 0 0 0 1px var(--primary);
-  color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--got);
+  color: var(--got);
 }
 .mgrid button.sel {
-  background: var(--primary);
+  background: var(--got);
   color: var(--on-primary);
 }
 /* choiceDialog(): stacked full-width answers, or two side by side (a confirm step); each role has its own look */
@@ -3712,7 +3712,7 @@ html.lock {
   color: var(--surface);
 }
 .btn.cd-main {
-  background: var(--primary);
+  background: var(--got);
   color: var(--on-primary);
 }
 .btn.cd-alt {
@@ -4036,7 +4036,7 @@ body.land.calcopen #snack .snack {
   border-radius: 10px;
   font-size: 0.9rem;
   font-weight: 500;
-  color: var(--primary);
+  color: var(--got);
 }
 .empty .hclear {
   margin: 0 auto;
@@ -4643,17 +4643,17 @@ html[lang="fa"] .lbl {
 .commit-period-card{margin:8px 0 18px;padding:18px;border:1px solid var(--outline-variant);border-radius:24px;background:var(--surface-container);box-shadow:0 8px 24px rgba(0,0,0,.045)}
 .commit-period-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .commit-period-value{display:inline-flex;align-items:center;gap:8px;margin-top:5px;padding:7px 10px;border:0;border-radius:12px;background:var(--surface);color:var(--on-surface);font:inherit;font-weight:750}
-.commit-period-value .ic{width:18px;height:18px;color:var(--primary)}
+.commit-period-value .ic{width:18px;height:18px;color:var(--got)}
 .commit-month-nav{display:flex;gap:4px;direction:rtl}
 .commit-month-nav .icon{border-radius:12px;background:var(--surface);border:1px solid var(--outline-variant)}
 .commit-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
 .commit-summary-card{position:relative;min-width:0;padding:14px;border:1px solid var(--outline-variant);border-radius:18px;background:var(--surface);overflow:hidden}
-.commit-summary-card.pay{border-top:3px solid var(--error)}
-.commit-summary-card.receive{border-top:3px solid var(--primary)}
+.commit-summary-card.pay{border-top:3px solid var(--spent)}
+.commit-summary-card.receive{border-top:3px solid var(--got)}
 .commit-summary-icon{display:grid;place-items:center;width:34px;height:34px;margin-bottom:10px;border-radius:12px;background:var(--surface-container);color:var(--on-surface)}
 .commit-summary-icon .ic{width:19px;height:19px}
-.commit-summary-card.pay .commit-summary-icon{color:var(--error)}
-.commit-summary-card.receive .commit-summary-icon{color:var(--primary)}
+.commit-summary-card.pay .commit-summary-icon{color:var(--spent)}
+.commit-summary-card.receive .commit-summary-icon{color:var(--got)}
 .commit-summary-card .big{margin-top:5px;font-size:clamp(1rem,4vw,1.3rem)!important;font-weight:800;overflow-wrap:anywhere}
 .commit-summary-foot{margin-top:8px;color:var(--on-surface-variant);font-size:.76rem}
 .commit-summary-note{margin-top:12px;color:var(--on-surface-variant);font-size:.78rem;line-height:1.7}
@@ -4666,13 +4666,13 @@ html[lang="fa"] .lbl {
 .commit-empty .ic{width:30px;height:30px;opacity:.7}
 .commit-account-list{display:grid;gap:8px;margin-top:8px}
 .commit-account-option{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:10px 12px;border:1px solid var(--outline-variant);border-radius:15px;background:var(--surface);color:var(--on-surface);text-align:start;font:inherit}
-.commit-account-option.selected{border:2px solid var(--primary);padding:9px 11px;background:var(--surface-container)}
-.commit-account-mark{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:var(--surface-container);color:var(--primary)}
+.commit-account-option.selected{border:2px solid var(--got);padding:9px 11px;background:var(--surface-container)}
+.commit-account-mark{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:var(--surface-container);color:var(--got)}
 .commit-account-mark .ic{width:19px;height:19px}
 .commit-account-copy{display:grid;gap:3px;min-width:0;flex:1}
 .commit-account-copy b{font-size:.92rem;overflow-wrap:anywhere}
 .commit-account-copy small{color:var(--on-surface-variant);font-size:.75rem}
 .commit-account-balance{font-size:.82rem;font-weight:700;white-space:nowrap}
-.commit-account-check{display:grid;place-items:center;color:var(--primary)}
+.commit-account-check{display:grid;place-items:center;color:var(--got)}
 .commit-account-check .ic{width:18px;height:18px}
 @media(max-width:360px){.commit-summary-grid{gap:7px}.commit-summary-card{padding:11px}.commit-account-balance{font-size:.72rem}}
