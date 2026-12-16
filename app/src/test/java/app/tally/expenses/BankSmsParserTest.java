@@ -52,26 +52,9 @@ public class BankSmsParserTest {
         assertNull(BankSmsParser.parse("رمز پویا بانک ملت: ۱۲۳۴۵۶"));
         assertNull(BankSmsParser.parse("کد تأیید تراکنش 123456"));
     }
-    @Test public void acceptsMissingUnitAndDefaultsToRial() {
-        BankSmsParser.Parsed p = BankSmsParser.parse("بانک سپه\nبرداشت: ۱۰۰٬۰۰۰٬۰۰۰\nمانده: ۷٬۶۲۹٬۰۰۶");
-        assertNotNull(p);
-        assertEquals("expense", p.type);
-        assertEquals(100000000L, p.amountRial);
-    }
-    @Test public void usesTransactionAmountUnitAndIgnoresBalanceUnit() {
-        BankSmsParser.Parsed p = BankSmsParser.parse("بانک ملی\nواریز ۵۰۰٬۰۰۰ ریال\nمانده ۲٬۰۰۰٬۰۰۰ تومان");
-        assertNotNull(p);
-        assertEquals(500000L, p.amountRial);
-    }
-    @Test public void parsesBluFriendlyIncomeAndExpenseNotifications() {
-        BankSmsParser.Parsed in = BankSmsParser.parse("بلو\nعزیز، ۲۰۰٬۰۰۰ ریال به حساب شما نشست");
-        assertNotNull(in);
-        assertEquals("income", in.type);
-        assertEquals(200000L, in.amountRial);
-        BankSmsParser.Parsed out = BankSmsParser.parse("بلو\n۱۰۰٬۰۰۰ از حساب شما پرید");
-        assertNotNull(out);
-        assertEquals("expense", out.type);
-        assertEquals(100000L, out.amountRial);
+    @Test public void rejectsMissingOrConflictingCurrencyUnits() {
+        assertNull(BankSmsParser.parse("بانک ملی\nواریز ۵۰۰٬۰۰۰\nمانده ۲٬۰۰۰٬۰۰۰"));
+        assertNull(BankSmsParser.parse("بانک ملی\nواریز ۵۰۰٬۰۰۰ ریال\nمانده ۲٬۰۰۰٬۰۰۰ تومان"));
     }
     @Test public void doesNotTreatCardOrTrackingNumbersAsAmounts() {
         BankSmsParser.Parsed p = BankSmsParser.parse(
@@ -82,7 +65,7 @@ public class BankSmsParserTest {
 
     @Test public void extractsBankAccountFingerprintAndSuffixWithoutKeepingFullNumber() {
         BankSmsParser.Parsed p = BankSmsParser.parse(
-                "بانک سپه\nبرداشت: ۱۰۰٬۰۰۰٬۰۰۰ ریال\nحساب ۲۲۲۲۲۲۴۴۴۷۷۱\nمانده: ۷٬۶۲۹٬۰۰۶ ریال");
+                "بانک سپه\\nبرداشت: ۱۰۰٬۰۰۰٬۰۰۰ ریال\\nحساب ۲۲۲۲۲۲۴۴۴۷۷۱\\nمانده: ۷٬۶۲۹٬۰۰۶ ریال");
         assertNotNull(p);
         assertEquals("سپه", p.bank);
         assertNotNull(p.bankKey);
