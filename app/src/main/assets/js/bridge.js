@@ -594,6 +594,15 @@ function bankDraftList() {
     return [];
   }
 }
+function bankDraftDisplayAmount(d) {
+  const account = d.bankKey
+    ? activeAccounts().find(a => a.bankKey === d.bankKey) || null
+    : activeAccounts().find(a => a.currency === "IRR" || a.currency === "IRT") || null;
+  const currency = account ? account.currency : viewCur();
+  const amountRial = Number(d.amountRial != null ? d.amountRial : d.amount);
+  if (!Number.isFinite(amountRial)) return "—";
+  return money(currency === "IRT" ? amountRial / 10 : amountRial, currency);
+}
 function checkBankDrafts() {
   if (!(window.Android && Android.bankDrafts) || $("#sheet").innerHTML || $("#sheet2").innerHTML || $("#pop").innerHTML)
     return;
@@ -607,7 +616,7 @@ function checkBankDrafts() {
         '</b><div class="s">' +
         esc(d.date || "") +
         " · " +
-        esc(money(d.amount, viewCur())) +
+        esc(bankDraftDisplayAmount(d)) +
         '</div></div><div class="row">' +
         '<button class="btn tonal" data-act="bank-draft-open" data-v="' +
         esc(d.id) +
