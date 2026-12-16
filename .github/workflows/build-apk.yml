@@ -52,7 +52,7 @@ jobs:
       - run: npm run format
       - name: Capture formatted sources
         run: |
-          for f in app/src/main/assets/js/commitments.js app/src/main/assets/js/screens.js app/src/main/assets/js/bridge.js app/src/main/assets/js/sheets.js tests/e2e/66-commitments.js; do
+          for f in ../app/src/main/assets/js/commitments.js ../app/src/main/assets/js/screens.js ../app/src/main/assets/js/bridge.js ../app/src/main/assets/js/sheets.js e2e/66-commitments.js; do
             echo "BEGINFILE:$f"
             base64 -w0 "$f"
             echo
