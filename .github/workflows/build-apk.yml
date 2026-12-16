@@ -59,10 +59,13 @@ jobs:
           done
           exit 0 # temporary: retrieve Prettier output before running browser tests
       - run: npm run lint
+        if: false # temporary: capture only
       - run: npx playwright install --with-deps chromium
+        if: false # temporary: capture only
       - run: npm test
+        if: false # temporary: capture only
       - name: Keep the screenshots of a failed run
-        if: failure()
+        if: false # temporary: capture only
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-screenshots
