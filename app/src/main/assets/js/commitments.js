@@ -138,14 +138,14 @@ function commitmentsView() {
       TH("picker.prevMonth") + '">' + ic("right") + '</button><button class="icon" data-act="commitment-month" data-v="1" aria-label="' +
       TH("picker.nextMonth") + '">' + ic("left") + "</button></div>" : "") + "</div>" +
     '<div class="commit-summary-grid"><article class="commit-summary-card pay"><span class="commit-summary-icon">' +
-    ic("payments") + '</span><div class="muted small">' + TH("commitments.toPay") + "</div>" +
+    ic("event") + '</span><div class="muted small">' + TH("commitments.toPay") + "</div>" +
     commitmentSumHtml(openItems, "pay") + "</article>" +
-    '<article class="commit-summary-card receive"><span class="commit-summary-icon">' + ic("account_balance_wallet") +
+    '<article class="commit-summary-card receive"><span class="commit-summary-icon">' + ic("event") +
     '</span><div class="muted small">' + TH("commitments.toReceive") + "</div>" +
     commitmentSumHtml(openItems, "receive") + "</article></div>" +
     '<div class="commit-summary-note">' + TH("commitments.netHint") + "</div></section>";
   h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="installment">' +
-    ic("add") + TH("commitments.addInstallment") + "</button><button class="btn tonal" data-act="commitment-new" data-v="check">' +
+    ic("add") + TH("commitments.addInstallment") + '</button><button class="btn tonal" data-act="commitment-new" data-v="check">' +
     ic("add") + TH("commitments.addCheck") + "</button></div>";
   h += '<div class="commit-section-head"><div class="sec">' + TH("commitments.monthDue", { month: label }) +
     '</div><span class="muted small">' + dueItems.length + "</span></div>";
