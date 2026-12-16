@@ -262,7 +262,11 @@ function permsIntro() {
   } catch (e) {}
   const h = first && reminderHealth();
   if (!first) return false;
-  const rows = h ? permRows(h).map(r => permRow(r, h[r[0]] !== false)).join("") : "";
+  const rows = h
+    ? permRows(h)
+        .map(r => permRow(r, h[r[0]] !== false))
+        .join("")
+    : "";
   const smsOk = !!(window.Android && Android.bankSmsPermission && Android.bankSmsPermission());
   const notifyOk = !!(window.Android && Android.bankNotificationPermission && Android.bankNotificationPermission());
   $("#pop").innerHTML =
@@ -275,11 +279,23 @@ function permsIntro() {
     TH("perms.intro") +
     '</p><div id="pp-rows">' +
     rows +
-    '<div class="setrow"><span class="mid"><div>' + TH("bank.title") + '</div><div class="s">' + TH("bank.hint") + '</div></span>' +
-    (smsOk ? '<span class="pok">' + ic("check") + TH("bank.enabled") + '</span>' : '<button class="btn tonal" data-act="bank-sms-access">' + TH("bank.enable") + '</button>') +
-    '</div><div class="setrow"><span class="mid"><div>' + TH("bank.notifyEnable") + '</div><div class="s">' + TH("bank.notifyHint") + '</div></span>' +
-    (notifyOk ? '<span class="pok">' + ic("check") + TH("bank.notifyEnabled") + '</span>' : '<button class="btn tonal" data-act="bank-notify-access">' + TH("bank.notifyEnable") + '</button>') +
-    '</div>' +
+    '<div class="setrow"><span class="mid"><div>' +
+    TH("bank.title") +
+    '</div><div class="s">' +
+    TH("bank.hint") +
+    "</div></span>" +
+    (smsOk
+      ? '<span class="pok">' + ic("check") + TH("bank.enabled") + "</span>"
+      : '<button class="btn tonal" data-act="bank-sms-access">' + TH("bank.enable") + "</button>") +
+    '</div><div class="setrow"><span class="mid"><div>' +
+    TH("bank.notifyEnable") +
+    '</div><div class="s">' +
+    TH("bank.notifyHint") +
+    "</div></span>" +
+    (notifyOk
+      ? '<span class="pok">' + ic("check") + TH("bank.notifyEnabled") + "</span>"
+      : '<button class="btn tonal" data-act="bank-notify-access">' + TH("bank.notifyEnable") + "</button>") +
+    "</div>" +
     '</div><div class="dlg-act end"><button class="btn text" data-act="pd-close">' +
     TH("common.done") +
     "</button></div></div></div>";
@@ -291,14 +307,27 @@ function onPerms() {
   const rows = $("#pp-rows"),
     h = rows && reminderHealth();
   if (h)
-    rows.innerHTML = permRows(h)
-      .map(r => permRow(r, h[r[0]] !== false))
-      .join("") +
-      '<div class="setrow"><span class="mid"><div>' + TH("bank.title") + '</div><div class="s">' + TH("bank.hint") + '</div></span>' +
-      (window.Android && Android.bankSmsPermission && Android.bankSmsPermission() ? '<span class="pok">' + ic("check") + TH("bank.enabled") + '</span>' : '<button class="btn tonal" data-act="bank-sms-access">' + TH("bank.enable") + '</button>') +
-      '</div><div class="setrow"><span class="mid"><div>' + TH("bank.notifyEnable") + '</div><div class="s">' + TH("bank.notifyHint") + '</div></span>' +
-      (window.Android && Android.bankNotificationPermission && Android.bankNotificationPermission() ? '<span class="pok">' + ic("check") + TH("bank.notifyEnabled") + '</span>' : '<button class="btn tonal" data-act="bank-notify-access">' + TH("bank.notifyEnable") + '</button>') +
-      '</div>';
+    rows.innerHTML =
+      permRows(h)
+        .map(r => permRow(r, h[r[0]] !== false))
+        .join("") +
+      '<div class="setrow"><span class="mid"><div>' +
+      TH("bank.title") +
+      '</div><div class="s">' +
+      TH("bank.hint") +
+      "</div></span>" +
+      (window.Android && Android.bankSmsPermission && Android.bankSmsPermission()
+        ? '<span class="pok">' + ic("check") + TH("bank.enabled") + "</span>"
+        : '<button class="btn tonal" data-act="bank-sms-access">' + TH("bank.enable") + "</button>") +
+      '</div><div class="setrow"><span class="mid"><div>' +
+      TH("bank.notifyEnable") +
+      '</div><div class="s">' +
+      TH("bank.notifyHint") +
+      "</div></span>" +
+      (window.Android && Android.bankNotificationPermission && Android.bankNotificationPermission()
+        ? '<span class="pok">' + ic("check") + TH("bank.notifyEnabled") + "</span>"
+        : '<button class="btn tonal" data-act="bank-notify-access">' + TH("bank.notifyEnable") + "</button>") +
+      "</div>";
   else if (V.screen === "settings" && !$("#sheet").innerHTML && !$("#pop").innerHTML) render();
 }
 /* +1 day / +1 week tapped on a notification while the app was closed; true when a due day moved */
@@ -603,7 +632,9 @@ function openBankDraft(id) {
     : activeAccounts().find(a => a.currency === "IRR" || a.currency === "IRT") || null;
   const amountRial = Number(d.amountRial != null ? d.amountRial : d.amount);
   const amount = Number.isFinite(amountRial)
-    ? (account && account.currency === "IRT" ? amountRial / 10 : amountRial)
+    ? account && account.currency === "IRT"
+      ? amountRial / 10
+      : amountRial
     : "";
   txSheet(null, d.type === "income" ? "income" : "expense", null, {
     amt: amount === "" ? "" : groupDigits(String(amount)),

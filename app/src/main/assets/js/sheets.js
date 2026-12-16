@@ -318,11 +318,21 @@ function txSheet(id, type, catId, draft) {
     /* a new entry, spent or received, starts with its categories to pick from; a draft's category may have been
        deleted meanwhile */
     cat: d ? (d.cat === FREE_CHARGE || S.cats.some(c => c.id === d.cat) ? d.cat : null) : t ? t.cat : catId || null,
-    account: d ? (d.bankKey ? (activeAccounts().find(a => a.bankKey === d.bankKey) || {}).id || null : d.account) : t ? t.account : def,
+    account: d
+      ? d.bankKey
+        ? (activeAccounts().find(a => a.bankKey === d.bankKey) || {}).id || null
+        : d.account
+      : t
+        ? t.account
+        : def,
   };
   if (d && d.fixOpt) F.fixOpt = d.fixOpt;
   if (d && d.bankDraftId) F.bankDraftId = d.bankDraftId;
-  if (d && d.bankKey) { F.bankKey = d.bankKey; F.bankName = d.bankName || d.payee || "بانک"; F.bankAccountLast4 = d.bankAccountLast4 || ""; }
+  if (d && d.bankKey) {
+    F.bankKey = d.bankKey;
+    F.bankName = d.bankName || d.payee || "بانک";
+    F.bankAccountLast4 = d.bankAccountLast4 || "";
+  }
   const k = F.cat ? cat(F.cat) : null,
     a = acc(F.account),
     fee = inc ? null : addOnOf(t);
@@ -355,9 +365,7 @@ function txSheet(id, type, catId, draft) {
     '<div class="lbl">' +
     TH("common.account") +
     "</div>" +
-    (F.bankKey && !F.account
-      ? '<p class="hint">حساب بانکی جدید پس از تأیید تراکنش ساخته می‌شود.</p>'
-      : "") +
+    (F.bankKey && !F.account ? '<p class="hint">حساب بانکی جدید پس از تأیید تراکنش ساخته می‌شود.</p>' : "") +
     accChips("f-acc", F.account, null, accChoices(F.account), "f-acc-new");
   /* the purchase's charge (the preview is in its card only: none while nothing is added) */
   if (!inc)
@@ -1852,7 +1860,7 @@ function saveTx() {
   if (pendingBankAccount) {
     const bankAccount = {
       id: newId(),
-      name: (("بانک " + (F.bankName || "ناشناس")) + (F.bankAccountLast4 ? " · " + F.bankAccountLast4 : "")).slice(0, 30),
+      name: ("بانک " + (F.bankName || "ناشناس") + (F.bankAccountLast4 ? " · " + F.bankAccountLast4 : "")).slice(0, 30),
       type: "bank",
       currency: "IRR",
       opening: 0,

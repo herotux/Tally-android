@@ -1702,7 +1702,9 @@ function settingsView() {
       TH("bank.notifyHint") +
       "</p>" +
       '<p class="small muted">' +
-      (Android.bankNotificationPermission && Android.bankNotificationPermission() ? TH("bank.notifyEnabled") : TH("bank.notifyDisabled")) +
+      (Android.bankNotificationPermission && Android.bankNotificationPermission()
+        ? TH("bank.notifyEnabled")
+        : TH("bank.notifyDisabled")) +
       "</p>" +
       '<button class="btn tonal" data-act="bank-notify-access">' +
       TH("bank.notifyEnable") +

@@ -48,24 +48,11 @@ jobs:
           cache: npm
           cache-dependency-path: tests/package-lock.json
       - run: npm ci
-      - run: npm run format
-      - name: Capture formatted sources
-        run: |
-          for f in ../app/src/main/assets/js/commitments.js ../app/src/main/assets/js/screens.js ../app/src/main/assets/js/bridge.js ../app/src/main/assets/js/sheets.js e2e/66-commitments.js; do
-            echo "BEGINFILE:$f"
-            base64 -w0 "$f"
-            echo
-            echo "ENDFILE"
-          done
-          exit 0 # temporary: retrieve Prettier output before running browser tests
-      - run: npm run lint
-        if: false # temporary: capture only
       - run: npx playwright install --with-deps chromium
-        if: false # temporary: capture only
+      - run: npm run lint
       - run: npm test
-        if: false # temporary: capture only
       - name: Keep the screenshots of a failed run
-        if: false # temporary: capture only
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-screenshots
@@ -114,6 +101,7 @@ jobs:
       # (RSA 4096, SHA-384, like the release key), so the F-Droid job can check it's reproducible before any release.
       - name: Build
         run: |
+          set -o pipefail
           export TALLY_KEYSTORE="$RUNNER_TEMP/throwaway.p12" TALLY_KEYSTORE_PASSWORD=throwaway
           keytool -genkeypair -keystore "$TALLY_KEYSTORE" -storetype PKCS12 -storepass "$TALLY_KEYSTORE_PASSWORD" \
             -alias tally -keyalg RSA -keysize 4096 -sigalg SHA384withRSA -validity 1 -dname "CN=Tally CI throwaway"
