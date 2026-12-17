@@ -375,21 +375,6 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == SCAN_BANK_CARD) {
-            Uri photo = bankCardPhotoUri;
-            bankCardPhotoUri = null;
-            if (resultCode == RESULT_OK && photo != null) readBankCardPhoto(photo);
-            else {
-                if (bankCardPhotoFile != null) bankCardPhotoFile.delete();
-                bankCardPhotoFile = null;
-                deliverBankCardScan("");
-            }
-        }
-    }
-
-    @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         pushTheme();
@@ -710,6 +695,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SCAN_BANK_CARD) {
+            Uri photo = bankCardPhotoUri;
+            bankCardPhotoUri = null;
+            if (resultCode == RESULT_OK && photo != null) readBankCardPhoto(photo);
+            else {
+                if (bankCardPhotoFile != null) bankCardPhotoFile.delete();
+                bankCardPhotoFile = null;
+                deliverBankCardScan("");
+            }
+            return;
+        }
         if (requestCode == CONFIRM_REQ) {
             authDone(authFor, resultCode == RESULT_OK);
             return;
