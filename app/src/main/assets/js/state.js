@@ -50,6 +50,8 @@ function blank() {
     commitments: [],
     financialGoals: [],
     goalMoves: [],
+    tasks: [],
+    habits: [],
   };
 }
 /* a note Tally wrote itself on a balance fix or a fee, in any language: never one the user typed. 1.4.1 and earlier
@@ -506,6 +508,10 @@ function migrate(o) {
       ...(g.incomePercent != null && okNum(g.incomePercent) && +g.incomePercent > 0 && +g.incomePercent <= 100
         ? { incomePercent: rnd(+g.incomePercent) } : {}),
       ...(isDay(g.targetDate) ? { targetDate: day(g.targetDate) } : {}),
+      ...(str(g.wish) ? { wish: str(g.wish).slice(0, 300) } : {}),
+      ...(str(g.outcome) ? { outcome: str(g.outcome).slice(0, 300) } : {}),
+      ...(str(g.obstacle) ? { obstacle: str(g.obstacle).slice(0, 300) } : {}),
+      ...(str(g.ifThen) ? { ifThen: str(g.ifThen).slice(0, 300) } : {}),
       createdAt: stamp(g.createdAt) || Date.now(),
       updatedAt: stamp(g.updatedAt) || stamp(g.createdAt) || Date.now(),
     }));
@@ -532,6 +538,38 @@ function migrate(o) {
       return true;
     });
   uniq(s.goalMoves);
+  /* v12: personal tasks and habit logs; links are references only and never alter financial records. */
+  const goalIdsForTasks = new Set(s.financialGoals.map(g => g.id)),
+    commitmentIdsForTasks = new Set(s.commitments.map(x => x.id));
+  s.tasks = (Array.isArray(o.tasks) ? o.tasks : [])
+    .filter(x => x && x.id && str(x.title).trim())
+    .map(x => {
+      const linkType = x.linkType === "goal" && goalIdsForTasks.has(sid(x.linkId)) ? "goal"
+        : x.linkType === "commitment" && commitmentIdsForTasks.has(sid(x.linkId)) ? "commitment" : "";
+      const item = {
+        id: sid(x.id), title: str(x.title).trim().slice(0, 100), note: str(x.note).slice(0, 500),
+        status: ["open", "done", "cancelled"].includes(x.status) ? x.status : "open",
+        priority: Number.isInteger(x.priority) && x.priority >= 1 && x.priority <= 3 ? x.priority : 2,
+        time: typeof x.time === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(x.time) ? x.time : "09:00",
+        remind: x.remind === true, createdAt: stamp(x.createdAt) || Date.now(),
+        updatedAt: stamp(x.updatedAt) || stamp(x.createdAt) || Date.now(),
+      };
+      if (isDay(x.due)) item.due = day(x.due);
+      if (linkType) { item.linkType = linkType; item.linkId = sid(x.linkId); }
+      if (!item.due) item.remind = false;
+      return item;
+    });
+  uniq(s.tasks);
+  s.habits = (Array.isArray(o.habits) ? o.habits : [])
+    .filter(x => x && x.id && str(x.title).trim())
+    .map(x => ({
+      id: sid(x.id), title: str(x.title).trim().slice(0, 70),
+      targetPerWeek: Number.isInteger(x.targetPerWeek) && x.targetPerWeek >= 1 && x.targetPerWeek <= 7 ? x.targetPerWeek : 5,
+      status: x.status === "paused" ? "paused" : "active",
+      logs: [...new Set((Array.isArray(x.logs) ? x.logs : []).filter(isDay).map(day))].sort().slice(-730),
+      createdAt: stamp(x.createdAt) || Date.now(), updatedAt: stamp(x.updatedAt) || stamp(x.createdAt) || Date.now(),
+    }));
+  uniq(s.habits);
   return s;
 }
 let S = blank();
