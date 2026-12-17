@@ -64,9 +64,13 @@ function goalSixMonthSummary(cur) {
 }
 function goalPlanSummary(cur) {
   const [start, end] = commitmentMonthRange(today()), current = goalMonthMetrics(cur, start, today());
-  const due = rnd((S.commitments || []).filter(x =>
-    x.currency === cur && x.status === "open" && x.direction === "pay" && x.due >= today() && x.due <= end
+  const planDue = rnd((S.commitments || []).filter(x =>
+    x.currency === cur && x.status === "open" && x.direction === "pay" && x.due <= end
   ).reduce((n, x) => n + x.amount, 0));
+  const loanDue = rnd(S.loans.filter(l => l.kind === "borrow").map(loanInfo)
+    .filter(i => i.open && i.cur === cur && i.nextDue && i.nextDue <= end)
+    .reduce((n, i) => n + i.dueAmt, 0));
+  const due = rnd(planDue + loanDue);
   const target = rnd((S.financialGoals || []).filter(g => g.currency === cur && g.status === "active")
     .reduce((n, g) => n + goalMonthlyTarget(g).target, 0));
   const buffer = rnd(current.income * 0.1);
