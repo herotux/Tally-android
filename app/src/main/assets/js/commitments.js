@@ -240,11 +240,12 @@ function commitmentGroupOpen(id) {
   openSheet(first.title,h);
 }
 function commitmentLoanDetail() {
-  return '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="' +
-    TH("common.back") + '">' + ic("back") + '</button><h1>' + esc(T("liabs.loans")) +
-    '</h1>' + topIcons(false) + '</header><div class="plan-loan-section">' +
-    loanSection("borrow", T("liabs.loans"), T("liabs.loansHint"), T("liabs.borrowBtn")) +
-    loanSection("lend", T("home.lend"), T("home.lend"), T("home.lend")) + '</div>';
+  return '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="'+TH("common.back")+'">'+
+    ic("back")+'</button><h1>بدهی‌ها و مطالبات</h1>'+topIcons(false)+'</header>'+
+    '<div class="plan-loan-section"><section class="debt-section"><div class="sec">بدهی‌های من</div>'+
+    loanSection("borrow","بدهی‌ها",T("liabs.loansHint"),T("liabs.borrowBtn"))+'</section>'+
+    '<section class="debt-section"><div class="sec">مطالبات من</div>'+
+    loanSection("lend","مطالبات","مبالغی که دیگران باید به شما برگردانند",T("home.lend"))+'</section></div>';
 }
 function commitmentsView() {
   const section = V.commitSection || "";
