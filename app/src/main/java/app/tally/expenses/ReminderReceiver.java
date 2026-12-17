@@ -197,7 +197,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             boolean monthly = d.has("monthly");
             String shown = p.getString("shown:" + id, ""), month = p.getString("month:" + id, "");
             if (task && (!d.optBoolean("on") || !"open".equals(d.optString("status")) || date.isEmpty()
-                    || (date.equals(t) && t.equals(shown)))) continue;
+                    || t.equals(shown))) continue;
             long when;
             if (task) {
                 if (date.compareTo(t) < 0) {
