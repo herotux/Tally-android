@@ -323,14 +323,21 @@ public class MainActivity extends Activity {
             camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivityForResult(camera, SCAN_BANK_CARD);
         } catch (ActivityNotFoundException | IOException | IllegalArgumentException error) {
-            callPage("window.tallyCardScanned && window.tallyCardScanned('')");
+            deliverBankCardScan("");
         }
+    }
+
+    private void deliverBankCardScan(String cardNumber) {
+        runOnUiThread(() ->
+            callPage("window.tallyCardScanned && window.tallyCardScanned(" + JSONObject.quote(cardNumber) + ")"));
     }
 
     private void readBankCardPhoto(Uri photoUri) {
         try {
             InputImage image = InputImage.fromFilePath(this, photoUri);
-            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(image)
+            com.google.mlkit.vision.text.TextRecognizer recognizer =
+                TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            recognizer.process(image)
                 .addOnSuccessListener(result -> {
                     String normalized = normalizeOcrDigits(result.getText());
                     Matcher matcher = Pattern.compile("(?<![0-9])(?:[0-9][ -]?){15}[0-9](?![0-9])").matcher(normalized);
@@ -339,12 +346,12 @@ public class MainActivity extends Activity {
                         String candidate = matcher.group().replaceAll("[^0-9]", "");
                         if (candidate.length() == 16) { card = candidate; break; }
                     }
-                    callPage("window.tallyCardScanned && window.tallyCardScanned(" + JSONObject.quote(card) + ")");
+                    deliverBankCardScan(card);
                 })
-                .addOnFailureListener(error ->
-                    callPage("window.tallyCardScanned && window.tallyCardScanned('')"));
+                .addOnFailureListener(error -> deliverBankCardScan(""))
+                .addOnCompleteListener(task -> recognizer.close());
         } catch (IOException | RuntimeException error) {
-            callPage("window.tallyCardScanned && window.tallyCardScanned('')");
+            deliverBankCardScan("");
         }
     }
 
@@ -366,7 +373,7 @@ public class MainActivity extends Activity {
             Uri photo = bankCardPhotoUri;
             bankCardPhotoUri = null;
             if (resultCode == RESULT_OK && photo != null) readBankCardPhoto(photo);
-            else callPage("window.tallyCardScanned && window.tallyCardScanned('')");
+            else deliverBankCardScan("");
         }
     }
 
