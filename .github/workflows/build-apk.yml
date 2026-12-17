@@ -106,13 +106,14 @@ jobs:
               2) encoded="$encoded==" ;;
               3) encoded="$encoded=" ;;
             esac
-            printf '%s' "$encoded" | base64 -d > app/debug.keystore
-            test -s app/debug.keystore
-            if ! keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey; then
-              echo "::error::The decoded keystore does not contain alias androiddebugkey with store password android. Check the keytool output above."
-              exit 1
+            if printf '%s' "$encoded" | base64 -d > app/debug.keystore &&
+              test -s app/debug.keystore &&
+              keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+              echo "ok=true" >> "$GITHUB_OUTPUT"
+            else
+              rm -f app/debug.keystore
+              echo "::warning::DEBUG_KEYSTORE_BASE64 is not a valid Tally Dev keystore; building with a temporary debug key. This APK will not be published as an update."
             fi
-            echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::No DEBUG_KEYSTORE_BASE64 secret: this test build is signed with a throwaway key and not published"
           fi
