@@ -792,7 +792,8 @@ const balanceIn = (cur, b) =>
       .filter(a => a.currency === cur)
       .reduce((q, a) => q + b[a.id], 0)
   );
-const outCats = () => S.cats.filter(c => c.kind === "out" && !c.hidden && !catParent(c));
+const outCats = () => S.cats.filter(c => c.kind === "out" && !c.hidden);
+const outRootCats = () => outCats().filter(c => !catParent(c));
 /* the ring has room for 24 spending categories: true (and said) when one more of that kind wouldn't fit */
 const MAX_OUT_CATS = 24;
 function catsFull(kind) {
