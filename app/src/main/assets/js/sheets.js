@@ -40,8 +40,7 @@ function assetForm(id) {
   F = { kind: "assetf", id, cur: x.currency, i: x.i || "", e: x.e || "", col: x.c || "#a646c9", keep };
   let h =
     emblemEditor({ i: F.i, e: F.e, c: F.col, logo: (BANK_BY_ID[F.bankLogoId] || {}).logo }) +
-    ((a.type === "bank" || a.type === "card") ? bankLogoPicker() : "") +
-    '<label class="field"><span>' +
+    '<label class="field"><span>'+
     TH("common.name") +
     '</span><input id="f-aname" value="' +
     esc(x.name) +
@@ -1378,6 +1377,7 @@ function accForm(id, then, type) {
   const typedOpen = keep || a.opening === "" ? "" : a.type === "card" ? rnd(-a.opening) + 0 : a.opening;
   let h =
     emblemEditor({ i: F.i, e: F.e, c: F.col, logo: (BANK_BY_ID[F.bankLogoId] || {}).logo }) +
+    ((a.type === "bank" || a.type === "card") ? bankLogoPicker() : "") +
     '<label class="field"><span>' +
     TH("common.name") +
     '</span><input id="f-name" value="' +
