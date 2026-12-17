@@ -128,9 +128,9 @@ function smRow([k, v], total, share) {
   return (
     '<button class="tx smx" data-act="' + action + '" data-v="' +
     esc(k) +
-    '" aria-expanded="' +
-    open +
-    '" aria-label="' +
+    '"' +
+    (hasChildren ? "" : ' aria-expanded="' + open + '"') +
+    ' aria-label="' +
     esc(
       share
         ? T("summary.sayShare", { name, amount, share: small ? T("summary.under", { pct }) : pct })
@@ -148,7 +148,7 @@ function smRow([k, v], total, share) {
     '"></span></span></span><span class="a">' +
     esc(amount) +
     "</span>" +
-    ic("down").replace('class="ic"', 'class="ic chev"') +
+    ic(hasChildren ? "right" : "down").replace('class="ic"', 'class="ic chev"') +
     "</button>" +
     (open ? smEntries(k) : "")
   );
