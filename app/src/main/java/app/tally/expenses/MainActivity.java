@@ -7,6 +7,8 @@ import android.app.AlarmManager;
 import android.app.KeyguardManager;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -17,9 +19,11 @@ import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.media.AudioAttributes;
 import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
@@ -56,12 +60,16 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Locale;
+
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.qrcode.QRCodeWriter;
 
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -1047,6 +1055,52 @@ public class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 26) play(v, effect(v, n));
                 else v.vibrate(PULSE_MS[n - 1]);
             } catch (RuntimeException ignored) { } // a vibrator that refuses must never break the page
+        }
+
+        /** Copy a bank identifier to Android's clipboard. */
+        @JavascriptInterface
+        public void copyText(final String value) {
+            runOnUiThread(() -> {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Tally", value == null ? "" : value));
+            });
+        }
+
+        /** Open Android's system share sheet for bank details. */
+        @JavascriptInterface
+        public void shareText(final String value) {
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, value == null ? "" : value);
+                try {
+                    startActivity(Intent.createChooser(send, "اشتراک‌گذاری اطلاعات حساب"));
+                } catch (ActivityNotFoundException ignored) { }
+            });
+        }
+
+        /** Build an offline QR PNG; the payload is supplied by the local account screen. */
+        @JavascriptInterface
+        public String qrPngBase64(final String value) {
+            if (value == null || value.isEmpty()) return "";
+            try {
+                final int size = 640;
+                com.google.zxing.common.BitMatrix matrix =
+                        new QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, size, size);
+                int[] pixels = new int[size * size];
+                for (int y = 0; y < size; y++) {
+                    for (int x = 0; x < size; x++) {
+                        pixels[y * size + x] = matrix.get(x, y) ? Color.BLACK : Color.WHITE;
+                    }
+                }
+                Bitmap bitmap = Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888);
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
+                bitmap.recycle();
+                return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
+            } catch (Exception ignored) {
+                return "";
+            }
         }
 
         /** The page has rendered and installed its hooks: end the launch screen and hand over anything waiting. */
