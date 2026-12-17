@@ -411,5 +411,5 @@ function goalDelete(id) {
       S.financialGoals = S.financialGoals.filter(x => x.id !== id);
       S.goalMoves = S.goalMoves.filter(x => x.goalId !== id);
     });
-  }, { cancel: T("common.cancel") });
+  }, { cancel: T("common.cancel"), danger: true });
 }
