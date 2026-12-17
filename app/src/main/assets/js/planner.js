@@ -8,6 +8,8 @@ let PLANNER_TAB = "today";
 let PLANNER_FORM = null;
 const plannerTasks = () => S.tasks || (S.tasks = []);
 const plannerHabits = () => S.habits || (S.habits = []);
+const plannerEvents = () => S.events || (S.events = []);
+const plannerEvent = id => plannerEvents().find(x => x.id === id);
 const plannerTask = id => plannerTasks().find(x => x.id === id);
 const plannerHabit = id => plannerHabits().find(x => x.id === id);
 const plannerOpenTasks = () => plannerTasks().filter(x => x.status === "open");
@@ -27,6 +29,9 @@ function plannerTaskRow(x) {
     '<b>'+esc(x.title)+'</b><small>'+esc(when)+(linked?' · '+esc(linked):'')+'</small></button>'+
     '<span class="planner-priority p'+x.priority+'">'+(x.priority===1?'کم':x.priority===3?'زیاد':'معمولی')+'</span></article>';
 }
+function plannerEventRow(x) {
+  return '<article class="planner-task planner-event"><span class="planner-event-icon">'+ic("event")+'</span><button class="planner-task-main" data-act="planner-event-edit" data-v="'+esc(x.id)+'"><b>'+esc(x.title)+'</b><small>'+esc(dayLabel(x.date)+(x.time?" · "+x.time:""))+(x.note?" · "+esc(x.note):"")+'</small></button><button class="btn tonal small-btn" data-act="planner-event-toggle" data-v="'+esc(x.id)+'">'+(x.status==="done"?"برگزار شد":"انجام شد")+'</button></article>';
+}
 function plannerHabitCard(h) {
   const days=plannerLastDays(7), done=days.filter(d=>plannerDoneOn(h,d)).length, pct=Math.round(done/7*100);
   return '<article class="planner-habit"><div class="planner-habit-head"><div><b>'+esc(h.title)+'</b><small>'+done+' از ۷ روز گذشته · هدف '+h.targetPerWeek+' روز در هفته</small></div>'+
@@ -35,14 +40,14 @@ function plannerHabitCard(h) {
     '<div class="goal-progress"><i style="width:'+pct+'%"></i></div></article>';
 }
 function plannerView() {
-  const open=plannerOpenTasks(), done=plannerTasks().filter(x=>x.status==="done"),
+  const open=plannerOpenTasks(), done=plannerTasks().filter(x=>x.status==="done"), events=plannerEvents().filter(x=>x.status==="open"),
     overdue=open.filter(x=>x.due && x.due<today()).sort((a,b)=>cmpDay(a.due,b.due)),
     todayItems=open.filter(x=>x.due===today()).sort((a,b)=>a.time.localeCompare(b.time)),
     upcoming=open.filter(x=>x.due>today()).sort((a,b)=>cmpDay(a.due,b.due)).slice(0,8),
     week=plannerLastDays(7), habits=plannerHabits();
   let h='<header class="appbar"><h1>برنامه و اقدام</h1>'+topIcons(false)+'</header>'+
     '<section class="planner-hero"><div><small>کارهای باز</small><b>'+open.length+'</b></div><div><small>عقب‌افتاده</small><b class="'+(overdue.length?'spent':'')+'">'+overdue.length+'</b></div><div><small>عادت‌ها</small><b>'+habits.length+'</b></div></section>'+
-    '<div class="planner-tabs">'+[["today","امروز"],["tasks","کارها"],["habits","عادت‌ها"],["review","مرور هفته"]].map(([k,n])=>'<button data-act="planner-tab" data-v="'+k+'"'+(PLANNER_TAB===k?' aria-current="page"':'')+'>'+n+'</button>').join("")+'</div>';
+    '<div class="planner-tabs">'+[["today","امروز"],["tasks","کارها"],["events","رویدادها"],["habits","عادت‌ها"],["review","مرور هفته"]].map(([k,n])=>'<button data-act="planner-tab" data-v="'+k+'"'+(PLANNER_TAB===k?' aria-current="page"':'')+'>'+n+'</button>').join("")+'</div>';
   if(PLANNER_TAB==="today") {
     h+='<div class="planner-actions"><button class="btn" data-act="planner-new">'+ic("add")+' کار جدید</button><button class="btn tonal" data-act="habit-new">'+ic("add")+' عادت جدید</button></div>';
     h+='<div class="sec">عقب‌افتاده</div>'+(overdue.length?overdue.map(plannerTaskRow).join(""):'<div class="planner-empty">کاری عقب نیفتاده؛ همین روند را حفظ کن.</div>');
@@ -53,6 +58,9 @@ function plannerView() {
     h+='<div class="planner-actions"><button class="btn" data-act="planner-new">'+ic("add")+' افزودن کار</button></div>'+
       '<div class="sec">کارهای باز</div>'+(open.length?open.slice().sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")).map(plannerTaskRow).join(""):'<div class="planner-empty">فهرست کارها خالی است.</div>')+
       '<div class="sec">انجام‌شده‌ها</div>'+(done.length?done.slice().sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,20).map(plannerTaskRow).join(""):'<div class="planner-empty">هنوز کاری تکمیل نشده است.</div>');
+  } else if(PLANNER_TAB==="events") {
+    h+='<div class="planner-actions"><button class="btn" data-act="planner-event-new">'+ic("add")+' افزودن رویداد</button></div>'+
+      (events.length?events.slice().sort((a,b)=>cmpDay(a.date,b.date)).map(plannerEventRow).join(""):'<div class="planner-empty">رویدادی ثبت نشده است.</div>');
   } else if(PLANNER_TAB==="habits") {
     h+='<div class="planner-actions"><button class="btn" data-act="habit-new">'+ic("add")+' عادت جدید</button></div>'+
       (habits.length?habits.map(plannerHabitCard).join(""):'<div class="planner-empty">برای ساختن یک عادت کوچک و قابل‌تکرار شروع کن.</div>');
@@ -65,6 +73,39 @@ function plannerView() {
   }
   return h;
 }
+function plannerEventForm(id) {
+  const old=id?plannerEvent(id):null; if(id&&!old)return;
+  const x=old||{title:"",note:"",date:today(),time:"09:00",remind:true,status:"open",linkId:""};
+  PLANNER_FORM={eventId:id||""};
+  const links='<option value="">بدون پیوند</option>'+
+    (S.commitments||[]).filter(c=>c.status==="open").map(c=>'<option value="'+esc(c.id)+'"'+(x.linkId===c.id?' selected':'')+'>'+esc(c.title)+'</option>').join("")+
+    (S.loans||[]).filter(l=>loanInfo(l).open).map(l=>'<option value="'+esc(l.id)+'"'+(x.linkId===l.id?' selected':'')+'>بدهی: '+esc(loanWho(l))+'</option>').join("");
+  openSheet(old?"ویرایش رویداد":"رویداد جدید",'<div class="planner-form"><label class="field"><span>عنوان رویداد</span><input id="pe-title" maxlength="100" value="'+esc(x.title)+'"></label>'+
+    '<label class="field"><span>توضیحات</span><textarea id="pe-note" maxlength="500">'+esc(x.note||"")+'</textarea></label>'+
+    '<label class="field"><span>تاریخ</span>'+dateField("pe-date",x.date)+'</label>'+
+    '<label class="field"><span>ساعت</span><input id="pe-time" type="time" value="'+esc(x.time||"09:00")+'"></label>'+
+    '<label class="planner-switch"><input id="pe-remind" type="checkbox"'+(x.remind?' checked':'')+'> یادآوری رویداد</label>'+
+    '<label class="field"><span>پیوند به قسط، چک یا بدهی</span><select id="pe-link">'+links+'</select></label>'+
+    '<p class="planner-form-note">یادآوری رویداد مستقل از ثبت پرداخت یا دریافت مالی است.</p><button class="btn primary" data-act="planner-event-save">ذخیره رویداد</button>'+
+    (old?'<button class="btn text danger" data-act="planner-event-delete" data-v="'+esc(old.id)+'">حذف رویداد</button>':'')+'</div>');
+}
+function plannerEventSave() {
+  if(!PLANNER_FORM)return;
+  const title=$("#pe-title").value.trim(),date=$("#pe-date").dataset.v||"",time=$("#pe-time").value||"09:00",
+    remind=$("#pe-remind").checked,raw=$("#pe-link").value;
+  if(!title)return snack("عنوان رویداد را وارد کن.");
+  if(!date)return snack("تاریخ رویداد را مشخص کن.");
+  const cm=(S.commitments||[]).find(x=>x.id===raw),loanItem=(S.loans||[]).find(x=>x.id===raw),
+    old=PLANNER_FORM.eventId&&plannerEvent(PLANNER_FORM.eventId),now=Date.now();
+  const item={...(old||{}),id:old?old.id:newId(),title:title.slice(0,100),note:$("#pe-note").value.trim().slice(0,500),
+    date,time,remind,status:old?old.status:"open",linkType:cm?"commitment":loanItem?"loan":"",linkId:cm?cm.id:loanItem?loanItem.id:"",
+    createdAt:old?old.createdAt:now,updatedAt:now};
+  if(old)Object.assign(old,item);else plannerEvents().push(item);
+  PLANNER_FORM=null;closeSheet();commit();snack(old?"رویداد ویرایش شد":"رویداد ثبت شد");
+}
+function plannerEventToggle(id) { const x=plannerEvent(id);if(!x)return;x.status=x.status==="done"?"open":"done";x.updatedAt=Date.now();commit(); }
+function plannerEventDelete(id) { askDialog("حذف رویداد؟","فقط رویداد و یادآوری آن حذف می‌شود؛ اطلاعات مالی تغییر نمی‌کند.","حذف",()=>{S.events=S.events.filter(x=>x.id!==id);closeSheet();commit();},{cancel:T("common.cancel")}); }
+
 function plannerForm(id) {
   const old=id?plannerTask(id):null;
   if(id&&!old)return;
@@ -72,7 +113,8 @@ function plannerForm(id) {
   PLANNER_FORM={id:id||""};
   const goals=(S.financialGoals||[]).filter(g=>g.status!=="completed").map(g=>'<option value="'+esc(g.id)+'"'+(x.linkType==="goal"&&x.linkId===g.id?' selected':'')+'>هدف: '+esc(g.name)+'</option>').join("");
   const commitments=(S.commitments||[]).filter(c=>c.status==="open").map(c=>'<option value="'+esc(c.id)+'"'+(x.linkType==="commitment"&&x.linkId===c.id?' selected':'')+'>'+esc(c.title)+' · '+esc(dayLabel(c.due))+'</option>').join("");
-  const links='<option value="">بدون پیوند</option>'+goals+commitments;
+  const loans=(S.loans||[]).filter(l=>loanInfo(l).open).map(l=>'<option value="'+esc(l.id)+'"'+(x.linkType==="loan"&&x.linkId===l.id?' selected':'')+'>بدهی: '+esc(loanWho(l))+'</option>').join("");
+  const links='<option value="">بدون پیوند</option>'+goals+commitments+loans;
   const h='<div class="planner-form"><label class="field"><span>عنوان کار</span><input id="pl-title" maxlength="100" value="'+esc(x.title)+'" placeholder="مثلاً تماس با بانک"></label>'+
     '<label class="field"><span>توضیحات</span><textarea id="pl-note" maxlength="500">'+esc(x.note||"")+'</textarea></label>'+
     '<label class="field"><span>تاریخ انجام</span>'+dateField("pl-date",x.due||"",{opt:true,none:"بدون تاریخ"})+'</label>'+
@@ -92,11 +134,11 @@ function plannerSave() {
     remind=$("#pl-remind").checked, raw=$("#pl-link").value, priority=+$("#pl-priority").value;
   if(!title)return snack("عنوان کار را وارد کن.");
   if(remind&&!due)return snack("برای یادآوری، ابتدا تاریخ انجام را مشخص کن.");
-  const goal=(S.financialGoals||[]).find(g=>g.id===raw), cm=(S.commitments||[]).find(c=>c.id===raw),
+  const goal=(S.financialGoals||[]).find(g=>g.id===raw), cm=(S.commitments||[]).find(c=>c.id===raw), loanItem=(S.loans||[]).find(l=>l.id===raw),
     old=PLANNER_FORM.id&&plannerTask(PLANNER_FORM.id), now=Date.now();
   const item={...(old||{}),id:old?old.id:newId(),title:title.slice(0,100),note:$("#pl-note").value.trim().slice(0,500),
     due,time,remind,priority:[1,2,3].includes(priority)?priority:2,status:old?old.status:"open",
-    linkType:goal?"goal":cm?"commitment":"",linkId:goal?goal.id:cm?cm.id:"",createdAt:old?old.createdAt:now,updatedAt:now};
+    linkType:goal?"goal":cm?"commitment":loanItem?"loan":"",linkId:goal?goal.id:cm?cm.id:loanItem?loanItem.id:"",createdAt:old?old.createdAt:now,updatedAt:now};
   closeSheet(); if(old)Object.assign(old,item);else plannerTasks().push(item);
   PLANNER_FORM=null; commit(); snack(old?"کار ویرایش شد":"کار اضافه شد");
 }
