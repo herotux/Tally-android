@@ -160,9 +160,9 @@ const ok = (condition, label) => {
   await page.waitForSelector(".goal-card");
   const persisted = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tally:v1"));
-    return s.v === 11 && s.financialGoals.length === 3 && s.goalMoves.length === 4;
+    return s.v === 12 && s.financialGoals.length === 3 && s.goalMoves.length === 4;
   });
-  ok(persisted, "goals and allocation history survive a reload and use data version 11");
+  ok(persisted, "goals and allocation history survive a reload and use data version 12");
   const backupRoundTrip = await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem("tally:v1"));
     const restored = migrate(JSON.parse(JSON.stringify(saved)));
