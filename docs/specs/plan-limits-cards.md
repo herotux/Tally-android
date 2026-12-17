@@ -1,4 +1,4 @@
-# Plan, limits and cards: design (1.5.3 – 1.8)
+# Plan, limits and cards: design (1.5.3 – 1.9)
 
 Written 2026-11-29 from three research reports, three design rounds and the open issues. The mock-ups are the
 maintainer's review page; every choice marked **(recommended)** is a proposal until the maintainer answers it there.
@@ -450,7 +450,7 @@ and banks' pages; details are in the research report. These corrections replace 
 - **Migration both ways.**
 - **Speed:** years of entries, remembered per save.
 
-### 7.5 Data (v11)
+### 7.5 Data (v12)
 - On a card account:
   - `limit?`, `remind?`, `autoFrom?` (paid automatically from an account);
   - `cycle: [{from, closeDay | closeBefore, dueDay, dueMonths | dueAfter, closeIncl}]`, each applying from its
@@ -459,7 +459,7 @@ and banks' pages; details are in the research report. These corrections replace 
 - Bills, what's left, Overdue and Paid are derived by `cardBills()`, never stored. Tests cover month ends, closing-day
   purchases, overpayment, instalments, a moved purchase, and restoring older backups.
 
-## 8. Later (in the roadmap, after 1.8)
+## 8. Later (in the roadmap, after 1.9)
 - **Privacy (1.9.0):**
   - password-protected backups (#42, docs/specs/42-protected-backups.md);
   - several dated backups kept, the cheaper half, which could come earlier as a patch;
