@@ -122,6 +122,17 @@ const ok = (condition, message) => {
   ok(accountDetails.includes("بلوبانک") && accountDetails.includes(result.bluCard)
     && accountDetails.includes(result.bluSheba) && accountDetails.includes("987654321098"),
     "account details display complete bank identifiers");
+  const rowLayout = await page.evaluate(() => {
+    const node = document.createElement("div");
+    node.innerHTML = accRow(S.accounts[0], balances());
+    const row = node.firstElementChild;
+    return { display: getComputedStyle(row).display, direction: getComputedStyle(row).direction,
+      children: [...row.children].map(x => x.className) };
+  });
+  ok(rowLayout.display === "flex" && rowLayout.direction === "rtl"
+    && rowLayout.children[0].includes("em") && rowLayout.children[1].includes("mid")
+    && rowLayout.children[2].includes("a"),
+    "account rows use a stable RTL emblem-name-balance layout");
   await page.evaluate(() => {
     window.__copied = "";
     window.__shared = "";
