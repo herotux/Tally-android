@@ -78,16 +78,22 @@ const ok = (condition, message) => {
     cardLast4: S.accounts[0].bankCardLast4,
     ibanLast4: S.accounts[0].bankIbanLast4,
     accountLast4: S.accounts[0].bankAccountLast4,
+    cardNumber: S.accounts[0].bankCardNumber,
+    iban: S.accounts[0].bankIban,
+    accountNumber: S.accounts[0].bankAccountNumber,
     json: JSON.stringify(S.accounts[0]),
   }));
   ok(saved && saved.bankId === "blu", "account stores the detected bank identifier");
   ok(saved && saved.cardLast4 === result.bluCard.slice(-4) && saved.ibanLast4 === result.bluSheba.slice(-4)
-      && saved.accountLast4 === "9012", "only the last four digits of each identifier are retained");
-  ok(saved && !saved.json.includes(result.bluCard) && !saved.json.includes(result.bluSheba), "full card and Sheba are not persisted");
+      && saved.accountLast4 === "9012", "last-four indexes remain available for compact views");
+  ok(saved && saved.cardNumber === result.bluCard && saved.iban === result.bluSheba
+      && saved.accountNumber === "123456789012", "complete card, Sheba and account numbers persist locally");
 
   await page.evaluate(id => accForm(id), await page.evaluate(() => S.accounts[0].id));
-  await page.locator("#f-bank-card").fill(result.bluCard);
-  await page.locator("#f-bank-iban").fill(result.bluSheba);
+  ok((await page.locator("#f-bank-card").inputValue()) === result.bluCard
+    && (await page.locator("#f-bank-iban").inputValue()) === result.bluSheba
+    && (await page.locator("#f-bank-account").inputValue()) === "123456789012",
+    "edit form pre-fills previously saved full bank identifiers");
   await page.locator("#f-bank-account").fill("987654321098");
   await page.click('#sheet [data-act="acc-save"]');
   const edited = await page.evaluate(() => ({
@@ -102,9 +108,29 @@ const ok = (condition, message) => {
 
   await page.evaluate(() => accOpen(S.accounts[0].id));
   const accountDetails = await page.locator("#sheet").textContent();
-  ok(accountDetails.includes("بلوبانک") && accountDetails.includes(edited.cardLast4)
-    && accountDetails.includes(edited.ibanLast4) && accountDetails.includes(edited.accountLast4),
-    "account details display the detected bank and saved last-four values");
+  ok(accountDetails.includes("بلوبانک") && accountDetails.includes(result.bluCard)
+    && accountDetails.includes(result.bluSheba) && accountDetails.includes("987654321098"),
+    "account details display complete bank identifiers");
+  await page.evaluate(() => {
+    window.__copied = "";
+    window.__shared = "";
+    window.__qrPayload = "";
+    window.Android = {
+      copyText: value => { window.__copied = value; },
+      shareText: value => { window.__shared = value; },
+      qrPngBase64: value => { window.__qrPayload = value; return "aGVsbG8="; },
+    };
+  });
+  await page.click('#sheet [data-act="bank-copy"][data-v="card"]');
+  await page.click('#sheet [data-act="bank-share"]');
+  const nativeActions = await page.evaluate(() => ({ copied: window.__copied, shared: window.__shared }));
+  ok(nativeActions.copied === result.bluCard && nativeActions.shared.includes(result.bluSheba),
+    "copy and share actions pass complete bank identifiers to Android");
+  await page.click('#sheet [data-act="bank-qr"]');
+  const qr = await page.locator("#sheet2 img[alt]").count();
+  const qrPayload = await page.evaluate(() => window.__qrPayload);
+  ok(qr === 1 && qrPayload.includes(result.bluCard) && qrPayload.includes(result.bluSheba),
+    "QR sheet generates an offline code with full bank details");
 
   ok(errors.length === 0, "no browser errors: " + errors.join(" | "));
   await browser.close();
