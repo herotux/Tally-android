@@ -19,7 +19,9 @@ const plannerTaskLabel = x => x.linkType === "goal"
   ? ((S.financialGoals || []).find(g=>g.id===x.linkId)||{}).name || "هدف حذف‌شده"
   : x.linkType === "commitment"
     ? ((S.commitments || []).find(c=>c.id===x.linkId)||{}).title || "تعهد مالی حذف‌شده"
-    : "";
+    : x.linkType === "loan"
+      ? ((S.loans || []).find(l=>l.id===x.linkId)||{}).person || "بدهی حذف‌شده"
+      : "";
 function plannerTaskRow(x) {
   const late = x.due && x.due < today(), when = x.due ? dayLabel(x.due)+(x.time ? " · "+x.time : "") : "بدون زمان‌بندی";
   const linked = plannerTaskLabel(x);
