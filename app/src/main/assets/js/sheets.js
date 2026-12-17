@@ -1183,7 +1183,7 @@ function accOpen(id) {
     ["شماره شبا", a.bankIban || (a.bankIbanLast4 ? "•••• " + a.bankIbanLast4 : ""), "iban"],
     ["شماره حساب", a.bankAccountNumber || (a.bankAccountLast4 ? "•••• " + a.bankAccountLast4 : ""), "account"],
   ].filter(x => x[1]);
-  if (bank || bankDetails.length) {
+  if (a.type === "bank" && (bank || bankDetails.length)) {
     const logo = bankLogo && bankLogo.logo
       ? '<img src="banks/' + esc(bankLogo.logo) + '" alt="" width="42" height="42" style="object-fit:contain">'
       : "";
@@ -1417,7 +1417,7 @@ function accForm(id, then, type) {
     '"></label></div>';
   const hint = openHint(a.type);
   h += '<p class="hint" id="f-open-h"' + (hint ? ">" + TH(hint) : " hidden>") + "</p>";
-  if (a.type === "bank" || a.type === "card") {
+  if (a.type === "bank") {
     h +=
       '<div class="lbl">شناسه‌های بانکی (اختیاری)</div>' +
       (id && (a.bankCardLast4 || a.bankIbanLast4 || a.bankAccountLast4)
@@ -1440,10 +1440,10 @@ function accForm(id, then, type) {
     TH(id ? "common.save" : "account.add") +
     "</button>";
   openSheet(T(id ? "account.edit" : "account.new"), h);
-  if (a.type === "bank" || a.type === "card") bankPreview();
+  if (a.type === "bank") bankPreview();
 }
 function bankCardScanned(cardNumber) {
-  if (!F || F.kind !== "accf") return;
+  if (!F || F.kind !== "accf" || F.type !== "bank") return;
   const input = $("#f-bank-card");
   if (!input || !cardNumber) {
     snack("شماره کارت از تصویر خوانده نشد؛ با نور و وضوح بهتر دوباره عکس بگیر");
