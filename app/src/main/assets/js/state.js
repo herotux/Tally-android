@@ -17,7 +17,7 @@ function blank() {
        and drops what it doesn't know: saved again there, the file comes back without onTop, a purchase's charge as a
        plain expense in its category, a lend's transfer charge as a second draw, with Fees and every entry shown; every
        balance (and what is owed, apart from onTop) stays right. */
-    v: 9,
+    v: 10,
     settings: {
       /* the main currency, chosen when the notebook starts ("" until then); weeks start on Monday (0 = Sunday) and
          times show as 24-hour (ISO 8601) until changed in Settings → Region */
@@ -48,6 +48,8 @@ function blank() {
     loans: [],
     assets: [],
     commitments: [],
+    financialGoals: [],
+    goalMoves: [],
   };
 }
 /* a note Tally wrote itself on a balance fix or a fee, in any language: never one the user typed. 1.4.1 and earlier
@@ -490,6 +492,46 @@ function migrate(o) {
       ...(str(x.txnId) ? { txnId: sid(x.txnId) } : {}),
     }));
   uniq(s.commitments);
+  /* v10: private virtual savings envelopes. These are earmarks, never ledger transactions or account movements. */
+  s.financialGoals = (Array.isArray(o.financialGoals) ? o.financialGoals : [])
+    .filter(g => g && g.id && str(g.name).trim() && okNum(g.target) && +g.target > 0)
+    .map(g => ({
+      id: sid(g.id),
+      name: str(g.name).trim().slice(0, 60),
+      target: rnd(+g.target),
+      currency: curOf(g.currency),
+      status: ["active", "paused", "completed"].includes(g.status) ? g.status : "active",
+      priority: Number.isInteger(g.priority) && g.priority >= 1 && g.priority <= 5 ? g.priority : 3,
+      ...(g.monthlyFixed != null && okNum(g.monthlyFixed) && +g.monthlyFixed > 0 ? { monthlyFixed: rnd(+g.monthlyFixed) } : {}),
+      ...(g.incomePercent != null && okNum(g.incomePercent) && +g.incomePercent > 0 && +g.incomePercent <= 100
+        ? { incomePercent: rnd(+g.incomePercent) } : {}),
+      ...(isDay(g.targetDate) ? { targetDate: day(g.targetDate) } : {}),
+      createdAt: stamp(g.createdAt) || Date.now(),
+      updatedAt: stamp(g.updatedAt) || stamp(g.createdAt) || Date.now(),
+    }));
+  uniq(s.financialGoals);
+  const goalIds = new Set(s.financialGoals.map(g => g.id)),
+    goalBalances = new Map();
+  s.goalMoves = (Array.isArray(o.goalMoves) ? o.goalMoves : [])
+    .filter(m => m && m.id && goalIds.has(sid(m.goalId)) && isDay(m.date) &&
+      okNum(m.amount) && +m.amount > 0 && ["add", "release"].includes(m.direction))
+    .map(m => ({
+      id: sid(m.id),
+      goalId: sid(m.goalId),
+      direction: m.direction,
+      amount: rnd(+m.amount),
+      date: day(m.date),
+      ts: stamp(m.ts) || 0,
+      note: str(m.note).slice(0, 120),
+    }))
+    .sort((a, b) => cmpDay(a.date, b.date) || a.ts - b.ts)
+    .filter(m => {
+      const before = goalBalances.get(m.goalId) || 0;
+      if (m.direction === "release" && m.amount > before) return false;
+      goalBalances.set(m.goalId, rnd(before + (m.direction === "add" ? m.amount : -m.amount)));
+      return true;
+    });
+  uniq(s.goalMoves);
   return s;
 }
 let S = blank();
@@ -934,6 +976,8 @@ function withUndo(msg, change, fx, after) {
       assets: copy(S.assets),
       cats: copy(S.cats),
       commitments: copy(S.commitments || []),
+      financialGoals: copy(S.financialGoals || []),
+      goalMoves: copy(S.goalMoves || []),
     },
     row = fx && fx.row,
     drawn = () => !!$("#app").querySelector('.tx.en[data-v="' + CSS.escape(row) + '"]'),
