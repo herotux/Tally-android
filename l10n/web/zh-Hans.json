@@ -1122,5 +1122,15 @@
     "installmentPrefix": "Installment:",
     "newCheck": "New check",
     "newInstallment": "New installment plan"
-  }
+  },
+  "category.parent": "父类别",
+  "category.noParent": "无父类别",
+  "category.parentHasChildren": "此类别包含子类别，不能再设为子类别。",
+  "summary.categoryBreakdown": "{{name}}支出明细",
+  "summary.categoryShare": "占全部支出的{{pct}}",
+  "summary.categoryEntries": "{{count}}笔记录",
+  "summary.categoryAverage": "日均{{amount}}",
+  "summary.categoryDirect": "{{name}}的直接支出",
+  "summary.categoryBack": "返回类别列表",
+  "summary.categoryEmpty": "此时间段内没有此类别的支出记录。"
 }
