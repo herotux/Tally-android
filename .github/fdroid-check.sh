@@ -66,14 +66,14 @@ mkdir -p "$build/metadata" "$build/config" "$build/tmp" "$build/unsigned" "$buil
   "$home_vagrant/.gradle"
 cp -R "$lint/config/." "$build/config/"
 python3 - "$recipe" "$build/metadata/app.tally.expenses.yml" "$(git rev-parse HEAD)" "$version" "$code" \
-  "$binaries" "$signer" << 'EOF'
+  "$binaries" "$signer" "$GH_REPO" << 'EOF'
 import re, sys
-src, dst, commit, name, code, binaries, signer = sys.argv[1:]
+src, dst, commit, name, code, binaries, signer, gh_repo = sys.argv[1:]
 t = open(src).read()
 t = re.sub(r"(?m)^(\s*- versionName: ).*$", r"\g<1>" + name, t)
 t = re.sub(r"(?m)^(\s*versionCode: ).*$", r"\g<1>" + code, t)
 t = re.sub(r"(?m)^(\s*commit: ).*$", r"\g<1>" + commit, t)
-t = re.sub(r"(?m)^CurrentVersion: .*$", "CurrentVersion: " + name, t)
+t = re.sub(r"(?m)^Repo: .*$", "Repo: https://github.com/" + gh_repo + ".git", t)\nt = re.sub(r"(?m)^CurrentVersion: .*$", "CurrentVersion: " + name, t)
 t = re.sub(r"(?m)^CurrentVersionCode: .*$", "CurrentVersionCode: " + code, t)
 if binaries:
     t = re.sub(r"(?m)^Binaries: .*$", "Binaries: " + binaries, t)
