@@ -71,9 +71,15 @@ function goalPlanSummary(cur) {
     x.currency === cur && x.status === "open" && x.direction === "pay" && x.due <= end
   );
   /* If a Plan item exactly mirrors a loan's next due amount and date, count it once. */
-  const planDue = rnd(planItems.filter(x =>
-    !loanDueItems.some(l => l.due === x.due && l.amount === x.amount)
-  ).reduce((n, x) => n + x.amount, 0));
+  const matchedLoanDues = new Set();
+  const planDue = rnd(planItems.filter(x => {
+    const match = loanDueItems.findIndex((l, i) =>
+      !matchedLoanDues.has(i) && l.due === x.due && l.amount === x.amount
+    );
+    if (match < 0) return true;
+    matchedLoanDues.add(match);
+    return false;
+  }).reduce((n, x) => n + x.amount, 0));
   const loanDue = rnd(loanDueItems.reduce((n, x) => n + x.amount, 0));
   const due = rnd(planDue + loanDue);
   const target = rnd((S.financialGoals || []).filter(g => g.currency === cur && g.status === "active")
