@@ -690,9 +690,9 @@ function accRow(a, b, owed) {
     '">' +
     emblem(accEmb(a), "em") +
     '<span class="mid"><div class="d" dir="auto">' +
-    esc((a.bankId && BANK_BY_ID[a.bankId] ? BANK_BY_ID[a.bankId].name : a.name)) +
+    esc(a.name) +
     '</div><div class="s" dir="auto">' +
-    esc((a.bankId && BANK_BY_ID[a.bankId] ? a.name + " · " : "") + typeName(a.type) + " · " + a.currency) +
+    esc((a.bankId && BANK_BY_ID[a.bankId] ? BANK_BY_ID[a.bankId].name + " · " : "") + typeName(a.type) + " · " + a.currency) +
     '</div></span><span class="a">' +
     figHTML(owed ? cardFig(v, a.currency) : money(v, a.currency)) +
     (credit && !hidden() ? '<small class="credit">' + TH("liabs.inCredit") + "</small>" : "") +
