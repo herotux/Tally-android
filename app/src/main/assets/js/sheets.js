@@ -1601,7 +1601,7 @@ function catForm(id, kind, then) {
     '"></label>';
   if (c.kind === "out") {
     const parentOptions = S.cats
-      .filter(x => x.kind === "out" && !x.parent && x.id !== c.id && !catChildren(c.id).length)
+      .filter(x => x.kind === "out" && !x.hidden && !x.parent && x.id !== c.id && !catChildren(c.id).length)
       .map(x => '<option value="' + esc(x.id) + '"' + ((c.parent || "") === x.id ? " selected" : "") + '>' + esc(catName(x)) + "</option>")
       .join("");
     h +=
@@ -1691,6 +1691,7 @@ function deleteCat() {
     count = list.length,
     fx = aroundTile("cat-edit", c.id, ['[data-act="cat-new"][data-v="' + c.kind + '"]']),
     gone = () => {
+      S.cats.forEach(x => { if (x.parent === c.id) delete x.parent; });
       S.cats = S.cats.filter(x => x.id !== c.id);
       /* a built-in one stays deleted (migrate() gives back only the ones not listed) */
       if (CATS.some(d => d.id === c.id))
