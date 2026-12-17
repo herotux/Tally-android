@@ -1157,5 +1157,15 @@
     "installmentPrefix": "قسط:",
     "newCheck": "ثبت چک جدید",
     "newInstallment": "ثبت برنامه اقساط"
-  }
+  },
+  "category.parent": "دسته مادر",
+  "category.noParent": "بدون دسته مادر",
+  "category.parentHasChildren": "این دسته خودش زیر‌دسته دارد و نمی‌تواند زیر‌دسته شود.",
+  "summary.categoryBreakdown": "ریز هزینه‌های {{name}}",
+  "summary.categoryShare": "{{pct}} از کل هزینه‌ها",
+  "summary.categoryEntries": "{{count}} تراکنش",
+  "summary.categoryAverage": "میانگین روزانه {{amount}}",
+  "summary.categoryDirect": "هزینه‌های مستقیم {{name}}",
+  "summary.categoryBack": "بازگشت به دسته‌ها",
+  "summary.categoryEmpty": "برای این دسته در این بازه هزینه‌ای ثبت نشده است."
 }
