@@ -158,7 +158,7 @@ function goalsView() {
 function goalForm(id) {
   const old = id ? goalById(id) : null;
   if (id && !old) return;
-  const cur = old ? old.currency : S.settings.cur || goalCurrencyList()[0] || "";
+  const cur = old ? old.currency : S.settings.cur || goalCurrencyList()[0] || "", currencyLocked = !!(old && goalMovesFor(old.id).length);
   GF = { id, targetDate: old && old.targetDate || "" };
   const currencies = goalCurrencyList();
   const opts = currencies.map(c => '<option value="' + esc(c) + '"' + (c === cur ? " selected" : "") + ">" +
@@ -168,7 +168,8 @@ function goalForm(id) {
     esc(old ? old.name : "") + '" placeholder="' + esc(T("goals.nameHint")) + '"></label>' +
     '<label class="field"><span>' + TH("goals.targetAmount") + '</span><input id="goal-target" inputmode="decimal" placeholder="' +
     esc(T("common.amount")) + '" value="' + esc(old ? String(old.target) : "") + '"></label>' +
-    '<label class="field"><span>' + TH("common.currency") + '</span><select id="goal-currency">' + opts + '</select></label>' +
+    '<label class="field"><span>' + TH("common.currency") + '</span><select id="goal-currency"' + (currencyLocked ? " disabled" : "") + '>' + opts + '</select></label>' +
+    (currencyLocked ? '<p class="goal-form-caption">' + TH("goals.currencyLocked") + '</p>' : "") +
     '<div class="goal-form-caption">' + TH("goals.monthlyRule") + '</div>' +
     '<div class="goal-form-grid"><label class="field"><span>' + TH("goals.fixedMonthly") +
     '</span><input id="goal-fixed" inputmode="decimal" placeholder="' + esc(T("goals.optional")) + '" value="' +
