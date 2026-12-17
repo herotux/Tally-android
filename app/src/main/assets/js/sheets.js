@@ -1176,18 +1176,27 @@ function accOpen(id) {
       : "") +
     "</div>";
   const bank = a.bankId && BANK_BY_ID[a.bankId];
+  const bankLogo = BANK_BY_ID[a.bankLogoId || a.bankId] || bank;
   const bankDetails = [
-    a.bankCardLast4 ? "کارت: •••• " + a.bankCardLast4 : "",
-    a.bankIbanLast4 ? "شبا: •••• " + a.bankIbanLast4 : "",
-    a.bankAccountLast4 ? "حساب: •••• " + a.bankAccountLast4 : "",
-  ].filter(Boolean);
+    ["شماره کارت", a.bankCardNumber || (a.bankCardLast4 ? "•••• " + a.bankCardLast4 : ""), "card"],
+    ["شماره شبا", a.bankIban || (a.bankIbanLast4 ? "•••• " + a.bankIbanLast4 : ""), "iban"],
+    ["شماره حساب", a.bankAccountNumber || (a.bankAccountLast4 ? "•••• " + a.bankAccountLast4 : ""), "account"],
+  ].filter(x => x[1]);
   if (bank || bankDetails.length) {
-    const logo = bank && bank.logo
-      ? '<img src="banks/' + esc(bank.logo) + '" alt="" width="32" height="32" style="object-fit:contain;vertical-align:middle;margin-inline-end:10px">'
+    const logo = bankLogo && bankLogo.logo
+      ? '<img src="banks/' + esc(bankLogo.logo) + '" alt="" width="42" height="42" style="object-fit:contain">'
       : "";
-    h += '<div class="card bank-account-details"><div class="row" style="align-items:center">' +
-      logo + '<strong>' + esc(bank ? bank.name : "اطلاعات بانکی") + '</strong></div>' +
-      (bankDetails.length ? '<p class="muted small" style="margin:10px 0 0">' + bankDetails.map(esc).join("<br>") + "</p>" : "") +
+    const shareText = [a.name, bank ? bank.name : "", ...bankDetails.map(x => x[0] + ": " + x[1])].filter(Boolean).join("\\n");
+    h += '<div class="card bank-account-details"><div class="row" style="align-items:center;gap:12px">' +
+      logo + '<strong>' + esc(bank ? bank.name : a.name) + '</strong></div>' +
+      bankDetails.map(x => '<div class="bank-detail-line"><span><small>' + esc(x[0]) + '</small><bdi dir="ltr">' +
+        esc(x[1]) + '</bdi></span>' +
+        (x[1].startsWith("••••") ? "" : '<button class="iconbtn" data-act="bank-copy" data-v="' + x[2] + '" aria-label="کپی ' + esc(x[0]) + '">' + ic("copy") + '</button>') +
+        '</div>').join("") +
+      (bankDetails.some(x => !x[1].startsWith("••••"))
+        ? '<div class="row bank-share-actions"><button class="btn tonal" data-act="bank-qr">' + ic("qr_code_2") + ' نمایش رمز تصویری</button>' +
+          '<button class="btn tonal" data-act="bank-share">' + ic("share") + ' اشتراک‌گذاری</button></div>'
+        : "") +
       "</div>";
   }
   h +=
@@ -1226,6 +1235,43 @@ function accOpen(id) {
     TH("common.delete") +
     "</button></div>";
   openSheet(a.name, h);
+}
+function bankAccountPayload(a) {
+  return [
+    "نام حساب: " + a.name,
+    a.bankId && BANK_BY_ID[a.bankId] ? "بانک: " + BANK_BY_ID[a.bankId].name : "",
+    a.bankCardNumber ? "شماره کارت: " + a.bankCardNumber : "",
+    a.bankIban ? "شماره شبا: " + a.bankIban : "",
+    a.bankAccountNumber ? "شماره حساب: " + a.bankAccountNumber : "",
+  ].filter(Boolean).join("\\n");
+}
+function bankAccountAction(kind) {
+  const a = acc(F.id);
+  if (!a) return;
+  const payload = bankAccountPayload(a);
+  if (kind === "share") {
+    if (window.Android && Android.shareText) Android.shareText(payload);
+    else if (navigator.share) navigator.share({ title: a.name, text: payload }).catch(() => {});
+    else snack("اشتراک‌گذاری در این دستگاه در دسترس نیست");
+    return;
+  }
+  if (kind === "qr") {
+    const png = window.Android && Android.qrPngBase64 ? Android.qrPngBase64(payload) : "";
+    if (!png) { snack("ساخت رمز تصویری در دسترس نیست"); return; }
+    openSheet2("رمز تصویری اطلاعات حساب",
+      '<div class="bank-qr-view"><img alt="رمز تصویری اطلاعات حساب" src="data:image/png;base64,' + png + '">' +
+      '<p class="muted small">این رمز شامل شماره‌های کامل بانکی این حساب است؛ فقط برای فرد مورد اعتماد نمایش دهید.</p>' +
+      '<button class="btn" data-act="bank-share">' + ic("share") + ' اشتراک‌گذاری اطلاعات</button></div>');
+  }
+}
+function copyBankField(kind) {
+  const a = acc(F.id);
+  if (!a) return;
+  const value = kind === "card" ? a.bankCardNumber : kind === "iban" ? a.bankIban : a.bankAccountNumber;
+  if (!value) return;
+  if (window.Android && Android.copyText) { Android.copyText(value); snack("کپی شد"); }
+  else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(() => snack("کپی شد")).catch(() => snack("کپی انجام نشد"));
+  else snack("کپی در این دستگاه در دسترس نیست");
 }
 /* the balance "Doesn't match?" asks for: what was typed, or for a card what it owes (250 owed: −250); null when it
    isn't a number */
@@ -1330,7 +1376,7 @@ function accForm(id, then, type) {
   /* a card's field is what it owes: its opening balance the other way round (−350 shows as 350 owed) */
   const typedOpen = keep || a.opening === "" ? "" : a.type === "card" ? rnd(-a.opening) + 0 : a.opening;
   let h =
-    emblemEditor({ i: F.i, e: F.e, c: F.col }) +
+    emblemEditor({ i: F.i, e: F.e, c: F.col, logo: (BANK_BY_ID[F.bankLogoId] || {}).logo }) +
     '<label class="field"><span>' +
     TH("common.name") +
     '</span><input id="f-name" value="' +
@@ -1380,9 +1426,9 @@ function accForm(id, then, type) {
            a.bankAccountLast4 ? "حساب •••• " + a.bankAccountLast4 : ""].filter(Boolean).map(esc).join(" · ") +
           '<br>برای تغییر هر شماره، شماره کامل جدید را وارد کنید؛ شماره کامل قبلی قابل بازیابی نیست.</p>'
         : "") +
-      '<label class="field"><span>شماره کارت</span><input id="f-bank-card" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="' + (a.bankCardLast4 ? 'قبلی: •••• ' + a.bankCardLast4 : '۱۶ رقم') + '"></label>' +
-      '<label class="field"><span>شماره شبا</span><input id="f-bank-iban" autocomplete="off" dir="ltr" placeholder="' + (a.bankIbanLast4 ? 'قبلی: •••• ' + a.bankIbanLast4 : 'IR…') + '"></label>' +
-      '<label class="field"><span>شماره حساب</span><input id="f-bank-account" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="' + (a.bankAccountLast4 ? 'قبلی: •••• ' + a.bankAccountLast4 : 'فقط در صورت تمایل') + '"></label>' +
+      '<label class="field"><span>شماره کارت</span><input id="f-bank-card" inputmode="numeric" autocomplete="off" dir="ltr" value="' + esc(a.bankCardNumber || "") + '" placeholder="' + (a.bankCardLast4 ? 'قبلی: •••• ' + a.bankCardLast4 : '۱۶ رقم') + '"></label>' +
+      '<label class="field"><span>شماره شبا</span><input id="f-bank-iban" autocomplete="off" dir="ltr" value="' + esc(a.bankIban || "") + '" placeholder="' + (a.bankIbanLast4 ? 'قبلی: •••• ' + a.bankIbanLast4 : 'IR…') + '"></label>' +
+      '<label class="field"><span>شماره حساب</span><input id="f-bank-account" inputmode="numeric" autocomplete="off" dir="ltr" value="' + esc(a.bankAccountNumber || "") + '" placeholder="' + (a.bankAccountLast4 ? 'قبلی: •••• ' + a.bankAccountLast4 : 'فقط در صورت تمایل') + '"></label>' +
       '<p class="hint" id="f-bank-detected" hidden></p>';
   }
   h +=
@@ -1488,9 +1534,15 @@ function saveAccount() {
       c: F.cSet ? F.col : "",
       ...(detectedBank ? { bankId: detectedBank.id } : F.bankId ? { bankId: F.bankId } : {}),
       ...(F.bankLogoId ? { bankLogoId: F.bankLogoId, bankLogoManual: !!F.bankLogoManual } : {}),
-      ...(cardRaw ? { bankCardLast4: bankDigits(cardRaw).slice(-4) } : F.id && acc(F.id).bankCardLast4 ? { bankCardLast4: acc(F.id).bankCardLast4 } : {}),
-      ...(ibanRaw ? { bankIbanLast4: bankDigits(ibanRaw).slice(-4) } : F.id && acc(F.id).bankIbanLast4 ? { bankIbanLast4: acc(F.id).bankIbanLast4 } : {}),
-      ...(accountRaw ? { bankAccountLast4: accountRaw.slice(-4) } : F.id && acc(F.id).bankAccountLast4 ? { bankAccountLast4: acc(F.id).bankAccountLast4 } : {}),
+      ...(cardRaw ? { bankCardNumber: bankDigits(cardRaw), bankCardLast4: bankDigits(cardRaw).slice(-4) } :
+        F.id && acc(F.id).bankCardNumber ? { bankCardNumber: acc(F.id).bankCardNumber, bankCardLast4: acc(F.id).bankCardLast4 } :
+        F.id && acc(F.id).bankCardLast4 ? { bankCardLast4: acc(F.id).bankCardLast4 } : {}),
+      ...(ibanRaw ? { bankIban: detectBankFinancialNumber(ibanRaw).normalized, bankIbanLast4: bankDigits(ibanRaw).slice(-4) } :
+        F.id && acc(F.id).bankIban ? { bankIban: acc(F.id).bankIban, bankIbanLast4: acc(F.id).bankIbanLast4 } :
+        F.id && acc(F.id).bankIbanLast4 ? { bankIbanLast4: acc(F.id).bankIbanLast4 } : {}),
+      ...(accountRaw ? { bankAccountNumber: accountRaw, bankAccountLast4: accountRaw.slice(-4) } :
+        F.id && acc(F.id).bankAccountNumber ? { bankAccountNumber: acc(F.id).bankAccountNumber, bankAccountLast4: acc(F.id).bankAccountLast4 } :
+        F.id && acc(F.id).bankAccountLast4 ? { bankAccountLast4: acc(F.id).bankAccountLast4 } : {}),
     },
     was = F.id,
     then = F.then;
