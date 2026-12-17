@@ -5345,3 +5345,7 @@ html[lang="fa"] .lbl {
 .planner-goal-links { display:grid; gap:8px; margin:16px 0; }
 .planner-goal-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--outline-variant); }
 .small-btn { min-height:34px; padding:5px 10px; font-size:.78rem; }
+
+.planner-event { border-inline-start:3px solid var(--primary); padding-inline-start:10px; }
+.planner-event-icon { display:grid; place-items:center; width:28px; height:28px; flex:none; color:var(--primary); }
+.planner-event-icon .ic { width:19px; height:19px; }
