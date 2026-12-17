@@ -37,9 +37,10 @@ const LOC = (() => {
     }
   }
   if (ui === "fa") fmt = "fa-IR";
+  const browserLocale = (navigator.languages && navigator.languages[0]) || navigator.language || undefined;
   return {
     ui: has(ui) ? ui : "en",
-    fmt: fmt || (ui === "fa" ? "fa-IR" : (navigator.languages && navigator.languages[0]) || navigator.language || undefined),
+    fmt: fmt || (ui === "fa" ? "fa-IR" : browserLocale),
   };
 })();
 document.documentElement.lang = LOC.ui;
