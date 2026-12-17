@@ -325,7 +325,7 @@ const ok = (c, m) => {
       const p = id => n.txns.find(x => x.id === id).payee;
       return { v: n.v, p1: p("1"), p2: p("2"), p3: p("3"), p4: p("4"), p5: p("5") };
     });
-    ok(r.v === 8, "saves are version 8");
+    ok(r.v === 9, "saves are version 9");
     ok(r.p1 === " Shop " && r.p2 === "42", "a payee is kept as written on spending and money in");
     ok(r.p3 === undefined && r.p4 === undefined && r.p5 === undefined, "none kept that isn't text, on a fix, or blank");
     const q = async v => {
