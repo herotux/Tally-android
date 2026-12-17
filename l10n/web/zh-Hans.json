@@ -1188,6 +1188,24 @@
     "statusSaved": "目标状态已保存",
     "releaseBeforeDelete": "删除目标前请先释放已分配金额。",
     "deleteTitle": "删除此目标？",
-    "deleteBody": "删除 {{name}} 及其分配记录？"
+    "deleteBody": "删除 {{name}} 及其分配记录？",
+    "confidenceLow": "低置信度",
+    "confidenceMedium": "中等置信度",
+    "confidenceHigh": "较高置信度",
+    "sixMonthSummary": "最近六个已结束月份",
+    "historyCoverage": "六个月中有 {{count}} 个月存在记录活动",
+    "averageIncome": "平均已收收入",
+    "averageSpend": "平均支出",
+    "noHistoryData": "目前记录历史不足，无法计算有参考价值的平均值。",
+    "currentMonth": "本月至今",
+    "received": "已收",
+    "spent": "已支出",
+    "dueCommitments": "本月到期的未结付款",
+    "goalPlan": "目标储蓄投入",
+    "safeBuffer": "安全预留（10%）",
+    "availableForGoals": "扣除已记录支出后的可用金额",
+    "planShortfall": "当前计划还差 {{amount}}。",
+    "planFeasible": "当前目标符合这项初步估算。",
+    "planCaveat": "这是本月至今的估算，不是承诺。计算使用已记录的收入和支出、本月到期的未结计划付款，以及 10% 的安全预留。请先检查必要开支和缺失记录，再据此安排。"
   }
 }
