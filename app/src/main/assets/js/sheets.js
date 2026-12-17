@@ -1242,7 +1242,7 @@ function bankAccountPayload(a) {
     a.bankCardNumber ? "شماره کارت: " + a.bankCardNumber : "",
     a.bankIban ? "شماره شبا: " + a.bankIban : "",
     a.bankAccountNumber ? "شماره حساب: " + a.bankAccountNumber : "",
-  ].filter(Boolean).join("\\n");
+  ].filter(Boolean).join("\n");
 }
 function bankAccountAction(kind) {
   const a = acc(F.id);
