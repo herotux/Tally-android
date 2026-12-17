@@ -31,6 +31,72 @@ function goalMonthlyTarget(g) {
   const fixed = g.monthlyFixed == null ? 0 : g.monthlyFixed;
   return { income, byPercent: rnd(byPercent), fixed, target: rnd(Math.max(byPercent, fixed)) };
 }
+function goalMonthMetrics(cur, start, end) {
+  const spending = spendItems(cur).filter(x => x.date >= start && x.date <= end);
+  return {
+    income: gotIn(cur, start, end),
+    spent: rnd(spending.reduce((n, x) => n + x.amount, 0)),
+    entries: spending.length + S.txns.filter(t => t.type === "income" && inCur(t, cur) && t.date >= start && t.date <= end).length,
+  };
+}
+function goalMedian(values) {
+  const a = values.slice().sort((x, y) => x - y);
+  if (!a.length) return 0;
+  const mid = Math.floor(a.length / 2);
+  return rnd(a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2);
+}
+function goalSixMonthSummary(cur) {
+  const currentStart = commitmentMonthRange(today())[0], months = [];
+  for (let i = 6; i >= 1; i--) {
+    const [start, end] = commitmentMonthRange(commitmentShiftMonth(currentStart, -i));
+    months.push({ ...goalMonthMetrics(cur, start, end), start, end });
+  }
+  const usable = months.filter(m => m.entries > 0 || m.income > 0);
+  const avg = key => usable.length ? rnd(usable.reduce((n, m) => n + m[key], 0) / usable.length) : 0;
+  return {
+    count: usable.length,
+    averageIncome: avg("income"),
+    averageSpend: avg("spent"),
+    medianIncome: goalMedian(usable.map(m => m.income)),
+    medianSpend: goalMedian(usable.map(m => m.spent)),
+    confidence: usable.length < 3 ? "low" : usable.length < 6 ? "medium" : "high",
+  };
+}
+function goalPlanSummary(cur) {
+  const [start, end] = commitmentMonthRange(today()), current = goalMonthMetrics(cur, start, today());
+  const due = rnd((S.commitments || []).filter(x =>
+    x.currency === cur && x.status === "open" && x.direction === "pay" && x.due >= today() && x.due <= end
+  ).reduce((n, x) => n + x.amount, 0));
+  const target = rnd((S.financialGoals || []).filter(g => g.currency === cur && g.status === "active")
+    .reduce((n, g) => n + goalMonthlyTarget(g).target, 0));
+  const buffer = rnd(current.income * 0.1);
+  const available = rnd(Math.max(0, current.income - current.spent - due - buffer));
+  return { ...current, due, target, buffer, available, shortfall: rnd(Math.max(0, target - available)) };
+}
+function goalCoachOverview(cur) {
+  const history = goalSixMonthSummary(cur), plan = goalPlanSummary(cur);
+  const confidence = T("goals.confidence" + history.confidence[0].toUpperCase() + history.confidence.slice(1));
+  const h = '<section class="goal-coach-card"><div class="goal-coach-head"><div><div class="sec">' +
+    TH("goals.sixMonthSummary") + '</div><div class="muted small">' +
+    TH("goals.historyCoverage", { count: history.count }) + ' · ' + esc(confidence) + '</div></div><span class="goal-currency">' +
+    esc(formCurrencyLabel(cur)) + '</span></div>' +
+    (history.count ? '<div class="goal-coach-stats"><div><small>' + TH("goals.averageIncome") + '</small><b>' +
+      esc(money(history.averageIncome, cur)) + '</b></div><div><small>' + TH("goals.averageSpend") + '</small><b>' +
+      esc(money(history.averageSpend, cur)) + '</b></div></div>' :
+      '<div class="muted small">' + TH("goals.noHistoryData") + '</div>') +
+    '<div class="goal-current-title">' + TH("goals.currentMonth") + '</div>' +
+    '<div class="goal-plan-grid"><div><small>' + TH("goals.received") + '</small><b>' + esc(money(plan.income, cur)) +
+      '</b></div><div><small>' + TH("goals.spent") + '</small><b>' + esc(money(plan.spent, cur)) +
+      '</b></div><div><small>' + TH("goals.dueCommitments") + '</small><b>' + esc(money(plan.due, cur)) +
+      '</b></div><div><small>' + TH("goals.goalPlan") + '</small><b>' + esc(money(plan.target, cur)) +
+      '</b></div><div><small>' + TH("goals.safeBuffer") + '</small><b>' + esc(money(plan.buffer, cur)) +
+      '</b></div><div><small>' + TH("goals.availableForGoals") + '</small><b>' + esc(money(plan.available, cur)) +
+      '</b></div></div>' +
+    (plan.shortfall > 0 ? '<div class="goal-plan-warning">' + TH("goals.planShortfall", { amount: money(plan.shortfall, cur) }) +
+      '</div>' : '<div class="goal-plan-ok">' + TH("goals.planFeasible") + '</div>') +
+    '<div class="goal-coach-foot">' + TH("goals.planCaveat") + '</div></section>';
+  return h;
+}
 function goalCurrencyList() {
   const all = [...new Set([S.settings.cur, ...S.accounts.filter(a => !a.archived).map(a => a.currency)].filter(Boolean))];
   return all.sort(mainFirst);
@@ -70,6 +136,7 @@ function goalsView() {
       '<div class="goal-empty">' + ic("wallet") + '<b>' + TH("goals.empty") + '</b><span class="muted small">' +
       TH("goals.emptyHint") + '</span></div>') +
     (totals ? '<div class="goal-fund-summary"><div class="muted small">' + TH("goals.fundTitle") + '</div>' + totals + '</div>' : "") +
+    goalCurrencyList().map(goalCoachOverview).join("") +
     '<p class="goal-virtual-note">' + TH("goals.virtualNote") + '</p></section>';
 }
 function goalForm(id) {
