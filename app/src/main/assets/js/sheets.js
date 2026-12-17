@@ -1176,7 +1176,9 @@ function accOpen(id) {
       : "") +
     "</div>";
   const bank = a.bankId && BANK_BY_ID[a.bankId];
-  const bankLogo = BANK_BY_ID[a.bankLogoId || a.bankId] || bank;
+  const bankLogo = a.bankLogoManual
+    ? (a.bankLogoId && BANK_BY_ID[a.bankLogoId])
+    : (BANK_BY_ID[a.bankLogoId || a.bankId] || bank);
   const bankDetails = [
     ["شماره کارت", a.bankCardNumber || (a.bankCardLast4 ? "•••• " + a.bankCardLast4 : ""), "card"],
     ["شماره شبا", a.bankIban || (a.bankIbanLast4 ? "•••• " + a.bankIbanLast4 : ""), "iban"],
