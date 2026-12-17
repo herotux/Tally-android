@@ -1800,7 +1800,7 @@ function variedV7() {
                       iso(at) === d
                         ? clockTime(t.ts)
                         : T("backup.when", {
-                            day: at.toLocaleDateString(DATE_LOC, { day: "numeric", month: "short" }),
+                            day: at.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" }),
                             time: clockTime(t.ts),
                           });
                   if (cl(e.querySelector(".s").textContent) !== cl(when + " · " + acc(t.account).name))
