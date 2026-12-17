@@ -201,6 +201,7 @@ function goalSave() {
     ...(pct == null ? {} : { incomePercent: rnd(pct) }), ...(pct == null ? { incomePercent: null } : {}),
     ...(targetDate ? { targetDate } : {}), status: old ? old.status : "active",
     priority: old ? old.priority : 3, createdAt: old ? old.createdAt : now, updatedAt: now };
+  if (!targetDate) delete item.targetDate;
   closeSheet();
   withUndo(T("goals.saved"), () => {
     if (old) S.financialGoals[S.financialGoals.findIndex(g => g.id === id)] = item;
@@ -238,7 +239,7 @@ function goalMoveSave() {
 function goalOpen(id) {
   const g = goalById(id);
   if (!g) return;
-  const p = goalProgress(g), monthly = goalMonthlyTarget(g), history = goalMovesFor(id).slice().reverse().slice(0, 8);
+  const p = goalProgress(g), monthly = g.status === "active" ? goalMonthlyTarget(g) : { target: 0 }, history = goalMovesFor(id).slice().reverse().slice(0, 8);
   const historyHtml = history.length ? '<div class="list goal-history">' + history.map(m =>
     '<div class="goal-history-row"><span>' + esc(dayLabel(m.date)) + '<small>' + esc(m.note || T(m.direction === "add" ? "goals.add" : "goals.release")) +
     '</small></span><b class="' + (m.direction === "add" ? "received" : "spent") + '">' +
