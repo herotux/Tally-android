@@ -1206,6 +1206,7 @@
     "availableForGoals": "Tersedia setelah pengeluaran tercatat",
     "planShortfall": "Rencana saat ini kekurangan {{amount}}.",
     "planFeasible": "Target saat ini sesuai dengan perkiraan sementara ini.",
-    "planCaveat": "Ini adalah perkiraan bulan berjalan hingga hari ini, bukan janji. Perhitungan memakai pendapatan dan pengeluaran tercatat, pembayaran terbuka yang jatuh tempo bulan ini, serta cadangan 10%. Tinjau biaya penting dan catatan yang belum lengkap sebelum mengandalkannya."
+    "planCaveat": "Ini adalah perkiraan bulan berjalan hingga hari ini, bukan janji. Perhitungan memakai pendapatan dan pengeluaran tercatat, pembayaran terbuka yang jatuh tempo bulan ini, serta cadangan 10%. Tinjau biaya penting dan catatan yang belum lengkap sebelum mengandalkannya.",
+    "currencyLocked": "Mata uang target tidak dapat diubah setelah alokasi pertama."
   }
 }
