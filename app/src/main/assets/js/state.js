@@ -227,6 +227,9 @@ function migrate(o) {
         ...(typeof a.bankCardLast4 === "string" && /^\d{4}$/.test(a.bankCardLast4) ? { bankCardLast4: a.bankCardLast4 } : {}),
         ...(typeof a.bankIbanLast4 === "string" && /^\d{4}$/.test(a.bankIbanLast4) ? { bankIbanLast4: a.bankIbanLast4 } : {}),
         ...(typeof a.bankAccountLast4 === "string" && /^\d{4}$/.test(a.bankAccountLast4) ? { bankAccountLast4: a.bankAccountLast4 } : {}),
+        ...(typeof a.bankCardNumber === "string" && /^\d{16}$/.test(a.bankCardNumber) ? { bankCardNumber: a.bankCardNumber } : {}),
+        ...(typeof a.bankIban === "string" && /^IR\d{24}$/.test(a.bankIban) ? { bankIban: a.bankIban } : {}),
+        ...(typeof a.bankAccountNumber === "string" && /^\d{6,20}$/.test(a.bankAccountNumber) ? { bankAccountNumber: a.bankAccountNumber } : {}),
       };
     });
   /* the built-in categories deleted (settings.goneCats): built-in ids only, each once */
