@@ -5283,3 +5283,17 @@ html[lang="fa"] .lbl {
   .plan-kpis { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .goals-page .goal-grid { grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); }
 }
+
+.plan-chart { display:grid; gap:11px; margin:16px 0 20px; padding:14px; border:1px solid var(--outline-variant);
+  border-radius:17px; background:var(--surface); }
+.plan-chart .sec { margin:0 0 2px; }
+.plan-chart-row { display:grid; grid-template-columns:minmax(82px,1fr) minmax(60px,2fr) auto; align-items:center; gap:9px; font-size:.82rem; }
+.plan-chart-row>span { color:var(--on-surface-variant); }
+.plan-chart-row>b { min-width:22px; text-align:end; font-variant-numeric:tabular-nums; }
+.plan-chart-track { height:9px; overflow:hidden; border-radius:99px; background:var(--surface-highest); }
+.plan-chart-track i { display:block; height:100%; border-radius:inherit; background:var(--primary); }
+.commit-history { display:grid; gap:7px; margin:14px 0; }
+.commit-history .sec { margin:0 0 3px; }
+.commit-history-row { display:flex; justify-content:space-between; gap:12px; padding:8px 10px; border-radius:10px; background:var(--surface-low); }
+.commit-history-row small { color:var(--on-surface-variant); }
+.installment-detail-summary { display:grid; gap:10px; margin-bottom:16px; }
