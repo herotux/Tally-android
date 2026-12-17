@@ -1443,9 +1443,9 @@ function saveAccount() {
       e: F.iSet ? F.e : "",
       c: F.cSet ? F.col : "",
       ...(detectedBank ? { bankId: detectedBank.id } : F.id && acc(F.id).bankId ? { bankId: acc(F.id).bankId } : {}),
-      ...(cardRaw ? { bankCardLast4: bankDigits(cardRaw).slice(-4) } : {}),
-      ...(ibanRaw ? { bankIbanLast4: bankDigits(ibanRaw).slice(-4) } : {}),
-      ...(accountRaw ? { bankAccountLast4: accountRaw.slice(-4) } : {}),
+      ...(cardRaw ? { bankCardLast4: bankDigits(cardRaw).slice(-4) } : F.id && acc(F.id).bankCardLast4 ? { bankCardLast4: acc(F.id).bankCardLast4 } : {}),
+      ...(ibanRaw ? { bankIbanLast4: bankDigits(ibanRaw).slice(-4) } : F.id && acc(F.id).bankIbanLast4 ? { bankIbanLast4: acc(F.id).bankIbanLast4 } : {}),
+      ...(accountRaw ? { bankAccountLast4: accountRaw.slice(-4) } : F.id && acc(F.id).bankAccountLast4 ? { bankAccountLast4: acc(F.id).bankAccountLast4 } : {}),
     },
     was = F.id,
     then = F.then;
