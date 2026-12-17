@@ -46,7 +46,8 @@ const glyphOn = bg => {
 function emblem(o, cls, extra) {
   const c = (o && o.c) || "#7a8190",
     fg = glyphOn(c),
-    p = o && o.i && ICONS[o.i];
+    p = o && o.i && ICONS[o.i],
+    logo = o && o.logo;
   return (
     '<span class="' +
     (cls ? cls + " " : "") +
@@ -69,7 +70,16 @@ const ctype = k => (S.types || []).find(t => t.id === k);
 const typeName = k => (TYPES[k] ? T("type." + k) : (ctype(k) || {}).name || T("account.fallbackName"));
 const typeIcon = k => TYPE_ICON[k] || (ctype(k) || {}).i || "account_balance_wallet";
 const typeCol = k => TYPE_COL[k] || (ctype(k) || {}).c || "#5f7389";
-const accEmb = a => ({ i: a.i || (a.e ? "" : typeIcon(a.type)), e: a.e, c: a.c || typeCol(a.type) });
+const accEmb = a => {
+  const bank = typeof BANK_BY_ID !== "undefined" && BANK_BY_ID
+    ? BANK_BY_ID[a.bankLogoId || a.bankId] : null;
+  return {
+    i: a.i || (a.e ? "" : typeIcon(a.type)),
+    e: a.e,
+    c: a.c || typeCol(a.type),
+    logo: bank && bank.logo ? bank.logo : "",
+  };
+};
 /* an account's colour as the --acr custom property (r g b), for a tint of it (the Filters sheet's chips, the forms' picked account) */
 const accVar = a => {
   const c = accEmb(a).c;
