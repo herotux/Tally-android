@@ -119,7 +119,6 @@ function commitmentDashboard() {
     overdue = open.filter(x => x.due < today()),
     returned = all.filter(x => x.status === "returned"),
     dueSoon = open.filter(x => x.due >= today()).sort((a, b) => cmpDay(a.due, b.due) || a.title.localeCompare(b.title)).slice(0, 3),
-    pay = commitmentSums(open, "pay"), receive = commitmentSums(open, "receive"),
     loansOpen = (S.loans || []).map(loanInfo).filter(x => x.open),
     goalCount = (S.financialGoals || []).filter(g => g.status !== "completed").length,
     checkCount = all.filter(x => x.kind === "check" && x.status !== "cancelled" && x.status !== "done").length,
@@ -128,7 +127,7 @@ function commitmentDashboard() {
   let h = '<header class="appbar"><h1>' + esc(T("commitments.title")) + '</h1>' + topIcons(false) + '</header>';
   h += '<section class="plan-overview"><div class="plan-overview-head"><div><div class="sec">' +
     TH("period.title") + '</div><div class="muted small">' + esc(commitmentMonthTitle(today())) +
-    '</div></div><span class="plan-overview-mark">' + ic("calendar") + '</span></div>' +
+    '</div></div><span class="plan-overview-mark">' + ic("event") + '</span></div>' +
     '<div class="plan-kpis"><div class="plan-kpi pay"><small>' + TH("commitments.toPay") + '</small>' +
     commitmentSumHtml(open, "pay") + '</div><div class="plan-kpi receive"><small>' +
     TH("commitments.toReceive") + '</small>' + commitmentSumHtml(open, "receive") +
