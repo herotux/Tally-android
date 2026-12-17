@@ -155,6 +155,51 @@ document.addEventListener(
       case "commitment-new":
         commitmentForm(v);
         break;
+      case "planner-tab":
+        PLANNER_TAB = v;
+        render();
+        scrollTo(0, 0);
+        break;
+      case "planner-new":
+        plannerForm();
+        break;
+      case "planner-edit":
+        plannerForm(v);
+        break;
+      case "planner-save":
+        plannerSave();
+        break;
+      case "planner-toggle":
+        plannerToggle(v);
+        break;
+      case "planner-delete":
+        plannerDelete(v);
+        break;
+      case "habit-new":
+        habitForm();
+        break;
+      case "habit-edit":
+        habitForm(v);
+        break;
+      case "habit-save":
+        habitSave();
+        break;
+      case "habit-check":
+        habitCheck(v, el.dataset.day || today());
+        break;
+      case "habit-pause":
+        habitPause(v);
+        closeSheet();
+        break;
+      case "habit-delete":
+        habitDelete(v);
+        break;
+      case "goal-woop":
+        goalWoopForm(v);
+        break;
+      case "woop-save":
+        goalWoopSave();
+        break;
       case "commitment-save":
         commitmentSave();
         break;
