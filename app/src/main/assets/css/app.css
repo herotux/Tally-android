@@ -4997,7 +4997,7 @@ html[lang="fa"] .lbl {
   border: 0;
   border-radius: 12px;
   color: var(--on-surface);
-  background: var(--surface-container-high);
+  background: var(--surface-high);
 }
 .bank-scan-button { width: 100%; margin-bottom: 12px; }
 
@@ -5022,7 +5022,7 @@ html[lang="fa"] .lbl {
   padding: 16px;
   border: 1px solid var(--outline-variant);
   border-radius: 20px;
-  background: var(--surface-container-low);
+  background: var(--surface-low);
 }
 .goal-section-head,
 .goal-card-top,
@@ -5058,7 +5058,7 @@ html[lang="fa"] .lbl {
   background: var(--surface);
   text-align: start;
 }
-.goal-card:active { background: var(--surface-container-high); }
+.goal-card:active { background: var(--surface-high); }
 .goal-card.is-paused { opacity: .76; }
 .goal-name { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
 .goal-state,
@@ -5073,7 +5073,7 @@ html[lang="fa"] .lbl {
   height: 8px;
   overflow: hidden;
   border-radius: 99px;
-  background: var(--surface-container-highest);
+  background: var(--surface-highest);
 }
 .goal-progress i {
   display: block;
@@ -5101,7 +5101,7 @@ html[lang="fa"] .lbl {
 }
 .goal-fund-row { justify-content: flex-start; flex-wrap: wrap; font-size: .86rem; }
 .goal-fund-row > b { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
-.goal-warning { flex-basis: 100%; color: var(--error); font-size: .8rem; }
+.goal-warning { flex-basis: 100%; color: var(--spent); font-size: .8rem; }
 .goal-virtual-note,
 .goal-form-caption {
   margin: 12px 0 0;
@@ -5134,7 +5134,7 @@ html[lang="fa"] .lbl {
   flex-wrap: wrap;
   padding: 12px;
   border-radius: 14px;
-  background: var(--surface-container-low);
+  background: var(--surface-low);
 }
 .goal-monthly-box span { color: var(--on-surface-variant); }
 .goal-monthly-box b { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
