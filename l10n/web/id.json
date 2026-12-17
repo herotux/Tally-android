@@ -1122,5 +1122,15 @@
     "installmentPrefix": "Installment:",
     "newCheck": "New check",
     "newInstallment": "New installment plan"
-  }
+  },
+  "category.parent": "Kategori induk",
+  "category.noParent": "Tanpa kategori induk",
+  "category.parentHasChildren": "Kategori ini memiliki subkategori dan tidak dapat dijadikan subkategori.",
+  "summary.categoryBreakdown": "Rincian {{name}}",
+  "summary.categoryShare": "{{pct}} dari seluruh pengeluaran",
+  "summary.categoryEntries": "{{count}} transaksi",
+  "summary.categoryAverage": "Rata-rata harian {{amount}}",
+  "summary.categoryDirect": "Pengeluaran langsung {{name}}",
+  "summary.categoryBack": "Kembali ke kategori",
+  "summary.categoryEmpty": "Tidak ada pengeluaran untuk kategori ini pada periode ini."
 }
