@@ -62,6 +62,7 @@ document.addEventListener(
     if (!el.closest(".calc, .wheel")) buzz("tap");
     switch (act) {
       case "home":
+        V.commitSection = "";
         V.screen = "home";
         render();
         scrollTo(0, 0);
@@ -93,6 +94,7 @@ document.addEventListener(
         rejectBankDraft(v);
         break;
       case "tab":
+        V.commitSection = "";
         V.screen = v;
         FLIP = v;
         render();
