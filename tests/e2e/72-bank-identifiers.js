@@ -57,6 +57,7 @@ const ok = (condition, message) => {
     commit();
     accForm(null, null, "bank");
   });
+  await page.locator("#f-name").fill("حساب بلو");
   await page.locator("#f-bank-card").fill(result.bluCard);
   await page.locator("#f-bank-iban").fill(result.bluSheba);
   await page.locator("#f-bank-account").fill("123456789012");
