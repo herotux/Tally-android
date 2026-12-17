@@ -172,8 +172,7 @@ function goalOpen(id) {
     (g.targetDate ? '<div class="muted small">' + TH("goals.targetDateValue", { date: dayLabel(g.targetDate) }) + '</div>' : "") +
     '<div class="goal-detail-actions">' + (g.status !== "completed" ? '<button class="btn tonal" data-act="goal-add" data-v="' + esc(g.id) + '">' + TH("goals.add") + '</button>' : "") + '<button class="btn tonal" data-act="goal-release" data-v="' + esc(g.id) + '">' + TH("goals.release") + '</button></div><div class="sec">' + TH("goals.history") + '</div>' + historyHtml +
     '<div class="goal-management"><button class="btn text" data-act="goal-edit" data-v="' + esc(g.id) + '">' +
-    TH("common.edit") + '</button><button class="btn text" data-act="goal-toggle" data-v="' + esc(g.id) + '">' +
-    TH(g.status === "paused" ? "goals.resume" : "goals.pause") + '</button>' +
+    TH("common.edit") + '</button>' + (g.status !== "completed" ? '<button class="btn text" data-act="goal-toggle" data-v="' + esc(g.id) + '">' + TH(g.status === "paused" ? "goals.resume" : "goals.pause") + '</button>' : "") +
     (g.status !== "completed" ? '<button class="btn text" data-act="goal-complete" data-v="' + esc(g.id) + '">' + TH("goals.complete") + '</button>' : "") +
     '<button class="btn text danger" data-act="goal-delete" data-v="' + esc(g.id) + '">' + TH("common.delete") + '</button></div></div>';
   openSheet(g.name, h);
