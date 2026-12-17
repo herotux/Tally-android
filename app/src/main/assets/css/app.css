@@ -5017,13 +5017,13 @@ html[lang="fa"] .lbl {
 
 
 /* Savings goals: compact, calm cards inside the existing financial plan. */
-.goals-panel {
-  margin: 18px 0 24px;
-  padding: 16px;
-  border: 1px solid var(--outline-variant);
-  border-radius: 20px;
-  background: var(--surface-low);
-}
+.goals-page { display:grid; gap:16px; width:100%; margin:8px 0 24px; }
+.goals-page .goal-section-head { padding:0 2px; }
+.goals-page .goal-grid { width:100%; }
+.goal-card:nth-child(4n+1) { border-top:3px solid var(--primary); }
+.goal-card:nth-child(4n+2) { border-top:3px solid var(--got); }
+.goal-card:nth-child(4n+3) { border-top:3px solid var(--spent); }
+.goal-card:nth-child(4n) { border-top:3px solid var(--secondary); }
 .goal-section-head,
 .goal-card-top,
 .goal-figures,
@@ -5161,7 +5161,7 @@ html[lang="fa"] .lbl {
   padding-top: 8px;
 }
 @media (max-width: 360px) {
-  .goals-panel { padding: 12px; }
+  .goals-page { gap:12px; }
   .goal-section-head { align-items: flex-start; }
   .goal-form-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -5261,4 +5261,25 @@ html[lang="fa"] .lbl {
 .plan-loan-section .sec { margin-top:8px; }
 @media (min-width:600px) {
   .plan-category-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+/* Period-aware plan and grouped installment cards */
+.plan-period-button { display:inline-flex; align-items:center; gap:9px; max-width:100%; padding:8px 11px;
+  border:1px solid var(--outline-variant); border-radius:12px; background:var(--surface); color:var(--on-surface); font:inherit; }
+.plan-period-button b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.plan-money-value { display:block; font-size:1rem; overflow-wrap:anywhere; }
+.commit-period-strip { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:0 0 12px; }
+.installment-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:11px; margin-bottom:16px; }
+.installment-group { display:grid; gap:10px; width:100%; min-width:0; padding:14px; border:1px solid var(--outline-variant);
+  border-radius:17px; background:var(--surface); color:var(--on-surface); text-align:start; font:inherit; }
+.installment-group:active { background:var(--surface-high); }
+.installment-group-head,.installment-group-stats,.installment-group-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.installment-group-head b { min-width:0; overflow-wrap:anywhere; }
+.installment-group-head small,.installment-group-stats small,.installment-group-foot small { color:var(--on-surface-variant); font-size:.78rem; }
+.installment-group-stats { align-items:flex-start; flex-direction:column; gap:4px; }
+.installment-group-foot b { color:var(--primary); }
+.debt-section { display:grid; gap:10px; }
+@media (min-width:700px) {
+  .plan-kpis { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .goals-page .goal-grid { grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); }
 }
