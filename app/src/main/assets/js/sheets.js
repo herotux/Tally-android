@@ -1195,7 +1195,7 @@ function accOpen(id) {
         (x[1].startsWith("••••") ? "" : '<button class="iconbtn" data-act="bank-copy" data-v="' + x[2] + '" aria-label="کپی ' + esc(x[0]) + '">' + ic("copy") + '</button>') +
         '</div>').join("") +
       (bankDetails.some(x => !x[1].startsWith("••••"))
-        ? '<div class="row bank-share-actions"><button class="btn tonal" data-act="bank-qr">' + ic("qr_code_2") + ' نمایش رمز تصویری</button>' +
+        ? '<div class="row bank-share-actions"><button class="btn tonal" data-act="bank-qr">' + ic("qr") + ' نمایش رمز تصویری</button>' +
           '<button class="btn tonal" data-act="bank-share">' + ic("share") + ' اشتراک‌گذاری</button></div>'
         : "") +
       "</div>";
