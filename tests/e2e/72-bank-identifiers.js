@@ -65,6 +65,17 @@ const ok = (condition, message) => {
     commit();
     accForm(null, null, "bank");
   });
+  await page.click('#sheet [data-act="f-icon"]');
+  const bankChoices = await page.locator("#sheet2 .bank-icon-choice").count();
+  const pickerOrder = await page.evaluate(() => {
+    const bank = document.querySelector("#sheet2 .bank-icon-shortcuts");
+    const icons = document.querySelector("#sheet2 #iclist");
+    return !!bank && !!icons && bank.compareDocumentPosition(icons) & Node.DOCUMENT_POSITION_FOLLOWING;
+  });
+  ok(bankChoices > 0 && pickerOrder, "bank logos appear above ordinary icons in the account emblem picker");
+  await page.click('#sheet2 [data-act="ic-bank-pick"][data-v="blu"]');
+  const chosenLogo = await page.evaluate(() => ({ id: F.bankLogoId, manual: F.bankLogoManual }));
+  ok(chosenLogo.id === "blu" && chosenLogo.manual, "manual bank-logo choice is retained as a user preference");
   await page.locator("#f-name").fill("حساب بلو");
   await page.locator("#f-bank-card").fill(result.bluCard);
   await page.locator("#f-bank-iban").fill(result.bluSheba);
