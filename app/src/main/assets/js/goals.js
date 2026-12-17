@@ -283,6 +283,12 @@ function goalMoveForm(id, direction) {
   if (!g || (g.status === "completed" && direction === "add")) return;
   GF = { id, direction };
   const p = goalProgress(g), max = direction === "add" ? goalUnallocated(g.currency) : p.saved;
+  if (max <= 0)
+    return snack(
+      direction === "add"
+        ? T("goals.notEnoughFree", { amount: money(0, g.currency) })
+        : T("goals.notEnoughSaved", { amount: money(0, g.currency) })
+    );
   const h = '<div class="form"><div class="goal-move-context">' + esc(g.name) + '<b>' +
     esc(money(max, g.currency)) + '</b></div><label class="field"><span>' +
     TH(direction === "add" ? "goals.addAmount" : "goals.releaseAmount") +
@@ -350,14 +356,17 @@ function goalOpen(id) {
       ? '<div class="muted small">' + TH("goals.targetDateValue", { date: dayLabel(g.targetDate) }) + '</div>'
       : "") +
     '<div class="goal-detail-actions">' +
-    (g.status !== "completed"
+    (g.status !== "completed" && goalUnallocated(g.currency) > 0
       ? '<button class="btn tonal" data-act="goal-add" data-v="' + esc(g.id) + '">' + TH("goals.add") + '</button>'
       : "") +
-    '<button class="btn tonal" data-act="goal-release" data-v="' +
-    esc(g.id) +
-    '">' +
-    TH("goals.release") +
-    '</button></div><div class="sec">' +
+    (p.saved > 0
+      ? '<button class="btn tonal" data-act="goal-release" data-v="' + esc(g.id) + '">' +
+        esc(g.id) +
+        '">' +
+        TH("goals.release") +
+        '</button>'
+      : "") +
+    '</div><div class="sec">' +
     TH("goals.history") +
     '</div>' +
     historyHtml +
