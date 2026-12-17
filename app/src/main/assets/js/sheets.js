@@ -1394,7 +1394,7 @@ function accForm(id, then, type) {
 }
 function bankLogoPicker() {
   const banks = IRANIAN_BANKS.filter(b => b.logo);
-  return '<div class="lbl">نشان بانک</div><div class="bank-logo-picker">' +
+  return '<div class="lbl">نشان بانک</div><div class="bank-logo-picker" id="f-bank-logo-picker">' +
     '<button type="button" class="bank-logo-option' + (!F.bankLogoId ? ' selected' : '') +
     '" data-act="f-bank-logo" data-v="" aria-pressed="' + (!F.bankLogoId) + '">پیش‌فرض</button>' +
     banks.map(b => '<button type="button" class="bank-logo-option' +
