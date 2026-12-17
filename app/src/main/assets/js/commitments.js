@@ -74,21 +74,6 @@ function commitmentSums(items, direction) {
     a[0] === S.settings.cur ? -1 : b[0] === S.settings.cur ? 1 : a[0].localeCompare(b[0])
   );
 }
-function commitmentLoanSumHtml(kind) {
-  const sums = {};
-  S.loans
-    .filter(l => l.kind === kind)
-    .forEach(l => {
-      const i = loanInfo(l);
-      if (i.open) sums[i.cur] = rnd((sums[i.cur] || 0) + i.left);
-    });
-  const rows = Object.entries(sums).sort((a, b) =>
-    a[0] === S.settings.cur ? -1 : b[0] === S.settings.cur ? 1 : a[0].localeCompare(b[0])
-  );
-  return rows.length
-    ? rows.map(([c, n]) => '<div class="big" style="font-size:1.05rem">' + figHTML(money(n, c)) + "</div>").join("")
-    : '<div class="muted small">' + TH("commitments.none") + "</div>";
-}
 function commitmentSumHtml(items, direction) {
   const rows = commitmentSums(items, direction);
   return rows.length
