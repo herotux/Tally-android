@@ -610,6 +610,10 @@ document.addEventListener(
       case "bank-qr":
         bankAccountAction("qr");
         break;
+      case "bank-scan":
+        if (window.Android && Android.scanBankCard) Android.scanBankCard();
+        else snack("اسکن کارت در این دستگاه در دسترس نیست");
+        break;
       case "f-icon":
         iconPicker(F.i, F.col, r => {
           if (r.i) {
