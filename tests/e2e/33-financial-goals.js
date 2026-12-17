@@ -139,6 +139,12 @@ const ok = (condition, label) => {
     return s.v === 11 && s.financialGoals.length === 3 && s.goalMoves.length === 4;
   });
   ok(persisted, "goals and allocation history survive a reload and use data version 11");
+  const backupRoundTrip = await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("tally:v1"));
+    const restored = migrate(JSON.parse(JSON.stringify(saved)));
+    return restored.financialGoals.length === 3 && restored.goalMoves.length === 4;
+  });
+  ok(backupRoundTrip, "the normal backup migration preserves goals and allocation history");
 
   await browser.close();
   console.log(failed ? failed + " FAILED" : "ALL PASSED");
