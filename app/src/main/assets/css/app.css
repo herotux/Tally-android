@@ -5202,3 +5202,11 @@ html[lang="fa"] .lbl {
 .goal-plan-warning { color: var(--spent); background: var(--minus-bg); }
 .goal-plan-ok { color: var(--got); background: var(--plus-bg); }
 .goal-coach-foot { color: var(--on-surface-variant); font-size: .75rem; line-height: 1.55; }
+
+.goal-form {
+  display: grid;
+  gap: 12px;
+}
+.goal-submit {
+  width: 100%;
+}
