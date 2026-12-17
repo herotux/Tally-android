@@ -105,90 +105,92 @@ function commitmentRow(x) {
     "</span></button>"
   );
 }
-function commitmentsView() {
-  const period = V.commitPeriod || { period: "month", anchor: today() };
-  const [start, end] =
-    period.period === "range" ? [period.rs, period.re] : commitmentMonthRange(period.anchor || today());
-  const monthItems = (S.commitments || []).filter(x => x.due >= start && x.due <= end);
-  const openItems = monthItems.filter(x => x.status === "open");
-  const overdue = (S.commitments || [])
-    .filter(x => x.status === "open" && x.due < today() && x.due < start)
-    .sort((x, y) => cmpDay(x.due, y.due));
-  const returned = monthItems.filter(x => x.status === "returned").sort((x, y) => cmpDay(x.due, y.due));
-  const dueItems = monthItems.slice().sort((x, y) => cmpDay(x.due, y.due) || x.title.localeCompare(y.title));
-  const label = period.period === "range" ? rangeLabel(start, end) : commitmentMonthTitle(period.anchor || today());
-  const isMonth = period.period !== "range";
-  let h = '<header class="appbar"><h1>' + esc(T("commitments.title")) + "</h1>" + topIcons(false) + "</header>";
-  h += goalsView();
-  h +=
-    '<section class="commit-period-card"><div class="commit-period-head"><div><div class="muted small">' +
-    TH("period.title") +
-    '</div><button class="commit-period-value" data-act="commitment-period">' +
-    ic("event") +
-    "<span>" +
-    esc(label) +
-    "</span>⌄</button></div>" +
-    (isMonth
-      ? '<div class="commit-month-nav"><button class="icon" data-act="commitment-month" data-v="-1" aria-label="' +
-        TH("picker.prevMonth") +
-        '">' +
-        ic("right") +
-        '</button><button class="icon" data-act="commitment-month" data-v="1" aria-label="' +
-        TH("picker.nextMonth") +
-        '">' +
-        ic("left") +
-        "</button></div>"
-      : "") +
-    "</div>" +
-    '<div class="commit-summary-grid"><article class="commit-summary-card pay"><span class="commit-summary-icon">' +
-    ic("event") +
-    '</span><div class="muted small">' +
-    TH("commitments.toPay") +
-    "</div>" +
-    commitmentSumHtml(openItems, "pay") +
-    "</article>" +
-    '<article class="commit-summary-card receive"><span class="commit-summary-icon">' +
-    ic("event") +
-    '</span><div class="muted small">' +
-    TH("commitments.toReceive") +
-    "</div>" +
-    commitmentSumHtml(openItems, "receive") +
-    "</article></div>" +
-    '<div class="commit-summary-note">' +
-    TH("commitments.netHint") +
-    "</div></section>";
-  h +=
-    '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="installment">' +
-    ic("add") +
-    TH("commitments.addInstallment") +
-    '</button><button class="btn tonal" data-act="commitment-new" data-v="check">' +
-    ic("add") +
-    TH("commitments.addCheck") +
-    "</button></div>";
-  h +=
-    '<div class="commit-section-head"><div class="sec">' +
-    TH("commitments.monthDue", { month: label }) +
-    '</div><span class="muted small">' +
-    dueItems.length +
-    "</span></div>";
-  h += dueItems.length
-    ? '<div class="list commit-list">' + dueItems.map(commitmentRow).join("") + "</div>"
-    : '<div class="empty commit-empty">' + ic("event") + "<div>" + TH("commitments.monthEmpty") + "</div></div>";
-  if (overdue.length)
-    h +=
-      '<div class="commit-section-head"><div class="sec">' +
-      TH("commitments.overdueTitle", { count: overdue.length }) +
-      '</div></div><div class="list commit-list">' +
-      overdue.map(commitmentRow).join("") +
-      "</div>";
-  if (returned.length)
-    h +=
-      '<div class="commit-section-head"><div class="sec">' +
-      TH("commitments.returnedTitle", { count: returned.length }) +
-      '</div></div><div class="list commit-list">' +
-      returned.map(commitmentRow).join("") +
-      "</div>";
+function commitmentCountLabel(n) {
+  return n ? String(n) : "۰";
+}
+function commitmentSectionTile(id, icon, title, detail, count) {
+  return '<button class="plan-category" data-act="commitment-section" data-v="' + id + '">' +
+    '<span class="plan-category-icon">' + ic(icon) + '</span><span class="plan-category-copy"><b>' +
+    esc(title) + '</b><small>' + esc(detail) + '</small></span><span class="plan-category-count">' +
+    commitmentCountLabel(count) + '</span><span class="plan-category-arrow">' + ic("left") + '</span></button>';
+}
+function commitmentDashboard() {
+  const all = S.commitments || [], open = all.filter(x => x.status === "open"),
+    overdue = open.filter(x => x.due < today()),
+    returned = all.filter(x => x.status === "returned"),
+    dueSoon = open.filter(x => x.due >= today()).sort((a, b) => cmpDay(a.due, b.due) || a.title.localeCompare(b.title)).slice(0, 3),
+    pay = commitmentSums(open, "pay"), receive = commitmentSums(open, "receive"),
+    loansOpen = (S.loans || []).map(loanInfo).filter(x => x.open),
+    goalCount = (S.financialGoals || []).filter(g => g.status !== "completed").length,
+    checkCount = all.filter(x => x.kind === "check" && x.status !== "cancelled" && x.status !== "done").length,
+    installmentCount = all.filter(x => x.kind === "installment" && x.status !== "cancelled" && x.status !== "done").length,
+    loanCount = loansOpen.length;
+  let h = '<header class="appbar"><h1>' + esc(T("commitments.title")) + '</h1>' + topIcons(false) + '</header>';
+  h += '<section class="plan-overview"><div class="plan-overview-head"><div><div class="sec">' +
+    TH("period.title") + '</div><div class="muted small">' + esc(commitmentMonthTitle(today())) +
+    '</div></div><span class="plan-overview-mark">' + ic("calendar") + '</span></div>' +
+    '<div class="plan-kpis"><div class="plan-kpi pay"><small>' + TH("commitments.toPay") + '</small>' +
+    commitmentSumHtml(open, "pay") + '</div><div class="plan-kpi receive"><small>' +
+    TH("commitments.toReceive") + '</small>' + commitmentSumHtml(open, "receive") +
+    '</div><div class="plan-kpi"><small>' + TH("commitments.overdueTitle", { count: overdue.length }) +
+    '</small><b>' + commitmentCountLabel(overdue.length) + '</b></div><div class="plan-kpi">' +
+    '<small>' + TH("commitments.returnedTitle", { count: returned.length }) + '</small><b>' +
+    commitmentCountLabel(returned.length) + '</b></div></div></section>';
+  h += '<div class="plan-section-title"><div class="sec">' + TH("common.manage") + '</div></div>' +
+    '<div class="plan-category-list">' +
+    commitmentSectionTile("installments", "event", T("commitments.addInstallment"), T("commitments.monthDue", { month: commitmentMonthTitle(today()) }), installmentCount) +
+    commitmentSectionTile("checks", "receipt", T("commitments.addCheck"), T("commitments.returnedTitle", { count: returned.filter(x => x.kind === "check").length }), checkCount) +
+    commitmentSectionTile("loans", "wallet", T("liabs.loans"), T("liabs.loansHint"), loanCount) +
+    commitmentSectionTile("goals", "target", T("goals.title"), T("goals.subtitle"), goalCount) +
+    '</div>';
+  h += '<div class="plan-section-title"><div class="sec">' + TH("commitments.monthDue", { month: T("day.today") }) +
+    '</div></div>';
+  h += dueSoon.length ? '<div class="list commit-list">' + dueSoon.map(commitmentRow).join("") + '</div>' :
+    '<div class="empty commit-empty">' + ic("check") + '<div>' + TH("commitments.monthEmpty") + '</div></div>';
+  if (overdue.length) h += '<button class="plan-alert-link" data-act="commitment-section" data-v="' +
+    (overdue.some(x => x.kind === "check") ? "checks" : "installments") + '">' +
+    ic("alert") + TH("commitments.overdueTitle", { count: overdue.length }) + ic("left") + '</button>';
   return h;
+}
+function commitmentDetail(kind) {
+  const isCheck = kind === "checks", type = isCheck ? "check" : "installment",
+    items = (S.commitments || []).filter(x => x.kind === type).slice().sort((a, b) =>
+      cmpDay(a.due, b.due) || a.title.localeCompare(b.title)),
+    overdue = items.filter(x => x.status === "open" && x.due < today()),
+    upcoming = items.filter(x => x.status === "open" && x.due >= today()),
+    returned = items.filter(x => x.status === "returned"),
+    closed = items.filter(x => x.status === "done" || x.status === "cancelled");
+  let h = '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="' +
+    TH("common.back") + '">' + ic("back") + '</button><h1>' +
+    esc(isCheck ? T("commitments.addCheck") : T("commitments.addInstallment")) +
+    '</h1>' + topIcons(false) + '</header>';
+  h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="' + type + '">' +
+    ic("add") + TH(isCheck ? "commitments.addCheck" : "commitments.addInstallment") + '</button></div>';
+  const section = (title, rows, empty) => '<div class="commit-section-head"><div class="sec">' + title +
+    '</div><span class="muted small">' + rows.length + '</span></div>' +
+    (rows.length ? '<div class="list commit-list">' + rows.map(commitmentRow).join("") + '</div>' :
+      (empty ? '<div class="empty commit-empty">' + empty + '</div>' : ""));
+  h += section(T("commitments.overdueTitle", { count: overdue.length }), overdue, overdue.length ? "" : T("commitments.monthEmpty"));
+  h += section(T("commitments.pending"), upcoming, "");
+  if (returned.length) h += section(T("commitments.returnedTitle", { count: returned.length }), returned, "");
+  if (closed.length) h += section(T("common.history"), closed, "");
+  return h;
+}
+function commitmentLoanDetail() {
+  return '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="' +
+    TH("common.back") + '">' + ic("back") + '</button><h1>' + esc(T("liabs.loans")) +
+    '</h1>' + topIcons(false) + '</header><div class="plan-loan-section">' +
+    loanSection("borrow", T("liabs.loans"), T("liabs.loansHint"), T("liabs.borrowBtn")) +
+    loanSection("lend", T("loan.lend"), T("loan.lend"), T("home.lend")) + '</div>';
+}
+function commitmentsView() {
+  const section = V.commitSection || "";
+  if (section === "installments" || section === "checks") return commitmentDetail(section);
+  if (section === "loans") return commitmentLoanDetail();
+  if (section === "goals") return '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="' +
+    TH("common.back") + '">' + ic("back") + '</button><h1>' + esc(T("goals.title")) +
+    '</h1>' + topIcons(false) + '</header>' + goalsView();
+  return commitmentDashboard();
 }
 function commitmentForm(kind, id) {
   const old = id ? commitment(id) : null;
