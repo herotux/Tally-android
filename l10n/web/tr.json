@@ -1157,5 +1157,15 @@
     "installmentPrefix": "Installment:",
     "newCheck": "New check",
     "newInstallment": "New installment plan"
-  }
+  },
+  "category.parent": "Üst kategori",
+  "category.noParent": "Üst kategori yok",
+  "category.parentHasChildren": "Bu kategorinin alt kategorileri var; kendisi alt kategori yapılamaz.",
+  "summary.categoryBreakdown": "{{name}} dökümü",
+  "summary.categoryShare": "Tüm harcamaların {{pct}} kadarı",
+  "summary.categoryEntries": "{{count}} işlem",
+  "summary.categoryAverage": "Günlük ortalama {{amount}}",
+  "summary.categoryDirect": "Doğrudan {{name}} harcamaları",
+  "summary.categoryBack": "Kategorilere dön",
+  "summary.categoryEmpty": "Bu dönemde bu kategori için harcama kaydedilmedi."
 }
