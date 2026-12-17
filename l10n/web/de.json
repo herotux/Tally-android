@@ -1241,6 +1241,7 @@
     "availableForGoals": "Nach erfassten Ausgaben verfügbar",
     "planShortfall": "Im aktuellen Plan fehlen {{amount}}.",
     "planFeasible": "Die aktuellen Ziele passen in diese vorläufige Schätzung.",
-    "planCaveat": "Dies ist eine Schätzung für den laufenden Monat bis heute, kein Versprechen. Sie berücksichtigt erfasste Einnahmen und Ausgaben, offene diesen Monat fällige Plan-Zahlungen und einen Puffer von 10 %. Prüfe notwendige Ausgaben und fehlende Einträge, bevor du dich darauf verlässt."
+    "planCaveat": "Dies ist eine Schätzung für den laufenden Monat bis heute, kein Versprechen. Sie berücksichtigt erfasste Einnahmen und Ausgaben, offene diesen Monat fällige Plan-Zahlungen und einen Puffer von 10 %. Prüfe notwendige Ausgaben und fehlende Einträge, bevor du dich darauf verlässt.",
+    "currencyLocked": "Die Währung eines Ziels kann nach der ersten Zuordnung nicht mehr geändert werden."
   }
 }
