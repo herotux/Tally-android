@@ -4902,3 +4902,76 @@ html[lang="fa"] .lbl {
   margin: 14%;
   object-fit: contain;
 }
+
+
+/* Consistent account rows: emblem at the right, labels in the middle, balance anchored left. */
+.tx.stk {
+  display: flex;
+  direction: rtl;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+}
+.tx.stk > .em {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+}
+.tx.stk > .mid {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+}
+.tx.stk > .mid .d,
+.tx.stk > .mid .s {
+  display: block;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.tx.stk > .a {
+  flex: 0 0 auto;
+  max-width: 46%;
+  margin-inline-start: auto;
+  text-align: left;
+  white-space: nowrap;
+  font-size: .96rem;
+}
+.bank-icon-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 190px;
+  overflow-y: auto;
+  margin: 8px 0 14px;
+}
+.bank-icon-choice {
+  display: flex;
+  min-width: 0;
+  min-height: 68px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface-container);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: .68rem;
+}
+.bank-icon-choice img { width: 32px; height: 32px; object-fit: contain; }
+.bank-icon-choice span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bank-detail-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--outline-variant);
+}
+.bank-detail-line > span { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.bank-detail-line bdi { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.bank-share-actions { margin-top: 12px; }
+.bank-qr-view { display: grid; justify-items: center; gap: 14px; padding: 16px; text-align: center; }
+.bank-qr-view img { width: min(82vw, 320px); height: auto; image-rendering: pixelated; background: white; padding: 12px; border-radius: 12px; }
