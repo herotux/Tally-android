@@ -125,7 +125,7 @@ function syncReminders() {
     last = newest < now ? newest : now;
   /* an open tab with a payback day: on that day. One with none: monthly, on the day of the month the oldest money still
      out moved (the shell works out each next day, see MonthlyDue.java) */
-  const dues =
+  const dues = (
     r.dues === false
       ? []
       : S.loans
@@ -163,7 +163,14 @@ function syncReminders() {
               }
             );
           })
-          .filter(Boolean);
+          .filter(Boolean)
+    ).concat((S.tasks || [])
+      .filter(x => x.status === "open" && x.remind && x.due)
+      .map(x => ({
+        id: "task-" + x.id, task: true, status: x.status, on: true, date: x.due,
+        time: x.time || "09:00", title: privateOut() ? T("privacy.hiddenLabel") : x.title,
+        note: privateOut() ? "" : x.note || ""
+      })));
   try {
     Android.setReminders(
       JSON.stringify({
