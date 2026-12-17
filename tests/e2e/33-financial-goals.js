@@ -17,7 +17,7 @@ const ok = (condition, label) => {
     localStorage.setItem("tally:v1", JSON.stringify({
       v: 11,
       settings: { cur: "USD", calendar: "gregorian" },
-      accounts: [{ id: "cash", name: "Cash", type: "bank", currency: "USD", opening: 5000 }],
+      accounts: [{ id: "cash", name: "Cash", type: "bank", currency: "USD", opening: 5000 }, { id: "euro", name: "Euro", type: "bank", currency: "EUR", opening: 10000 }],
       txns: [],
       loans: [],
       assets: [],
@@ -31,11 +31,12 @@ const ok = (condition, label) => {
   await page.click('#nav [data-act="tab"][data-v="commitments"]');
   await page.waitForSelector(".goals-panel");
 
-  const createGoal = async (name, target, fixed) => {
+  const createGoal = async (name, target, fixed, currency = "USD") => {
     await page.click('[data-act="goal-new"]');
     await page.fill("#goal-name", name);
     await page.fill("#goal-target", String(target));
     await page.fill("#goal-fixed", String(fixed));
+    await page.selectOption("#goal-currency", currency);
     await page.click('[data-act="goal-save"]');
     await page.waitForFunction(n => [...document.querySelectorAll(".goal-card .goal-name")].some(x => x.textContent === n), name);
   };
@@ -52,7 +53,8 @@ const ok = (condition, label) => {
 
   await createGoal("Emergency fund", 10000, 1000);
   await createGoal("Travel", 20000, 500);
-  ok(await page.locator(".goal-card").count() === 2, "two independent goals can coexist");
+  await createGoal("Euro trip", 15000, 1000, "EUR");
+  ok(await page.locator(".goal-card").count() === 3, "multiple independent goals can coexist");
 
   await openGoal("Emergency fund");
   await allocate(3000);
@@ -63,6 +65,11 @@ const ok = (condition, label) => {
   await allocate(1500);
   await openGoal("Travel");
   ok((await page.locator("#sheet .goal-detail-amount").innerText()).includes("1,500"), "second goal has an independent balance");
+  await page.click('#sheet [data-act="close"]');
+  await openGoal("Euro trip");
+  await allocate(9000);
+  await openGoal("Euro trip");
+  ok((await page.locator("#sheet .goal-detail-amount").innerText()).includes("9,000"), "a goal keeps its own currency balance");
 
   await page.click('#sheet [data-act="close"]');
   await openGoal("Travel");
@@ -74,10 +81,10 @@ const ok = (condition, label) => {
   const saved = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tally:v1"));
     const totals = Object.fromEntries(s.financialGoals.map(g => [g.name, s.goalMoves.filter(m => m.goalId === g.id).reduce((n, m) => n + (m.direction === "add" ? m.amount : -m.amount), 0)]));
-    return { totals, balance: s.accounts[0].opening };
+    return { totals, balances: s.accounts.map(a => [a.currency, a.opening]) };
   });
   ok(saved.totals["Emergency fund"] === 3000 && saved.totals.Travel === 1500, "rejected allocation does not change either goal");
-  ok(saved.balance === 5000, "virtual allocations never change the real account balance");
+  ok(saved.balances.find(x => x[0] === "USD")[1] === 5000 && saved.balances.find(x => x[0] === "EUR")[1] === 10000, "virtual allocations never change real account balances");
 
   await openGoal("Emergency fund");
   await page.click('#sheet [data-act="goal-release"]');
@@ -97,7 +104,7 @@ const ok = (condition, label) => {
   await page.waitForSelector(".goal-card");
   const persisted = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tally:v1"));
-    return s.v === 11 && s.financialGoals.length === 2 && s.goalMoves.length === 3;
+    return s.v === 11 && s.financialGoals.length === 3 && s.goalMoves.length === 4;
   });
   ok(persisted, "goals and allocation history survive a reload and use data version 11");
 
