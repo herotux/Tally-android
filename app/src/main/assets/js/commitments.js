@@ -87,12 +87,6 @@ function commitmentSums(items, direction) {
     a[0] === S.settings.cur ? -1 : b[0] === S.settings.cur ? 1 : a[0].localeCompare(b[0])
   );
 }
-function commitmentSumHtml(items, direction) {
-  const rows = commitmentSums(items, direction);
-  return rows.length
-    ? rows.map(([c, n]) => '<div class="big" style="font-size:1.15rem">' + figHTML(money(n, c)) + "</div>").join("")
-    : '<div class="muted small">' + TH("commitments.none") + "</div>";
-}
 function commitmentRow(x) {
   const part = x.part && x.parts ? T("commitments.part", { part: x.part, parts: x.parts }) : "";
   const meta = [commitmentTypeText(x), x.person, part, dayLabel(x.due)].filter(Boolean).join(" · ");
@@ -133,15 +127,14 @@ function commitmentDashboard() {
     openPeriod = dueItems.filter(x => x.status === "open"),
     paidPeriod = all.filter(x => x.status === "done" && x.settledDate >= start && x.settledDate <= end),
     overdue = all.filter(x => x.status === "open" && x.due < today()),
-    overdueChecks = overdue.filter(x => x.kind === "check"),
     loansOpen = (S.loans || []).map(l => ({ loan:l, info:loanInfo(l) })).filter(x => x.info.open),
     overdueLoans = loansOpen.filter(x => x.info.nextDue && x.info.nextDue < today()),
     upcoming = [
       ...openPeriod.filter(x => x.due >= today()).map(x => ({ due:x.due, html:commitmentRow(x) })),
-      ...loansOpen.filter(({info}) => info.nextDue && info.nextDue >= start && info.nextDue <= end && info.nextDue >= today()).map(({loan,info}) => ({
+      ...loansOpen.filter(({info}) => info.nextDue && info.nextDue >= start && info.nextDue <= end && info.nextDue >= today()) .map(({loan: loanItem,info}) => ({
         due:info.nextDue,
-        html:'<button class="tx stk" data-act="loan-open" data-v="'+esc(loan.id)+'">'+emblem(LOAN_EMB[loan.kind],"em")+
-          '<span class="mid"><div class="d" dir="auto">'+esc(loanWho(loan))+'</div><div class="s">'+
+        html:'<button class="tx stk" data-act="loan-open" data-v="'+esc(loanItem.id)+'">'+emblem(LOAN_EMB[loanItem.kind],"em")+
+          '<span class="mid"><div class="d" dir="auto">'+esc(loanWho(loanItem))+'</div><div class="s">'+
           esc(T("loan.rowDue",{date:dayLabel(info.nextDue)}))+'</div></span><span class="a">'+figHTML(money(info.dueAmt,info.cur))+'</span></button>'
       }))
     ].sort((a,b) => cmpDay(a.due,b.due)).slice(0,4),
@@ -192,7 +185,7 @@ function commitmentDetail(kind) {
     settledInPeriod = all.filter(x => x.status === "done" && x.settledDate >= start && x.settledDate <= end && !dueIds.has(x.id));
   let h = '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="'+
     TH("common.back")+'">'+ic("back")+'</button><h1>'+(isCheck ? "چک‌ها" : "اقساط")+'</h1>'+topIcons(false)+'</header>';
-  const periodLabel = commitmentPeriod().period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(commitmentPeriod().anchor);
+  const periodText = commitmentPeriod().period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(commitmentPeriod().anchor);
   h += '<div class="commit-period-strip"><button class="plan-period-button" data-act="commitment-period">'+ic("event")+
     '<b>'+esc(periodLabel)+'</b>'+"⌄"+'</button><span class="muted small">'+dayLabel(start)+' تا '+dayLabel(end)+'</span></div>';
   h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="'+type+'">'+ic("add")+
@@ -213,13 +206,13 @@ function commitmentDetail(kind) {
       if (!map.has(x.groupId)) map.set(x.groupId, []);
       map.get(x.groupId).push(x);
     });
-    const groups = [...map.entries()].map(([,rows]) => {
+    const groups = [...map.entries()].map(([groupId,rows]) => {
       rows.sort((a,b) => cmpDay(a.due,b.due) || (a.part||0)-(b.part||0));
       const first=rows[0], paid=rows.filter(x=>x.status==="done").length,
         open=rows.filter(x=>x.status==="open"), late=open.filter(x=>x.due<today()).length,
         paidAmount=rnd(rows.filter(x=>x.status==="done").reduce((n,x)=>n+x.amount,0)),
         leftAmount=rnd(open.reduce((n,x)=>n+x.amount,0));
-      return {id,rows,first,paid,late,paidAmount,leftAmount,start:rows[0].due,end:rows[rows.length-1].due};
+      return {id:groupId,rows,first,paid,late,paidAmount,leftAmount,start:rows[0].due,end:rows[rows.length-1].due};
     }).filter(g => g.rows.some(x=>x.due>=start&&x.due<=end) || g.late>0);
     h += '<div class="commit-section-head"><div class="sec">دوره‌های اقساط</div><span class="muted small">'+groups.length+'</span></div>'+
       '<div class="installment-groups">'+groups.map(g => {
@@ -244,7 +237,7 @@ function commitmentGroupOpen(id) {
   if(!rows.length)return;
   const first=rows[0], paid=rows.filter(x=>x.status==="done").length, open=rows.filter(x=>x.status==="open"),
     amountPaid=rnd(rows.filter(x=>x.status==="done").reduce((n,x)=>n+x.amount,0)),
-    amountLeft=rnd(open.reduce((n,x)=>n+x.amount,0)), pct=Math.round(paid/rows.length*100);
+    pct=Math.round(paid/rows.length*100);
   let h='<div class="installment-detail-summary"><div class="goal-detail-amount"><b>'+esc(money(amountPaid,first.currency))+
     '</b><span>پرداخت‌شده از '+esc(money(rnd(rows.reduce((n,x)=>n+x.amount,0)),first.currency))+'</span></div>'+
     '<div class="goal-progress"><i style="width:'+pct+'%"></i></div><div class="goal-detail-meta"><span>'+percent(pct)+
