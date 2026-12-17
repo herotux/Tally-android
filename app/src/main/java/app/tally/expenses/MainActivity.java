@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
     private static final int PICK_RESTORE = 5;
     private static final int SCAN_BANK_CARD = 8;
     private Uri bankCardPhotoUri;
+    private File bankCardPhotoFile;
     private static final int NOTIF_REQ = 3, SMS_REQ = 7;
     /** Android 7-10's "confirm your screen lock" screen (App lock), answered in onActivityResult. */
     private static final int CONFIRM_REQ = 6;
@@ -317,6 +318,7 @@ public class MainActivity extends Activity {
     private void startBankCardScan() {
         try {
             File photo = File.createTempFile("tally-bank-card-", ".jpg", getCacheDir());
+            bankCardPhotoFile = photo;
             bankCardPhotoUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", photo);
             Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             camera.putExtra(MediaStore.EXTRA_OUTPUT, bankCardPhotoUri);
@@ -349,7 +351,11 @@ public class MainActivity extends Activity {
                     deliverBankCardScan(card);
                 })
                 .addOnFailureListener(error -> deliverBankCardScan(""))
-                .addOnCompleteListener(task -> recognizer.close());
+                .addOnCompleteListener(task -> {
+                    recognizer.close();
+                    if (bankCardPhotoFile != null) bankCardPhotoFile.delete();
+                    bankCardPhotoFile = null;
+                });
         } catch (IOException | RuntimeException error) {
             deliverBankCardScan("");
         }
@@ -373,7 +379,11 @@ public class MainActivity extends Activity {
             Uri photo = bankCardPhotoUri;
             bankCardPhotoUri = null;
             if (resultCode == RESULT_OK && photo != null) readBankCardPhoto(photo);
-            else deliverBankCardScan("");
+            else {
+                if (bankCardPhotoFile != null) bankCardPhotoFile.delete();
+                bankCardPhotoFile = null;
+                deliverBankCardScan("");
+            }
         }
     }
 
