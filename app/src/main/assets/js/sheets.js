@@ -1602,7 +1602,7 @@ function catForm(id, kind, then) {
     '"></label>';
   if (c.kind === "out") {
     const parentOptions = S.cats
-      .filter(x => x.kind === "out" && !x.hidden && !x.parent && x.id !== c.id && !catChildren(c.id).length)
+      .filter(x => x.kind === "out" && (!x.hidden || x.id === c.parent) && !x.parent && x.id !== c.id && !catChildren(c.id).length)
       .map(x => '<option value="' + esc(x.id) + '"' + ((c.parent || "") === x.id ? " selected" : "") + '>' + esc(catName(x)) + "</option>")
       .join("");
     h +=
