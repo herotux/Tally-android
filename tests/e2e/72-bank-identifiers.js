@@ -85,6 +85,27 @@ const ok = (condition, message) => {
       && saved.accountLast4 === "9012", "only the last four digits of each identifier are retained");
   ok(saved && !saved.json.includes(result.bluCard) && !saved.json.includes(result.bluSheba), "full card and Sheba are not persisted");
 
+  await page.evaluate(id => accForm(id), await page.evaluate(() => S.accounts[0].id));
+  await page.locator("#f-bank-card").fill(result.bluCard);
+  await page.locator("#f-bank-iban").fill(result.bluSheba);
+  await page.locator("#f-bank-account").fill("987654321098");
+  await page.click('#sheet [data-act="acc-save"]');
+  const edited = await page.evaluate(() => ({
+    bankId: S.accounts[0].bankId,
+    cardLast4: S.accounts[0].bankCardLast4,
+    ibanLast4: S.accounts[0].bankIbanLast4,
+    accountLast4: S.accounts[0].bankAccountLast4,
+  }));
+  ok(edited.bankId === "blu" && edited.cardLast4 === result.bluCard.slice(-4)
+    && edited.ibanLast4 === result.bluSheba.slice(-4) && edited.accountLast4 === "1098",
+    "editing an existing account persists bank identifiers and last-four values");
+
+  await page.evaluate(() => accOpen(S.accounts[0].id));
+  const accountDetails = await page.locator("#sheet").textContent();
+  ok(accountDetails.includes("بلوبانک") && accountDetails.includes(edited.cardLast4)
+    && accountDetails.includes(edited.ibanLast4) && accountDetails.includes(edited.accountLast4),
+    "account details display the detected bank and saved last-four values");
+
   ok(errors.length === 0, "no browser errors: " + errors.join(" | "));
   await browser.close();
   if (fails) process.exit(1);
