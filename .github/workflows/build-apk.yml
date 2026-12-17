@@ -49,7 +49,7 @@ jobs:
           cache-dependency-path: tests/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # Normalize the newly added category E2E test before lint; keep a copy so the exact formatter output can be committed.
+      # Normalize category, planner and goal E2E sources before lint; keep copies of formatter output for review.
       - name: Format category end-to-end test
         run: npx prettier --write e2e/55-categories.js e2e/33-financial-goals.js e2e/67-planner.js ../app/src/main/assets/js/goals.js ../app/src/main/assets/js/planner.js
       - name: Upload formatted category test
