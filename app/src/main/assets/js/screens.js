@@ -346,12 +346,11 @@ function homeView() {
   spendItems(cur).forEach(x => {
     if (x.date < ps || x.date > pe) return;
     spent += x.amount;
-    const root = x.cat === CHARGES ? CHARGES : catRootId(x.cat);
-    by[root] = (by[root] || 0) + x.amount;
+    by[x.cat] = (by[x.cat] || 0) + x.amount;
   });
   spent = rnd(spent);
   const got = gotIn(cur, ps, pe);
-  const ring = ringHTML(outRootCats(), { mode: "home", by, spent, got, cur });
+  const ring = ringHTML(outCats(), { mode: "home", by, spent, got, cur });
 
   const n = histRows(periodTxns()).length; // a fee is part of its entry
   if (!atHomePeriod()) {
