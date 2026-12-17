@@ -1258,6 +1258,24 @@
     "statusSaved": "Status da meta salvo",
     "releaseBeforeDelete": "Libere a alocação antes de excluir esta meta.",
     "deleteTitle": "Excluir esta meta?",
-    "deleteBody": "Excluir {{name}} e seu histórico de alocações?"
+    "deleteBody": "Excluir {{name}} e seu histórico de alocações?",
+    "confidenceLow": "Confiança baixa",
+    "confidenceMedium": "Confiança média",
+    "confidenceHigh": "Confiança maior",
+    "sixMonthSummary": "Os últimos seis meses completos",
+    "historyCoverage": "Atividade registrada em {{count}} de 6 meses",
+    "averageIncome": "Média de valores recebidos",
+    "averageSpend": "Média de despesas",
+    "noHistoryData": "Ainda não há histórico registrado suficiente para calcular uma média útil.",
+    "currentMonth": "Mês atual até hoje",
+    "received": "Recebido",
+    "spent": "Gasto",
+    "dueCommitments": "Pagamentos em aberto com vencimento neste mês",
+    "goalPlan": "Contribuições para metas",
+    "safeBuffer": "Reserva de segurança (10%)",
+    "availableForGoals": "Disponível após despesas registradas",
+    "planShortfall": "O plano atual tem uma falta de {{amount}}.",
+    "planFeasible": "As metas atuais cabem nesta estimativa provisória.",
+    "planCaveat": "Esta é uma estimativa do mês até hoje, não uma promessa. Ela usa receitas e despesas registradas, pagamentos em aberto com vencimento neste mês e uma reserva de 10%. Revise custos essenciais e registros ausentes antes de confiar nela."
   }
 }
