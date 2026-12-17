@@ -387,6 +387,19 @@ document.addEventListener(
       case "sm-open":
         smOpen();
         break;
+      case "sm-category":
+        SM.detail = v;
+        SM.open = null;
+        smRender();
+        break;
+      case "sm-category-back":
+        SM.detail = null;
+        smRender();
+        break;
+      case "sm-child":
+        smAll(v);
+        scrollTo(0, 0);
+        break;
       case "sm-part":
         smToggle(v);
         break;
