@@ -43,14 +43,11 @@ function goalMonthlyTarget(g) {
   return { income, byPercent: rnd(byPercent), fixed, target: rnd(Math.max(byPercent, fixed)) };
 }
 function goalMonthMetrics(cur, start, end) {
-  const spending = spendItems(cur).filter(x => x.date >= start && x.date <= end);
+  const spending = spendItems(cur).filter(x => x.date >= start && x.date <= end), income = gotIn(cur, start, end);
   return {
-    income: gotIn(cur, start, end),
+    income,
     spent: rnd(spending.reduce((n, x) => n + x.amount, 0)),
-    entries:
-      spending.length +
-      S.txns.filter(t => t.type === "income" && inCur(t, cur) && t.date >= start && t.date <= end).length +
-      loanParts().filter(p => p.as === "income" && p.cur === cur && p.date >= start && p.date <= end).length,
+    entries: spending.length + (income > 0 ? 1 : 0),
   };
 }
 function goalMedian(values) {
