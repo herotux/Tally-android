@@ -5,7 +5,11 @@
     "checkJs": true,
     "noEmit": true,
     "target": "es2022",
-    "lib": ["es2022", "dom", "dom.iterable"],
+    "lib": [
+      "es2022",
+      "dom",
+      "dom.iterable"
+    ],
     "strict": false,
     "skipLibCheck": true
   },
@@ -33,8 +37,10 @@
     "../app/src/main/assets/js/calculator.js",
     "../app/src/main/assets/js/ring.js",
     "../app/src/main/assets/js/loans.js",
+    "../app/src/main/assets/js/commitments.js",
     "../app/src/main/assets/js/sheets.js",
     "../app/src/main/assets/js/summary.js",
+    "../app/src/main/assets/js/reports.js",
     "../app/src/main/assets/js/screens.js",
     "../app/src/main/assets/js/history.js",
     "../app/src/main/assets/js/search.js",
