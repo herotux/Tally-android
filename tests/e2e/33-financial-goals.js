@@ -58,13 +58,13 @@ const ok = (condition, label) => {
   await allocate(3000);
   await openGoal("Emergency fund");
   ok((await page.locator("#sheet .goal-detail-amount").innerText()).includes("3,000"), "first goal keeps its own virtual balance");
-  await page.click("#sheet .close");
+  await page.click("#sheet [data-act="close"]");
   await openGoal("Travel");
   await allocate(1500);
   await openGoal("Travel");
   ok((await page.locator("#sheet .goal-detail-amount").innerText()).includes("1,500"), "second goal has an independent balance");
 
-  await page.click("#sheet .close");
+  await page.click("#sheet [data-act="close"]");
   await openGoal("Travel");
   await page.click('#sheet [data-act="goal-add"]');
   await page.fill("#goal-move-amount", "1000");
