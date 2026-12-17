@@ -160,6 +160,7 @@ const catBtns = (list, sel) =>
         emblem(c, "ci") +
         '<span class="cn" dir="auto">' +
         esc(catName(c)) +
+        (catParent(c) ? '<small class="muted"> · ' + esc(catName(catParent(c))) + "</small>" : "") +
         "</span></button>"
     )
     .join("") + addTile("f-cat-new", "");
