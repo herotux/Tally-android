@@ -49,6 +49,14 @@ jobs:
           cache-dependency-path: tests/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # Normalize the newly added category E2E test before lint; keep a copy so the exact formatter output can be committed.
+      - name: Format category end-to-end test
+        run: npx prettier --write e2e/55-categories.js
+      - name: Upload formatted category test
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: formatted-category-test
+          path: tests/e2e/55-categories.js
       - run: npm run lint
       - run: npm test
       - name: Keep the screenshots of a failed run
