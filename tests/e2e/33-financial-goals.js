@@ -60,6 +60,8 @@ const ok = (condition, label) => {
   await allocate(3000);
   await openGoal("Emergency fund");
   ok((await page.locator("#sheet .goal-detail-amount").innerText()).includes("3,000"), "first goal keeps its own virtual balance");
+  await page.click('#sheet [data-act="goal-edit"]');
+  ok(await page.locator("#goal-currency").isDisabled(), "goal currency is locked after allocation history exists");
   await page.click('#sheet [data-act="close"]');
   await openGoal("Travel");
   await allocate(1500);
