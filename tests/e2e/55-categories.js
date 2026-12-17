@@ -580,8 +580,8 @@ const coffee = () => [
   ok(em.oldOther === "category", "a v8 notebook's received Other on the old add_circle moves to it " + J(em));
   ok(em.oldGift === "add_circle", "… but add_circle picked for another category stays " + J(em));
   ok(
-    J(em.marks) === J([1, 1, 8]),
-    "… once: marked done (settings.otherIcon), new notebooks too, data still v8 " + J(em)
+    J(em.marks) === J([1, 1, 9]),
+    "… once: marked done (settings.otherIcon), new notebooks too, data still v9 " + J(em)
   );
   ok(em.mine === "add_circle", "… so add_circle picked again later stays " + J(em));
 
