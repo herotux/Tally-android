@@ -3,7 +3,7 @@
 Work straight down this list: each milestone is small enough to build, try on a phone and release on its own.
 **Version numbers** (maintainer, 2026-11-29): a big addition is the next minor (1.6.0, 1.7.0, …); fixes and small
 additions are patches (1.6.1, 1.6.2, …). Every release needs the maintainer's phone test first. The Plan and card design is docs/specs/plan-limits-cards.md. The financial coach is specified in
- docs/specs/financial-coach.md. Open questions go to the maintainer before each milestone's demo.
+docs/specs/financial-coach.md. Open questions go to the maintainer before each milestone's demo.
 
 ## Released
 
