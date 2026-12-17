@@ -175,6 +175,21 @@ document.addEventListener(
       case "planner-delete":
         plannerDelete(v);
         break;
+      case "planner-event-new":
+        plannerEventForm();
+        break;
+      case "planner-event-edit":
+        plannerEventForm(v);
+        break;
+      case "planner-event-save":
+        plannerEventSave();
+        break;
+      case "planner-event-toggle":
+        plannerEventToggle(v);
+        break;
+      case "planner-event-delete":
+        plannerEventDelete(v);
+        break;
       case "habit-new":
         habitForm();
         break;
