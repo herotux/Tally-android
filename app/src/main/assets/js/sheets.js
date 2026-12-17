@@ -1599,6 +1599,15 @@ function catForm(id, kind, then) {
     '" maxlength="16" placeholder="' +
     TH(c.kind === "in" ? "category.exampleIn" : "category.exampleOut") +
     '"></label>';
+  if (c.kind === "out") {
+    const parentOptions = S.cats
+      .filter(x => x.kind === "out" && !x.parent && x.id !== c.id && !catChildren(c.id).length)
+      .map(x => '<option value="' + esc(x.id) + '"' + ((c.parent || "") === x.id ? " selected" : "") + '>' + esc(catName(x)) + "</option>")
+      .join("");
+    h +=
+      '<label class="field"><span>' + TH("category.parent") + '</span><select id="f-cparent">' +
+      '<option value="">' + TH("category.noParent") + "</option>" + parentOptions + "</select></label>";
+  }
   /* an edit: ✓ Save changes, Hide (a hidden one is brought back from Settings' list instead), Delete */
   h +=
     '<div class="gap"></div><div class="gap"></div><button class="btn" data-act="cat-save">' +
@@ -1614,7 +1623,8 @@ function saveCat() {
   const name = $("#f-cname").value.trim(),
     e = F.e || "🏷️",
     i = F.i,
-    then = F.then; // read before closeSheet() clears F
+    then = F.then,
+    parent = F.ck === "out" && $("#f-cparent") ? $("#f-cparent").value : ""; // read before closeSheet() clears F
   if (!name) {
     snack(T("common.nameIt"));
     return;
@@ -1626,11 +1636,15 @@ function saveCat() {
     /* a built-in name left as shown keeps its English default, so it goes on following Tally's language */
     const keep = d && c.name === d.name && name === catName(c),
       col = F.col;
+    if (catChildren(id).length && parent) { snack(T("category.parentHasChildren")); return; }
     closeSheet();
-    withUndo(T("common.saved"), () => Object.assign(c, { name: keep ? c.name : name, e, i, c: col }));
+    withUndo(T("common.saved"), () => {
+      Object.assign(c, { name: keep ? c.name : name, e, i, c: col });
+      if (parent) c.parent = parent; else delete c.parent;
+    });
     return;
   }
-  const c = { id: "c" + newId(), name, e, i, c: F.col, kind: F.ck };
+  const c = { id: "c" + newId(), name, e, i, c: F.col, kind: F.ck, ...(parent ? { parent } : {}) };
   const lastVis = S.cats.map(x => x.kind === F.ck && !x.hidden).lastIndexOf(true);
   S.cats.splice(lastVis + 1, 0, c);
   closeSheet();
