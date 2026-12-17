@@ -99,9 +99,12 @@ function smBuckets() {
 }
 /* the parts of a set of spending (spendItems()) as [id, amount]: its categories, biggest first, then CHARGES (the
    charges outside purchases), whatever its size (docs/specs/charges.md, Summary) */
-function catSplit(list) {
+function catSplit(list, exact = false) {
   const m = {};
-  list.forEach(x => (m[x.cat] = (m[x.cat] || 0) + x.amount));
+  list.forEach(x => {
+    const id = exact || x.cat === CHARGES ? x.cat : catRootId(x.cat);
+    m[id] = (m[id] || 0) + x.amount;
+  });
   return Object.entries(m)
     .map(([k, v]) => /** @type {[string, number]} */ ([k, rnd(v)]))
     .filter(([k, v]) => k !== CHARGES || v > 0)
@@ -115,13 +118,15 @@ const partName = k => (k === CHARGES ? T("summary.charges") : catName(cat(k)));
    "Charges, ৳158.00, less than 1%", and whether it is expanded. */
 function smRow([k, v], total, share) {
   const name = partName(k),
+    hasChildren = k !== CHARGES && catChildren(k).length > 0,
+    action = hasChildren ? "sm-category" : "sm-part",
     amount = money(v, SM.cur),
     p = (v / total) * 100,
     small = p < 1,
     pct = percent(small ? 1 : Math.round(p)),
     open = SM.open === k;
   return (
-    '<button class="tx smx" data-act="sm-part" data-v="' +
+    '<button class="tx smx" data-act="' + action + '" data-v="' +
     esc(k) +
     '" aria-expanded="' +
     open +
@@ -325,6 +330,46 @@ function smPie(split, total) {
     });
   return '<div class="smpie"><svg viewBox="0 0 100 100" aria-hidden="true">' + segs + "</svg></div>";
 }
+/* A parent category's report: direct expenses and immediate subcategories for the selected period. */
+function drawSmCategoryDetail(el) {
+  const parent = cat(SM.detail);
+  if (!parent) { SM.detail = null; return drawSm(); }
+  const [start, end] = SM.span;
+  const all = spendItems(SM.cur).filter(x => x.date >= start && x.date <= end);
+  const ids = new Set([parent.id, ...catChildren(parent.id).map(c => c.id)]);
+  const items = all.filter(x => ids.has(x.cat));
+  const total = rnd(items.reduce((n, x) => n + x.amount, 0));
+  const whole = rnd(all.reduce((n, x) => n + x.amount, 0));
+  const split = catSplit(items, true);
+  const days = Math.max(1, daysBetween(start, end) + 1);
+  const records = new Set(items.map(x => {
+    const t = entry(x.at || x.of);
+    return t ? (histHost(t) || t).id : "";
+  }).filter(Boolean)).size;
+  const pct = whole ? percent(Math.round(total / whole * 100)) : percent(0);
+  let h = '<button class="btn text" data-act="sm-category-back">' + ic("back") + TH("summary.categoryBack") + "</button>";
+  h += '<h3 style="margin:12px 4px 4px">' + esc(T("summary.categoryBreakdown", { name: catName(parent) })) + "</h3>";
+  if (total > 0) {
+    h += '<div class="smchart">' + smPie(split, total) + "</div>";
+    h += '<div class="smd"><div class="big spent">' + esc(money(total, SM.cur)) + '</div><div class="muted small">' +
+      esc(T("summary.categoryShare", { pct })) + '</div><div class="muted small">' +
+      esc(T("summary.categoryEntries", { count: records })) + '</div><div class="muted small">' +
+      esc(T("summary.categoryAverage", { amount: money(rnd(total / days), SM.cur) })) + "</div></div>";
+    h += '<div class="list smtop">';
+    split.forEach(([id, amount]) => {
+      const c = cat(id);
+      const name = id === parent.id ? T("summary.categoryDirect", { name: catName(parent) }) : catName(c);
+      const share = percent(Math.round(amount / total * 100));
+      h += '<button class="tx smx" data-act="sm-child" data-v="' + esc(id) + '"><span class="smi">' +
+        emblem(c, "em") + '</span><span class="mid"><span class="d" dir="auto">' + esc(name) +
+        ' <span class="muted small">' + esc(share) + '</span></span><span class="pbar"><span style="width:' +
+        (amount / total * 100).toFixed(1) + '%;background:' + sliceCol(id) + '"></span></span></span><span class="a">' +
+        esc(money(amount, SM.cur)) + '</span>' + ic("right") + '</button>';
+    });
+    h += "</div>";
+  } else h += '<div class="empty" style="padding:16px">' + TH("summary.categoryEmpty") + "</div>";
+  el.innerHTML = h;
+}
 /* the Summary drawn again (another tab, days, a change): its entries closed */
 function smRender() {
   V.open = "";
@@ -351,6 +396,7 @@ function drawSm() {
     prev = all[i],
     cur = SM.cur;
   SM.span = [b.s, b.e];
+  if (SM.detail) return drawSmCategoryDetail(el);
   const later = bars[n - 1].e < t;
   let h =
     '<div class="cal-h"><button class="icon" data-act="sm-nav" data-v="-1" aria-label="' +
@@ -493,6 +539,7 @@ function drawSmYear(el) {
     tot = sum(list),
     was = sum(sp.filter(x => x.date >= y - 1 + "-01-01" && x.date <= y - 1 + (part ? t.slice(4) : "-12-31")));
   SM.span = [y + "-01-01", y + "-12-31"];
+  if (SM.detail) return drawSmCategoryDetail(el);
   let cmp = "";
   if (was > 0 && tot > 0) {
     const p = Math.round(((tot - was) / was) * 100);
