@@ -5,6 +5,7 @@
  * The registry and Homa-authored bank artwork are separately MIT licensed.
  * Never persist full card, Sheba or account numbers.
  */
+/* global module */
 "use strict";
 
 const IRANIAN_BANKS = [
@@ -72,8 +73,8 @@ function bankShebaRemainder(value) {
   const rearranged = compact.slice(4) + compact.slice(0, 4);
   let remainder = 0;
   for (const ch of rearranged) {
-    const value = ch >= "0" && ch <= "9" ? ch.charCodeAt(0) - 48 : ch.charCodeAt(0) - 55;
-    const digits = String(value);
+    const numericValue = ch >= "0" && ch <= "9" ? ch.charCodeAt(0) - 48 : ch.charCodeAt(0) - 55;
+    const digits = String(numericValue);
     for (const digit of digits) remainder = (remainder * 10 + Number(digit)) % 97;
   }
   return remainder;
