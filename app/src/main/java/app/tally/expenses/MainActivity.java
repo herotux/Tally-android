@@ -69,6 +69,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
 import com.google.zxing.qrcode.QRCodeWriter;
 
 public class MainActivity extends Activity {
@@ -1085,8 +1086,11 @@ public class MainActivity extends Activity {
             if (value == null || value.isEmpty()) return "";
             try {
                 final int size = 640;
+                java.util.EnumMap<EncodeHintType, Object> hints = new java.util.EnumMap<>(EncodeHintType.class);
+                hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
+                hints.put(EncodeHintType.MARGIN, 2);
                 com.google.zxing.common.BitMatrix matrix =
-                        new QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, size, size);
+                        new QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, size, size, hints);
                 int[] pixels = new int[size * size];
                 for (int y = 0; y < size; y++) {
                     for (int x = 0; x < size; x++) {
