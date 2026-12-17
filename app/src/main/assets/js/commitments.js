@@ -187,7 +187,7 @@ function commitmentDetail(kind) {
     TH("common.back")+'">'+ic("back")+'</button><h1>'+(isCheck ? "چک‌ها" : "اقساط")+'</h1>'+topIcons(false)+'</header>';
   const periodText = commitmentPeriod().period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(commitmentPeriod().anchor);
   h += '<div class="commit-period-strip"><button class="plan-period-button" data-act="commitment-period">'+ic("event")+
-    '<b>'+esc(periodLabel)+'</b>'+"⌄"+'</button><span class="muted small">'+dayLabel(start)+' تا '+dayLabel(end)+'</span></div>';
+    '<b>'+esc(periodText)+'</b>'+"⌄"+'</button><span class="muted small">'+dayLabel(start)+' تا '+dayLabel(end)+'</span></div>';
   h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="'+type+'">'+ic("add")+
     TH(isCheck ? "commitments.addCheck" : "commitments.addInstallment")+'</button></div>';
   const section = (title,rows,empty) => '<div class="commit-section-head"><div class="sec">'+title+
