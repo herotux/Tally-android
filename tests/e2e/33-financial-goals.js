@@ -1,13 +1,14 @@
 const { chromium } = require("playwright");
 
 let failed = 0;
+let browser;
 const ok = (condition, label) => {
   console.log((condition ? "PASS " : "FAIL ") + label);
   if (!condition) failed++;
 };
 
 (async () => {
-  const browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   page.on("pageerror", e => {
     console.error("PAGE ERROR", e);
@@ -172,7 +173,8 @@ const ok = (condition, label) => {
   await browser.close();
   console.log(failed ? failed + " FAILED" : "ALL PASSED");
   process.exitCode = failed ? 1 : 0;
-})().catch(e => {
+})().catch(async e => {
   console.error(e);
+  if (browser) await browser.close();
   process.exitCode = 1;
 });
