@@ -328,7 +328,7 @@ function commitmentForm(kind, id) {
     '"></label>' +
     '<label class="field"><span>' +
     TH("common.currency") +
-    '</span><select id="cm-currency">' +
+    '</span><select id="cm-currency"' + (old && old.groupId ? " disabled" : "") + '>' +
     curOptions +
     "</select></label></div>" +
     '<label class="field"><span>' +
