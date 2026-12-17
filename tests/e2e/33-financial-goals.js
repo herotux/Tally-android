@@ -33,7 +33,7 @@ const ok = (condition, label) => {
   await page.goto(process.env.TALLY_URL);
   await page.waitForSelector('#nav [data-act="tab"][data-v="commitments"]');
   await page.click('#nav [data-act="tab"][data-v="commitments"]');
-  await page.waitForSelector(".goals-panel");
+  await page.waitForSelector(".goals-page");
 
   const createGoal = async (name, target, fixed, currency = "USD") => {
     await page.click('[data-act="goal-new"]');
@@ -55,7 +55,7 @@ const ok = (condition, label) => {
     await page.click('#sheet [data-act="goal-add"]');
     await page.fill("#goal-move-amount", String(amount));
     await page.click('#sheet [data-act="goal-move-save"]');
-    await page.waitForSelector(".goals-panel");
+    await page.waitForSelector(".goals-page");
   };
 
   await createGoal("Emergency fund", 10000, 1000);
@@ -104,7 +104,7 @@ const ok = (condition, label) => {
   await page.click('#sheet [data-act="goal-move-save"]');
   ok((await page.locator("#snack").innerText()).length > 0, "allocation beyond unallocated cash is rejected");
   await page.click('#sheet [data-act="close"]');
-  await page.waitForSelector(".goals-panel");
+  await page.waitForSelector(".goals-page");
   const saved = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tally:v1"));
     const totals = Object.fromEntries(
@@ -131,7 +131,7 @@ const ok = (condition, label) => {
   await page.click('#sheet [data-act="goal-release"]');
   await page.fill("#goal-move-amount", "500");
   await page.click('#sheet [data-act="goal-move-save"]');
-  await page.waitForSelector(".goals-panel");
+  await page.waitForSelector(".goals-page");
   const afterRelease = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tally:v1"));
     const g = s.financialGoals.find(x => x.name === "Emergency fund");
