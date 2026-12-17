@@ -136,7 +136,7 @@ function commitmentsView() {
     '</div><span class="muted small">' + dueItems.length + "</span></div>";
   h += dueItems.length ? '<div class="list commit-list">' + dueItems.map(commitmentRow).join("") + "</div>" :
     '<div class="empty commit-empty">' + ic("event") + "<div>" + TH("commitments.monthEmpty") + "</div></div>";
-  if (overdue.length) h += '<div class="commit-section-head overdue-head"><div class="sec">' +
+  if (overdue.length) h += '<div class="commit-section-head"><div class="sec">' +
     TH("commitments.overdueTitle", { count: overdue.length }) + '</div></div><div class="list commit-list">' +
     overdue.map(commitmentRow).join("") + "</div>";
   if (returned.length) h += '<div class="commit-section-head"><div class="sec">' +

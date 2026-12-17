@@ -4655,7 +4655,6 @@ html[lang="fa"] .lbl {
 .commit-summary-card.pay .commit-summary-icon{color:var(--spent)}
 .commit-summary-card.receive .commit-summary-icon{color:var(--got)}
 .commit-summary-card .big{margin-top:5px;font-size:clamp(1rem,4vw,1.3rem)!important;font-weight:800;overflow-wrap:anywhere}
-.commit-summary-foot{margin-top:8px;color:var(--on-surface-variant);font-size:.76rem}
 .commit-summary-note{margin-top:12px;color:var(--on-surface-variant);font-size:.78rem;line-height:1.7}
 .commit-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 20px}
 .commit-actions .btn{min-width:0;justify-content:center;min-height:48px;border-radius:15px}

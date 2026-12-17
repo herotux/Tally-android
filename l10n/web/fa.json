@@ -1107,8 +1107,6 @@
     "addCheck": "افزودن چک",
     "monthDue": "سررسیدهای {{month}}",
     "monthEmpty": "برای این ماه سررسیدی ثبت نشده",
-    "nextMonths": "ماه‌های آینده",
-    "monthSummary": "پرداخت: {{pay}} · دریافت: {{receive}}",
     "overdueTitle": "سررسیدهای عقب‌افتاده ({{count}})",
     "returnedTitle": "چک‌های برگشتی ({{count}})",
     "titleField": "عنوان",

@@ -1142,8 +1142,6 @@
     "addCheck": "Add a check",
     "monthDue": "Due in {{month}}",
     "monthEmpty": "Nothing is due this month",
-    "nextMonths": "Coming months",
-    "monthSummary": "Pay: {{pay}} · Receive: {{receive}}",
     "overdueTitle": "Overdue ({{count}})",
     "returnedTitle": "Returned checks ({{count}})",
     "titleField": "Title",
