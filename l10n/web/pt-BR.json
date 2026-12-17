@@ -1276,6 +1276,7 @@
     "availableForGoals": "Disponível após despesas registradas",
     "planShortfall": "O plano atual tem uma falta de {{amount}}.",
     "planFeasible": "As metas atuais cabem nesta estimativa provisória.",
-    "planCaveat": "Esta é uma estimativa do mês até hoje, não uma promessa. Ela usa receitas e despesas registradas, pagamentos em aberto com vencimento neste mês e uma reserva de 10%. Revise custos essenciais e registros ausentes antes de confiar nela."
+    "planCaveat": "Esta é uma estimativa do mês até hoje, não uma promessa. Ela usa receitas e despesas registradas, pagamentos em aberto com vencimento neste mês e uma reserva de 10%. Revise custos essenciais e registros ausentes antes de confiar nela.",
+    "currencyLocked": "A moeda de uma meta não pode ser alterada após a primeira alocação."
   }
 }
