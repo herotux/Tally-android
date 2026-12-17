@@ -1276,6 +1276,7 @@
     "availableForGoals": "Disponible après les dépenses enregistrées",
     "planShortfall": "Il manque {{amount}} au plan actuel.",
     "planFeasible": "Les objectifs actuels tiennent dans cette estimation provisoire.",
-    "planCaveat": "Il s’agit d’une estimation du mois à ce jour, pas d’une promesse. Elle utilise les revenus et dépenses enregistrés, les paiements ouverts dus ce mois-ci et une marge de 10 %. Vérifiez les dépenses essentielles et les données manquantes avant de vous y fier."
+    "planCaveat": "Il s’agit d’une estimation du mois à ce jour, pas d’une promesse. Elle utilise les revenus et dépenses enregistrés, les paiements ouverts dus ce mois-ci et une marge de 10 %. Vérifiez les dépenses essentielles et les données manquantes avant de vous y fier.",
+    "currencyLocked": "La devise d’un objectif ne peut plus être modifiée après sa première affectation."
   }
 }
