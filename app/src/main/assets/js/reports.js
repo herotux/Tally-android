@@ -6,7 +6,7 @@
 
 const REPORT_COLORS = ["#5488d8", "#e18b45", "#43a58b", "#9b78c8", "#d66b83", "#8b9a55"];
 function reportCategoryRows(kind, cur, start, end) {
-  const values = {};
+  const values = /** @type {Record<string, number>} */ ({});
   if (kind === "out") {
     spendItems(cur).forEach(x => {
       if (x.date >= start && x.date <= end) values[x.cat] = (values[x.cat] || 0) + x.amount;
