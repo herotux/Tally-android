@@ -94,6 +94,7 @@ const ok = (condition, label) => {
   await page.fill("#goal-move-amount", "1000");
   await page.click('#sheet [data-act="goal-move-save"]');
   ok((await page.locator("#snack").innerText()).length > 0, "allocation beyond unallocated cash is rejected");
+  await page.click('#sheet [data-act="close"]');
   await page.waitForSelector(".goals-panel");
   const saved = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tally:v1"));
