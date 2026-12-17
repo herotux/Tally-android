@@ -76,17 +76,6 @@ function commitmentTypeText(x) {
   if (x.kind === "check") return x.direction === "pay" ? T("commitments.issuedCheck") : T("commitments.receivedCheck");
   return x.direction === "pay" ? T("commitments.payInstallment") : T("commitments.receiveInstallment");
 }
-function commitmentSums(items, direction) {
-  const sums = {};
-  items
-    .filter(x => x.direction === direction && x.status === "open")
-    .forEach(x => {
-      sums[x.currency] = rnd((sums[x.currency] || 0) + x.amount);
-    });
-  return Object.entries(sums).sort((a, b) =>
-    a[0] === S.settings.cur ? -1 : b[0] === S.settings.cur ? 1 : a[0].localeCompare(b[0])
-  );
-}
 function commitmentRow(x) {
   const part = x.part && x.parts ? T("commitments.part", { part: x.part, parts: x.parts }) : "";
   const meta = [commitmentTypeText(x), x.person, part, dayLabel(x.due)].filter(Boolean).join(" · ");
