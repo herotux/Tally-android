@@ -67,7 +67,7 @@ function goalsView() {
     '</div><div class="muted small">' + TH("goals.subtitle") + '</div></div><button class="btn tonal" data-act="goal-new">' +
     ic("add") + TH("goals.new") + '</button></div>' +
     (goals.length ? '<div class="goal-grid">' + goals.map(goalCard).join("") + '</div>' :
-      '<div class="goal-empty">' + ic("savings") + '<b>' + TH("goals.empty") + '</b><span class="muted small">' +
+      '<div class="goal-empty">' + ic("wallet") + '<b>' + TH("goals.empty") + '</b><span class="muted small">' +
       TH("goals.emptyHint") + '</span></div>') +
     (totals ? '<div class="goal-fund-summary"><div class="muted small">' + TH("goals.fundTitle") + '</div>' + totals + '</div>' : "") +
     '<p class="goal-virtual-note">' + TH("goals.virtualNote") + '</p></section>';
@@ -126,7 +126,7 @@ function goalSave() {
 }
 function goalMoveForm(id, direction) {
   const g = goalById(id);
-  if (!g || g.status === "completed") return;
+  if (!g || (g.status === "completed" && direction === "add")) return;
   GF = { id, direction };
   const p = goalProgress(g), max = direction === "add" ? goalUnallocated(g.currency) : p.saved;
   const h = '<div class="form"><div class="goal-move-context">' + esc(g.name) + '<b>' +
@@ -170,9 +170,7 @@ function goalOpen(id) {
       esc(T("goals.monthlyCalculation", { fixed: money(monthly.fixed, g.currency), pct: money(monthly.byPercent, g.currency) })) +
       '</small></div>' : "") +
     (g.targetDate ? '<div class="muted small">' + TH("goals.targetDateValue", { date: dayLabel(g.targetDate) }) + '</div>' : "") +
-    '<div class="goal-detail-actions"><button class="btn tonal" data-act="goal-add" data-v="' + esc(g.id) + '">' +
-    TH("goals.add") + '</button><button class="btn tonal" data-act="goal-release" data-v="' + esc(g.id) + '">' +
-    TH("goals.release") + '</button></div><div class="sec">' + TH("goals.history") + '</div>' + historyHtml +
+    '<div class="goal-detail-actions">' + (g.status !== "completed" ? '<button class="btn tonal" data-act="goal-add" data-v="' + esc(g.id) + '">' + TH("goals.add") + '</button>' : "") + '<button class="btn tonal" data-act="goal-release" data-v="' + esc(g.id) + '">' + TH("goals.release") + '</button></div><div class="sec">' + TH("goals.history") + '</div>' + historyHtml +
     '<div class="goal-management"><button class="btn text" data-act="goal-edit" data-v="' + esc(g.id) + '">' +
     TH("common.edit") + '</button><button class="btn text" data-act="goal-toggle" data-v="' + esc(g.id) + '">' +
     TH(g.status === "paused" ? "goals.resume" : "goals.pause") + '</button>' +
