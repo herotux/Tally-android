@@ -1258,6 +1258,24 @@
     "statusSaved": "Estado guardado",
     "releaseBeforeDelete": "Libera la asignación antes de eliminar el objetivo.",
     "deleteTitle": "¿Eliminar este objetivo?",
-    "deleteBody": "¿Eliminar {{name}} y su historial?"
+    "deleteBody": "¿Eliminar {{name}} y su historial?",
+    "confidenceLow": "Confianza baja",
+    "confidenceMedium": "Confianza media",
+    "confidenceHigh": "Confianza alta",
+    "sixMonthSummary": "Los últimos seis meses completos",
+    "historyCoverage": "Actividad registrada en {{count}} de 6 meses",
+    "averageIncome": "Ingresos medios recibidos",
+    "averageSpend": "Gasto medio",
+    "noHistoryData": "Aún no hay suficiente historial registrado para calcular un promedio útil.",
+    "currentMonth": "Mes actual hasta hoy",
+    "received": "Recibido",
+    "spent": "Gastado",
+    "dueCommitments": "Pagos abiertos con vencimiento este mes",
+    "goalPlan": "Aportaciones a objetivos",
+    "safeBuffer": "Reserva de seguridad (10 %)",
+    "availableForGoals": "Disponible tras el gasto registrado",
+    "planShortfall": "Al plan actual le faltan {{amount}}.",
+    "planFeasible": "Los objetivos actuales caben en esta estimación provisional.",
+    "planCaveat": "Es una estimación del mes hasta hoy, no una promesa. Usa ingresos y gastos registrados, pagos abiertos que vencen este mes y una reserva del 10 %. Revisa los gastos esenciales y los datos que falten antes de confiar en ella."
   }
 }
