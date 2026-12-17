@@ -58,8 +58,12 @@ jobs:
             echo "::error::Set the repository secret DEBUG_KEYSTORE_BASE64 to the persistent Tally Dev signing keystore."
             exit 1
           fi
-          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > app/debug.keystore
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --ignore-garbage -d > app/debug.keystore
           test -s app/debug.keystore
+          if ! keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+            echo "::error::DEBUG_KEYSTORE_BASE64 decoded, but it is not the expected Tally Dev keystore. Re-create the secret from the original .keystore file."
+            exit 1
+          fi
 
       - name: Build APK and run unit tests (retry transient repository errors)
         shell: bash
