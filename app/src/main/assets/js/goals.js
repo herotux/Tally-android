@@ -64,12 +64,17 @@ function goalSixMonthSummary(cur) {
 }
 function goalPlanSummary(cur) {
   const [start, end] = commitmentMonthRange(today()), current = goalMonthMetrics(cur, start, today());
-  const planDue = rnd((S.commitments || []).filter(x =>
-    x.currency === cur && x.status === "open" && x.direction === "pay" && x.due <= end
-  ).reduce((n, x) => n + x.amount, 0));
-  const loanDue = rnd(S.loans.filter(l => l.kind === "borrow").map(loanInfo)
+  const loanDueItems = S.loans.filter(l => l.kind === "borrow").map(loanInfo)
     .filter(i => i.open && i.cur === cur && i.nextDue && i.nextDue <= end)
-    .reduce((n, i) => n + i.dueAmt, 0));
+    .map(i => ({ due: i.nextDue, amount: i.dueAmt }));
+  const planItems = (S.commitments || []).filter(x =>
+    x.currency === cur && x.status === "open" && x.direction === "pay" && x.due <= end
+  );
+  /* If a Plan item exactly mirrors a loan's next due amount and date, count it once. */
+  const planDue = rnd(planItems.filter(x =>
+    !loanDueItems.some(l => l.due === x.due && l.amount === x.amount)
+  ).reduce((n, x) => n + x.amount, 0));
+  const loanDue = rnd(loanDueItems.reduce((n, x) => n + x.amount, 0));
   const due = rnd(planDue + loanDue);
   const target = rnd((S.financialGoals || []).filter(g => g.currency === cur && g.status === "active")
     .reduce((n, g) => n + goalMonthlyTarget(g).target, 0));
