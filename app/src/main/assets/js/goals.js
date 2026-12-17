@@ -265,6 +265,7 @@ function goalSave() {
   if (fixed == null && pct == null) return snack(T("goals.needMonthly"));
   if (!currency || !goalCurrencyList().includes(currency)) return snack(T("common.currency"));
   const id = GF.id, old = id && goalById(id), now = Date.now();
+  if (old && goalMovesFor(old.id).length && currency !== old.currency) return snack(T("goals.currencyLocked"));
   const item = { ...(old || {}), id: old ? old.id : newId(), name: name.slice(0, 60), target: rnd(target), currency,
     ...(fixed == null ? {} : { monthlyFixed: rnd(fixed) }), ...(fixed == null ? { monthlyFixed: null } : {}),
     ...(pct == null ? {} : { incomePercent: rnd(pct) }), ...(pct == null ? { incomePercent: null } : {}),
