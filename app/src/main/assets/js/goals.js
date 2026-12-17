@@ -75,7 +75,7 @@ function goalPlanSummary(cur) {
 }
 function goalCoachOverview(cur) {
   const history = goalSixMonthSummary(cur), plan = goalPlanSummary(cur);
-  const confidence = T("goals.confidence" + history.confidence[0].toUpperCase() + history.confidence.slice(1));
+  const confidence = T(history.confidence === "low" ? "goals.confidenceLow" : history.confidence === "medium" ? "goals.confidenceMedium" : "goals.confidenceHigh");
   const h = '<section class="goal-coach-card"><div class="goal-coach-head"><div><div class="sec">' +
     TH("goals.sixMonthSummary") + '</div><div class="muted small">' +
     TH("goals.historyCoverage", { count: history.count }) + ' · ' + esc(confidence) + '</div></div><span class="goal-currency">' +
