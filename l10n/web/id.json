@@ -1188,6 +1188,24 @@
     "statusSaved": "Status target disimpan",
     "releaseBeforeDelete": "Lepaskan alokasi sebelum menghapus target ini.",
     "deleteTitle": "Hapus target ini?",
-    "deleteBody": "Hapus {{name}} beserta riwayat alokasinya?"
+    "deleteBody": "Hapus {{name}} beserta riwayat alokasinya?",
+    "confidenceLow": "Keyakinan rendah",
+    "confidenceMedium": "Keyakinan sedang",
+    "confidenceHigh": "Keyakinan lebih tinggi",
+    "sixMonthSummary": "Enam bulan lengkap terakhir",
+    "historyCoverage": "Aktivitas tercatat pada {{count}} dari 6 bulan",
+    "averageIncome": "Rata-rata pendapatan diterima",
+    "averageSpend": "Rata-rata pengeluaran",
+    "noHistoryData": "Riwayat tercatat belum cukup untuk menghitung rata-rata yang berguna.",
+    "currentMonth": "Bulan berjalan hingga hari ini",
+    "received": "Diterima",
+    "spent": "Dibelanjakan",
+    "dueCommitments": "Pembayaran terbuka yang jatuh tempo bulan ini",
+    "goalPlan": "Kontribusi target",
+    "safeBuffer": "Dana cadangan (10%)",
+    "availableForGoals": "Tersedia setelah pengeluaran tercatat",
+    "planShortfall": "Rencana saat ini kekurangan {{amount}}.",
+    "planFeasible": "Target saat ini sesuai dengan perkiraan sementara ini.",
+    "planCaveat": "Ini adalah perkiraan bulan berjalan hingga hari ini, bukan janji. Perhitungan memakai pendapatan dan pengeluaran tercatat, pembayaran terbuka yang jatuh tempo bulan ini, serta cadangan 10%. Tinjau biaya penting dan catatan yang belum lengkap sebelum mengandalkannya."
   }
 }
