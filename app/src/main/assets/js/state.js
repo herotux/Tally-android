@@ -222,6 +222,8 @@ function migrate(o) {
         ...(typeof a.bankKey === "string" && /^[a-f0-9]{32}$/.test(a.bankKey) ? { bankKey: a.bankKey } : {}),
         ...(typeof a.bankLast4 === "string" && /^\d{4}$/.test(a.bankLast4) ? { bankLast4: a.bankLast4 } : {}),
         ...(typeof a.bankId === "string" && /^[a-z0-9-]{1,40}$/.test(a.bankId) ? { bankId: a.bankId } : {}),
+        ...(typeof a.bankLogoId === "string" && /^[a-z0-9-]{1,40}$/.test(a.bankLogoId) ? { bankLogoId: a.bankLogoId } : {}),
+        ...(typeof a.bankLogoManual === "boolean" ? { bankLogoManual: a.bankLogoManual } : {}),
         ...(typeof a.bankCardLast4 === "string" && /^\d{4}$/.test(a.bankCardLast4) ? { bankCardLast4: a.bankCardLast4 } : {}),
         ...(typeof a.bankIbanLast4 === "string" && /^\d{4}$/.test(a.bankIbanLast4) ? { bankIbanLast4: a.bankIbanLast4 } : {}),
         ...(typeof a.bankAccountLast4 === "string" && /^\d{4}$/.test(a.bankAccountLast4) ? { bankAccountLast4: a.bankAccountLast4 } : {}),
