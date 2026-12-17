@@ -346,7 +346,8 @@ function homeView() {
   spendItems(cur).forEach(x => {
     if (x.date < ps || x.date > pe) return;
     spent += x.amount;
-    by[x.cat] = (by[x.cat] || 0) + x.amount;
+    const root = x.cat === CHARGES ? CHARGES : catRootId(x.cat);
+    by[root] = (by[root] || 0) + x.amount;
   });
   spent = rnd(spent);
   const got = gotIn(cur, ps, pe);
