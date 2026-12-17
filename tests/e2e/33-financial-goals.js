@@ -93,7 +93,7 @@ const ok = (condition, label) => {
     "a goal keeps its own currency balance"
   );
   ok(
-    (await page.locator("#sheet .goal-progress").getAttribute("style")).includes("60.00%"),
+    (await page.locator("#sheet .goal-progress i").getAttribute("style")).includes("60.00%"),
     "progress percentage is rendered independently for the euro goal"
   );
 
