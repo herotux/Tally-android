@@ -48,6 +48,26 @@ jobs:
           cache: npm
           cache-dependency-path: tests/package-lock.json
       - run: npm ci
+      - name: Format source for cleanup
+        run: |
+          npx prettier --write --ignore-path ../.prettierignore \
+            ../app/src/main/assets/css/app.css \
+            ../app/src/main/assets/js/commitments.js \
+            ../app/src/main/assets/js/core.js \
+            ../app/src/main/assets/js/events.js \
+            ../app/src/main/assets/js/period.js \
+            ../app/src/main/assets/js/sheets.js \
+            ../app/src/main/assets/js/summary.js \
+            tsconfig.json
+          mkdir -p /tmp/prettier-formatted/app/src/main/assets/css /tmp/prettier-formatted/app/src/main/assets/js /tmp/prettier-formatted/tests
+          cp ../app/src/main/assets/css/app.css /tmp/prettier-formatted/app/src/main/assets/css/
+          cp ../app/src/main/assets/js/commitments.js ../app/src/main/assets/js/core.js ../app/src/main/assets/js/events.js ../app/src/main/assets/js/period.js ../app/src/main/assets/js/sheets.js ../app/src/main/assets/js/summary.js /tmp/prettier-formatted/app/src/main/assets/js/
+          cp tsconfig.json /tmp/prettier-formatted/tests/
+      - name: Upload formatted source
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prettier-formatted-source
+          path: /tmp/prettier-formatted
       - run: npx playwright install --with-deps chromium
       - run: npm run lint
       - run: npm test
