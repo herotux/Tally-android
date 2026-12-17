@@ -103,6 +103,7 @@ people ask for once they use it, and small additions that fit it.
    - fixes and feedback.
 7. **1.8.0 · Financial coach** · minor: goals, adaptive recommendations (data v11) · docs/specs/financial-coach.md
    - Goals support a percentage of received income, a fixed monthly amount, or both. When both are set for one goal, the target is the greater amount, never their sum.
+   - Multiple simultaneous goals, each with its own virtual savings envelope, progress percentage, allocation/release history and optional target date. Envelopes never move money or alter account balances; aggregate allocations are checked against available cash per currency.
    - Analyze six completed months, with the current month shown separately; show data coverage and confidence.
    - Use the same spending/income rules as Summary and limits; keep currencies separate and avoid double-counting Plan items.
    - Suggest category limits and realistic savings scenarios while protecting essential expenses, due commitments and a user-visible buffer.
