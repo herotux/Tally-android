@@ -102,6 +102,38 @@ document.addEventListener(
         V.showCleared = !V.showCleared;
         render();
         break;
+      case "goal-new":
+        goalForm();
+        break;
+      case "goal-save":
+        goalSave();
+        break;
+      case "goal-open":
+        goalOpen(v);
+        break;
+      case "goal-add":
+        goalMoveForm(v, "add");
+        break;
+      case "goal-release":
+        goalMoveForm(v, "release");
+        break;
+      case "goal-move-save":
+        goalMoveSave();
+        break;
+      case "goal-edit":
+        goalForm(v);
+        break;
+      case "goal-toggle": {
+        const g = goalById(v);
+        if (g) goalStatus(v, g.status === "paused" ? "active" : "paused");
+        break;
+      }
+      case "goal-complete":
+        goalStatus(v, "completed");
+        break;
+      case "goal-delete":
+        goalDelete(v);
+        break;
       case "commitment-period":
         periodDialog({ ...(V.commitPeriod || { period: "month", anchor: today() }), commitment: true });
         break;
