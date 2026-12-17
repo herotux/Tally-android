@@ -66,8 +66,8 @@ jobs:
           esac
           printf '%s' "$encoded" | base64 -d > app/debug.keystore
           test -s app/debug.keystore
-          if ! keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
-            echo "::error::DEBUG_KEYSTORE_BASE64 decoded, but it is not the expected Tally Dev keystore. Re-create the secret from the original .keystore file."
+          if ! keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey; then
+            echo "::error::The decoded keystore does not contain alias androiddebugkey with store password android. Check the keytool output above."
             exit 1
           fi
 
