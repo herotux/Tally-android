@@ -1157,5 +1157,15 @@
     "installmentPrefix": "Installment:",
     "newCheck": "New check",
     "newInstallment": "New installment plan"
-  }
+  },
+  "category.parent": "Parent category",
+  "category.noParent": "No parent category",
+  "category.parentHasChildren": "This category has subcategories and cannot become a subcategory.",
+  "summary.categoryBreakdown": "{{name}} breakdown",
+  "summary.categoryShare": "{{pct}} of all spending",
+  "summary.categoryEntries": "{{count}} entries",
+  "summary.categoryAverage": "Daily average {{amount}}",
+  "summary.categoryDirect": "Direct {{name}} spending",
+  "summary.categoryBack": "Back to categories",
+  "summary.categoryEmpty": "No spending was recorded for this category in this period."
 }
