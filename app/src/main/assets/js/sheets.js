@@ -1429,6 +1429,7 @@ function accForm(id, then, type) {
             ? 'شماره‌های کامل ذخیره‌شده در فیلدهای زیر نمایش داده می‌شوند.'
             : 'این حساب از نسخه قبلی آمده و فقط چهار رقم آخر ذخیره شده است؛ برای ثبت شماره کامل، آن را دوباره وارد کنید.') + '</p>'
         : "") +
+      '<button type="button" class="btn tonal bank-scan-button" data-act="bank-scan">▣ اسکن شماره کارت با دوربین</button>' +
       '<label class="field"><span>شماره کارت</span><input id="f-bank-card" inputmode="numeric" autocomplete="off" dir="ltr" value="' + esc(a.bankCardNumber || "") + '" placeholder="' + (a.bankCardLast4 ? 'قبلی: •••• ' + a.bankCardLast4 : '۱۶ رقم') + '"></label>' +
       '<label class="field"><span>شماره شبا</span><input id="f-bank-iban" autocomplete="off" dir="ltr" value="' + esc(a.bankIban || "") + '" placeholder="' + (a.bankIbanLast4 ? 'قبلی: •••• ' + a.bankIbanLast4 : 'IR…') + '"></label>' +
       '<label class="field"><span>شماره حساب</span><input id="f-bank-account" inputmode="numeric" autocomplete="off" dir="ltr" value="' + esc(a.bankAccountNumber || "") + '" placeholder="' + (a.bankAccountLast4 ? 'قبلی: •••• ' + a.bankAccountLast4 : 'فقط در صورت تمایل') + '"></label>' +
@@ -1440,6 +1441,18 @@ function accForm(id, then, type) {
     "</button>";
   openSheet(T(id ? "account.edit" : "account.new"), h);
   if (a.type === "bank" || a.type === "card") bankPreview();
+}
+function bankCardScanned(cardNumber) {
+  if (!F || F.kind !== "accf") return;
+  const input = $("#f-bank-card");
+  if (!input || !cardNumber) {
+    snack("شماره کارت از تصویر خوانده نشد؛ با نور و وضوح بهتر دوباره عکس بگیر");
+    return;
+  }
+  input.value = cardNumber;
+  bankPreview();
+  input.focus();
+  snack("شماره کارت خوانده شد؛ قبل از ذخیره آن را بررسی کن");
 }
 function bankLogoPicker() {
   const banks = IRANIAN_BANKS.filter(b => b.logo);
