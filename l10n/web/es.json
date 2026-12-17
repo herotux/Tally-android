@@ -1276,6 +1276,7 @@
     "availableForGoals": "Disponible tras el gasto registrado",
     "planShortfall": "Al plan actual le faltan {{amount}}.",
     "planFeasible": "Los objetivos actuales caben en esta estimación provisional.",
-    "planCaveat": "Es una estimación del mes hasta hoy, no una promesa. Usa ingresos y gastos registrados, pagos abiertos que vencen este mes y una reserva del 10 %. Revisa los gastos esenciales y los datos que falten antes de confiar en ella."
+    "planCaveat": "Es una estimación del mes hasta hoy, no una promesa. Usa ingresos y gastos registrados, pagos abiertos que vencen este mes y una reserva del 10 %. Revisa los gastos esenciales y los datos que falten antes de confiar en ella.",
+    "currencyLocked": "La moneda de un objetivo no se puede cambiar después de la primera asignación."
   }
 }
