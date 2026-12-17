@@ -351,7 +351,7 @@ function homeView() {
   });
   spent = rnd(spent);
   const got = gotIn(cur, ps, pe);
-  const ring = ringHTML(outCats(), { mode: "home", by, spent, got, cur });
+  const ring = ringHTML(outRootCats(), { mode: "home", by, spent, got, cur });
 
   const n = histRows(periodTxns()).length; // a fee is part of its entry
   if (!atHomePeriod()) {
