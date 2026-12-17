@@ -584,6 +584,12 @@ document.addEventListener(
       case "hx-ok":
         useHex();
         break;
+      case "f-bank-logo":
+        F.bankLogoId = v || "";
+        F.bankLogoManual = !!v;
+        setPressed("f-bank-logo", v);
+        prevUpd();
+        break;
       case "f-icon":
         iconPicker(F.i, F.col, r => {
           if (r.i) {
