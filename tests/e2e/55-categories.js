@@ -103,6 +103,7 @@ const coffee = () => [
   // A spending subcategory is also a Home ring tile; tapping it starts an expense with that exact category.
   await page.evaluate(() => {
     S.cats.push({ id: "cbeans", name: "Coffee beans", e: "🫘", i: "coffee", c: "#8d6e63", kind: "out", hidden: false, parent: "ccoffee" });
+    S.settings.lastCheck = today();
     V.screen = "home";
     render();
   });
