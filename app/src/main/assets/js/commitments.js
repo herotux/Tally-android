@@ -133,7 +133,6 @@ function commitmentDashboard() {
     openPeriod = dueItems.filter(x => x.status === "open"),
     paidPeriod = all.filter(x => x.status === "done" && x.settledDate >= start && x.settledDate <= end),
     overdue = all.filter(x => x.status === "open" && x.due < today()),
-    returned = dueItems.filter(x => x.status === "returned"),
     loansOpen = (S.loans || []).map(l => ({ loan:l, info:loanInfo(l) })).filter(x => x.info.open),
     overdueLoans = loansOpen.filter(x => x.info.nextDue && x.info.nextDue < today()),
     upcoming = [
@@ -150,6 +149,12 @@ function commitmentDashboard() {
     installmentCount = dueItems.filter(x => x.kind === "installment" && !["cancelled","done"].includes(x.status)).length,
     loanCount = loansOpen.length, overdueCount = overdue.length + overdueLoans.length;
   const label = period.period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(period.anchor || today());
+  const chartRows = [
+    ["اقساط", installmentCount],
+    ["چک‌ها", checkCount],
+    ["بدهی‌های سررسیدشونده", loansOpen.filter(x=>x.info.nextDue && x.info.nextDue>=start && x.info.nextDue<=end).length]
+  ], chartMax = Math.max(1,...chartRows.map(x=>x[1]));
+
   let h = '<header class="appbar"><h1>'+esc(T("commitments.title"))+'</h1>'+topIcons(false)+'</header>';
   h += '<section class="plan-overview"><div class="plan-overview-head"><div><div class="sec">'+TH("period.title")+
     '</div><button class="plan-period-button" data-act="commitment-period">'+ic("event")+'<b>'+esc(label)+'</b>'+"⌄"+
@@ -163,6 +168,9 @@ function commitmentDashboard() {
     commitmentSectionTile("checks","receipt","چک‌ها","سررسید در "+label,checkCount)+
     commitmentSectionTile("loans","wallet","بدهی‌ها و مطالبات","مانده و برنامه بازپرداخت",loanCount)+
     commitmentSectionTile("goals","savings",T("goals.title"),T("goals.subtitle"),goalCount)+'</div>';
+  h += '<section class="plan-chart"><div class="sec">تعداد تعهدات در بازه</div>' +
+    chartRows.map(([name,count]) => '<div class="plan-chart-row"><span>'+name+'</span><div class="plan-chart-track"><i style="width:'+
+      (count/chartMax*100).toFixed(1)+'%"></i></div><b>'+commitmentCountLabel(count)+'</b></div>').join("") + '</section>';
   h += '<div class="plan-section-title"><div class="sec">موعدهای این بازه</div></div>';
   h += upcoming.length ? '<div class="list commit-list">'+upcoming.map(x=>x.html).join("")+'</div>' :
     '<div class="empty commit-empty">'+ic("check")+'<div>در این بازه موعد پیش‌رو وجود ندارد.</div></div>';
@@ -200,7 +208,7 @@ function commitmentDetail(kind) {
       if (!map.has(x.groupId)) map.set(x.groupId, []);
       map.get(x.groupId).push(x);
     });
-    const groups = [...map.entries()].map(([id,rows]) => {
+    const groups = [...map.entries()].map(([,rows]) => {
       rows.sort((a,b) => cmpDay(a.due,b.due) || (a.part||0)-(b.part||0));
       const first=rows[0], paid=rows.filter(x=>x.status==="done").length,
         open=rows.filter(x=>x.status==="open"), late=open.filter(x=>x.due<today()).length,
@@ -417,6 +425,13 @@ function commitmentOpen(id) {
     esc(commitmentStatusText(x)) +
     "</div></div>";
   if (x.note) h += '<p class="hint">' + esc(x.note) + "</p>";
+  if (x.statusHistory && x.statusHistory.length) {
+    const labels = { open: "در انتظار", done: "تسویه‌شده", returned: "برگشتی", cancelled: "لغوشده" };
+    h += '<div class="commit-history"><div class="sec">سوابق وضعیت</div>' +
+      x.statusHistory.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)).map(item =>
+        '<div class="commit-history-row"><span>'+esc(labels[item.status] || item.status)+'</span><small>'+esc(dayLabel(item.date))+'</small></div>'
+      ).join("") + '</div>';
+  }
   if (x.status === "open")
     h +=
       '<button class="btn" data-act="commitment-settle" data-v="' +
