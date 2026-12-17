@@ -122,3 +122,28 @@ declare function detectLabeledBankAccount(value: unknown, selectedBankId?: strin
   bank: IranianBankInfo | null;
 } | null;
 declare function maskBankIdentifier(value: unknown): string;
+
+
+/** Multiple virtual savings goals (js/goals.js). */
+interface FinancialGoal {
+  id: string;
+  name: string;
+  target: number;
+  currency: string;
+  status: "active" | "paused" | "completed";
+  priority: number;
+  monthlyFixed?: number | null;
+  incomePercent?: number | null;
+  targetDate?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+declare function goalsView(): string;
+declare function goalForm(id?: string): void;
+declare function goalSave(): void;
+declare function goalOpen(id: string): void;
+declare function goalMoveForm(id: string, direction: "add" | "release"): void;
+declare function goalMoveSave(): void;
+declare function goalById(id: string): FinancialGoal | undefined;
+declare function goalStatus(id: string, status: "active" | "paused" | "completed"): void;
+declare function goalDelete(id: string): void;
