@@ -160,7 +160,7 @@ function commitmentDashboard() {
     '<div class="empty commit-empty">' + ic("check") + '<div>' + TH("commitments.monthEmpty") + '</div></div>';
   if (overdueCount) h += '<button class="plan-alert-link" data-act="commitment-section" data-v="' +
     (overdueLoans.length ? "loans" : overdue.some(x => x.kind === "check") ? "checks" : "installments") + '">' +
-    ic("warning") + TH("commitments.overdueTitle", { count: overdueCount }) + ic("left") + '</button>';
+    ic("event") + TH("commitments.overdueTitle", { count: overdueCount }) + ic("left") + '</button>';
   return h;
 }
 function commitmentDetail(kind) {
