@@ -347,8 +347,8 @@ function drawSmCategoryDetail(el) {
   const split = catSplit(items, true);
   const days = Math.max(1, daysBetween(start, end > t ? t : end) + 1);
   const records = new Set(items.map(x => {
-    const t = entry(x.at || x.of);
-    return t ? (histHost(t) || t).id : "";
+    const record = entry(x.at || x.of);
+    return record ? (histHost(record) || record).id : "";
   }).filter(Boolean)).size;
   const pct = whole ? percent(Math.round(total / whole * 100)) : percent(0);
   let h =
