@@ -1157,5 +1157,15 @@
     "installmentPrefix": "Installment:",
     "newCheck": "New check",
     "newInstallment": "New installment plan"
-  }
+  },
+  "category.parent": "Übergeordnete Kategorie",
+  "category.noParent": "Keine übergeordnete Kategorie",
+  "category.parentHasChildren": "Diese Kategorie hat Unterkategorien und kann keine Unterkategorie werden.",
+  "summary.categoryBreakdown": "Desglose de {{name}}",
+  "summary.categoryShare": "{{pct}} del total de gastos",
+  "summary.categoryEntries": "{{count}} movimientos",
+  "summary.categoryAverage": "Promedio diario {{amount}}",
+  "summary.categoryDirect": "Gastos directos: {{name}}",
+  "summary.categoryBack": "Volver a las categorías",
+  "summary.categoryEmpty": "No se registraron gastos para esta categoría en este período."
 }
