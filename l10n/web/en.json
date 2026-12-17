@@ -1223,6 +1223,24 @@
     "statusSaved": "Goal status saved",
     "releaseBeforeDelete": "Release its allocation before deleting this goal.",
     "deleteTitle": "Delete this goal?",
-    "deleteBody": "Delete {{name}} and its allocation history?"
+    "deleteBody": "Delete {{name}} and its allocation history?",
+    "confidenceLow": "Low confidence",
+    "confidenceMedium": "Medium confidence",
+    "confidenceHigh": "Higher confidence",
+    "sixMonthSummary": "Last six completed months",
+    "historyCoverage": "Recorded activity in {{count}} of 6 months",
+    "averageIncome": "Average received",
+    "averageSpend": "Average spending",
+    "noHistoryData": "Not enough recorded history to calculate a useful average yet.",
+    "currentMonth": "Current month to date",
+    "received": "Received",
+    "spent": "Spent",
+    "dueCommitments": "Open payments due this month",
+    "goalPlan": "Goal contributions",
+    "safeBuffer": "Safety buffer (10%)",
+    "availableForGoals": "Available after recorded spending",
+    "planShortfall": "The current plan is short by {{amount}}.",
+    "planFeasible": "Current targets fit within this provisional estimate.",
+    "planCaveat": "This is a month-to-date estimate, not a promise. It uses recorded income and spending, open Plan payments due this month and a 10% buffer. Review essential costs and missing records before relying on it."
   }
 }
