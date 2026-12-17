@@ -45,6 +45,7 @@ Object.assign(window, {
   tallyPerms: onPerms,
   tallyPause: flushMirror,
   tallyLock: onLockState,
+  tallyCardScanned: bankCardScanned,
 });
 /* the page is drawn: the shell ends its launch screen (the logo). Called right away, not from requestAnimationFrame,
    which a still-hidden WebView may never run. */
