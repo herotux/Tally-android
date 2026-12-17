@@ -145,12 +145,13 @@ If the user later records an asset purchase in Tally, it remains an ordinary use
 Keep this additive and optional so older notebooks migrate safely. Exact field names must be reconciled with the current model during implementation; do not rename existing fields just to match this proposal.
 
 - `coachSettings`: enabled flag, analysis window (initially 6), last analysis date, and per-currency review preferences.
-- `financialGoals[]`: stable id, name, purpose, currency, target amount, active/paused/completed state, optional target date, optional percentage, optional fixed monthly amount, priority, created/updated dates. Multiple goals are supported at the same time.
+- `financialGoals[]`: stable id, name, currency, target amount, active/paused/completed state, optional target date, optional percentage, optional fixed monthly amount, priority, created/updated dates. Multiple goals are supported at the same time.
 - `goalMoves[]`: append-only virtual allocation events with stable id, goal id, direction (`add` or `release`), positive amount, date, timestamp and optional note. Currency is inherited from the referenced goal; it is never inferred from a different account or mixed with another currency.
 - The current virtual balance of a goal is the sum of its additions minus releases. Progress is `min(100%, virtual balance / target amount)`; remaining amount is never negative. A completed goal stops new additions but still permits releases and remains included in allocated-cash totals.
 - A virtual envelope is an earmark of existing cash, not a bank account or asset. It creates no transaction, transfer, account-balance change or new net worth. Total allocations in a currency are compared with the current balances of active non-card accounts in that currency. If allocations exceed available cash, show the shortfall clearly; never silently rewrite allocations. Available unallocated cash is `max(0, cash balances − all goal allocations)`.
+- A goal’s currency is locked after its first allocation event so historical amounts can never be reinterpreted in another currency.
 - Deleting a goal with a positive virtual balance is blocked until the user releases its allocation. Deleting an empty goal removes its related allocation history only after confirmation. Pausing a goal preserves its balance and still counts it as allocated cash.
-- For one goal, the monthly contribution target is the greater of the fixed amount and the percentage of received income when both are set. Across different goals, the individual targets are added for the global feasibility check; they are not merged or double-counted.
+- For one goal, the monthly contribution target is the greater of the fixed amount and the percentage of received income when both are set. Across different goals, the individual targets are added for the global feasibility check; they are not merged or double-counted. The current month-to-date estimate subtracts recorded spending, open Plan payments due this month, loan amounts due this month and a visible 10% received-income safety buffer; exact same-currency/date/amount Plan and loan dues are counted once. It is an estimate, not a guarantee, and must say that missing essential costs or incomplete records can change the result.
 - `coachCategoryPrefs`: category id + currency scope, flexibility classification, protected flag, optional user note.
 - `coachFeedback[]`: recommendation fingerprint, goal id, category id, action (accepted/edited/not-now/not-suitable), chosen value if edited, date, optional reason.
 - `coachSnapshots[]` (only if needed for explainable historical comparison): period, currency, input-data fingerprint, calculated metrics and algorithm version. Prefer deriving metrics on demand if performance allows; do not store copies of transactions.
@@ -218,6 +219,7 @@ Keep calculations independent from DOM and localStorage so they can be unit-test
 - Allocation events increase only the selected goal's virtual balance; releases cannot exceed that goal's current balance.
 - Allocations cannot be added beyond unallocated cash in that currency; all goal allocations are aggregated across active, paused and completed goals.
 - Different currencies never mix in goal balances, cash availability or feasibility checks.
+- Goal currency cannot be changed after the first allocation event.
 - Goal allocations never create transactions, change account balances, or increase net worth; deleting an allocated goal is blocked.
 - Pausing and completing a goal preserve its allocation; completed goals cannot receive new allocations but can release existing ones.
 - Goal create/edit/allocate/release/pause/complete/delete actions are undoable and survive backup/restore.
