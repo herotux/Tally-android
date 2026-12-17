@@ -190,7 +190,7 @@ function goalsView() {
         : "") +
       '</div>';
   }).join("");
-  return '<section class="goals-panel"><div class="goal-section-head"><div><div class="sec">' + TH("goals.title") +
+  return '<section class="goals-page"><div class="goal-section-head"><div><div class="sec">' + TH("goals.title") +
     '</div><div class="muted small">' +
     TH("goals.subtitle") +
     '</div></div><button class="btn tonal" data-act="goal-new">' +
