@@ -30,13 +30,18 @@ const ok = (condition, message) => {
     const bluCard = makeCard("62198618");
     const samanCard = makeCard("621986");
     const bluSheba = makeSheba("056");
+    const melliCard = makeCard("636214");
+    const legacyMelliSheba = makeSheba("062");
     const cardFa = bluCard.replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]);
     const shebaFa = bluSheba.replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]);
     const labelled = detectLabeledBankAccount("شماره حساب: ۱۲۳۴۵۶۷۸۹۰۱۲", "mellat");
     return {
-      bluCard, samanCard, bluSheba, cardFa, shebaFa,
+      bluCard, samanCard, bluSheba, cardFa, shebaFa, melliCard, legacyMelliSheba,
       bluByCard: bankByCard(bluCard)?.id,
       samanByCard: bankByCard(samanCard)?.id,
+      melliByCard: bankByCard(melliCard)?.id,
+      legacyShebaValid: bankIsValidSheba(legacyMelliSheba),
+      legacyShebaBank: bankBySheba(legacyMelliSheba)?.id,
       shebaValid: bankIsValidSheba(bluSheba),
       shebaBank: bankBySheba(bluSheba)?.id,
       randomNumber: detectLabeledBankAccount("پرداخت ۱۲۳۴۵۶۷۸۹۰۱۲", "mellat"),
@@ -48,6 +53,9 @@ const ok = (condition, message) => {
   ok(result.bluByCard === "blu", "Blu is distinguished by its eight-digit card prefix");
   ok(result.samanByCard === "saman", "Saman is returned for its ordinary six-digit card prefix");
   ok(result.shebaValid && result.shebaBank === "saman", "Blu-linked Sheba identifies the underlying Saman bank, not Blu");
+  ok(result.melliByCard === "melli" && result.legacyShebaValid && result.legacyShebaBank === "melli", "Melli BIN and legacy Sheba code follow Homa registry");
+  const logoResults = await page.evaluate(async () => Promise.all(IRANIAN_BANKS.filter(bank => bank.logo).map(async bank => ({ id: bank.id, status: (await fetch("banks/" + bank.logo)).status }))));
+  ok(logoResults.every(item => item.status === 200), "all configured offline bank logos load: " + logoResults.filter(item => item.status !== 200).map(item => item.id).join(", "));
   ok(result.randomNumber === null && result.labelledLast4 === "9012", "account numbers require an explicit account label");
   ok(result.digitNormalization, "Persian digits normalize before lookup");
 
