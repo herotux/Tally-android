@@ -134,6 +134,16 @@ document.addEventListener(
       case "goal-delete":
         goalDelete(v);
         break;
+      case "commitment-section":
+        V.commitSection = v;
+        render();
+        scrollTo(0, 0);
+        break;
+      case "commitment-back":
+        V.commitSection = "";
+        render();
+        scrollTo(0, 0);
+        break;
       case "commitment-period":
         periodDialog({ ...(V.commitPeriod || { period: "month", anchor: today() }), commitment: true });
         break;
