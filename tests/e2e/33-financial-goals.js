@@ -1,0 +1,110 @@
+const { chromium } = require("playwright");
+
+let failed = 0;
+const ok = (condition, label) => {
+  console.log((condition ? "PASS " : "FAIL ") + label);
+  if (!condition) failed++;
+};
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+  page.on("pageerror", e => {
+    console.error("PAGE ERROR", e);
+    failed++;
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("tally:v1", JSON.stringify({
+      v: 11,
+      settings: { cur: "USD", calendar: "gregorian" },
+      accounts: [{ id: "cash", name: "Cash", type: "bank", currency: "USD", opening: 5000 }],
+      txns: [],
+      loans: [],
+      assets: [],
+      commitments: [],
+      financialGoals: [],
+      goalMoves: [],
+    }));
+  });
+  await page.goto(process.env.TALLY_URL);
+  await page.waitForSelector('#nav [data-act="tab"][data-v="commitments"]');
+  await page.click('#nav [data-act="tab"][data-v="commitments"]');
+  await page.waitForSelector(".goals-panel");
+
+  const createGoal = async (name, target, fixed) => {
+    await page.click('[data-act="goal-new"]');
+    await page.fill("#goal-name", name);
+    await page.fill("#goal-target", String(target));
+    await page.fill("#goal-fixed", String(fixed));
+    await page.click('[data-act="goal-save"]');
+    await page.waitForFunction(n => [...document.querySelectorAll(".goal-card .goal-name")].some(x => x.textContent === n), name);
+  };
+  const openGoal = async name => {
+    await page.locator(".goal-card").filter({ hasText: name }).click();
+    await page.waitForSelector("#sheet [data-act='goal-add']");
+  };
+  const allocate = async amount => {
+    await page.click('#sheet [data-act="goal-add"]');
+    await page.fill("#goal-move-amount", String(amount));
+    await page.click('#sheet [data-act="goal-move-save"]');
+    await page.waitForSelector(".goals-panel");
+  };
+
+  await createGoal("Emergency fund", 10000, 1000);
+  await createGoal("Travel", 20000, 500);
+  ok(await page.locator(".goal-card").count() === 2, "two independent goals can coexist");
+
+  await openGoal("Emergency fund");
+  await allocate(3000);
+  await openGoal("Emergency fund");
+  ok((await page.locator("#sheet .goal-detail-amount").innerText()).includes("3,000"), "first goal keeps its own virtual balance");
+  await page.click("#sheet .close");
+  await openGoal("Travel");
+  await allocate(1500);
+  await openGoal("Travel");
+  ok((await page.locator("#sheet .goal-detail-amount").innerText()).includes("1,500"), "second goal has an independent balance");
+
+  await page.click("#sheet .close");
+  await openGoal("Travel");
+  await page.click('#sheet [data-act="goal-add"]');
+  await page.fill("#goal-move-amount", "1000");
+  await page.click('#sheet [data-act="goal-move-save"]');
+  ok((await page.locator("#snack").innerText()).length > 0, "allocation beyond unallocated cash is rejected");
+  await page.waitForSelector(".goals-panel");
+  const saved = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("tally:v1"));
+    const totals = Object.fromEntries(s.financialGoals.map(g => [g.name, s.goalMoves.filter(m => m.goalId === g.id).reduce((n, m) => n + (m.direction === "add" ? m.amount : -m.amount), 0)]));
+    return { totals, balance: s.accounts[0].opening };
+  });
+  ok(saved.totals["Emergency fund"] === 3000 && saved.totals.Travel === 1500, "rejected allocation does not change either goal");
+  ok(saved.balance === 5000, "virtual allocations never change the real account balance");
+
+  await openGoal("Emergency fund");
+  await page.click('#sheet [data-act="goal-release"]');
+  await page.fill("#goal-move-amount", "500");
+  await page.click('#sheet [data-act="goal-move-save"]');
+  await page.waitForSelector(".goals-panel");
+  const afterRelease = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("tally:v1"));
+    const g = s.financialGoals.find(x => x.name === "Emergency fund");
+    return s.goalMoves.filter(m => m.goalId === g.id).reduce((n, m) => n + (m.direction === "add" ? m.amount : -m.amount), 0);
+  });
+  ok(afterRelease === 2500, "releasing savings reduces only the selected goal");
+
+  await page.reload();
+  await page.waitForSelector('#nav [data-act="tab"][data-v="commitments"]');
+  await page.click('#nav [data-act="tab"][data-v="commitments"]');
+  await page.waitForSelector(".goal-card");
+  const persisted = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("tally:v1"));
+    return s.v === 11 && s.financialGoals.length === 2 && s.goalMoves.length === 3;
+  });
+  ok(persisted, "goals and allocation history survive a reload and use data version 11");
+
+  await browser.close();
+  console.log(failed ? failed + " FAILED" : "ALL PASSED");
+  process.exitCode = failed ? 1 : 0;
+})().catch(e => {
+  console.error(e);
+  process.exitCode = 1;
+});
