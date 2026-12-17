@@ -35,7 +35,7 @@ function plannerEventRow(x) {
   return '<article class="planner-task planner-event"><span class="planner-event-icon">'+ic("event")+'</span><button class="planner-task-main" data-act="planner-event-edit" data-v="'+esc(x.id)+'"><b>'+esc(x.title)+'</b><small>'+esc(dayLabel(x.date)+(x.time?" · "+x.time:""))+(x.note?" · "+esc(x.note):"")+'</small></button><button class="btn tonal small-btn" data-act="planner-event-toggle" data-v="'+esc(x.id)+'">'+(x.status==="done"?"برگزار شد":"انجام شد")+'</button></article>';
 }
 function plannerHabitCard(h) {
-  const days=plannerLastDays(7), done=days.filter(d=>plannerDoneOn(h,d)).length, pct=Math.round(done/7*100);
+  const days=plannerLastDays(7), done=days.filter(d=>plannerDoneOn(h,d)).length, pct=Math.min(100,Math.round(done/h.targetPerWeek*100));
   return '<article class="planner-habit"><div class="planner-habit-head"><div><b>'+esc(h.title)+'</b><small>'+done+' از ۷ روز گذشته · هدف '+h.targetPerWeek+' روز در هفته</small></div>'+
     '<button class="btn tonal small-btn" data-act="habit-edit" data-v="'+esc(h.id)+'">ویرایش</button></div>'+
     '<div class="planner-week">'+days.map(d=>'<button class="'+(plannerDoneOn(h,d)?'hit':'')+'" data-act="habit-check" data-v="'+esc(h.id)+'" data-day="'+d+'"><i></i><small>'+esc(dayLabel(d))+'</small></button>').join("")+'</div>'+
