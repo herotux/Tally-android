@@ -21,6 +21,9 @@ interface TallyBridge {
   getLocale(): string;
   getVersion(): string;
   haptic(kind: string, level: number): void;
+  copyText(value: string): void;
+  shareText(value: string): void;
+  qrPngBase64(value: string): string;
   is24h(): boolean;
   keepState(seq: number, json: string): void;
   keptState(): string;
