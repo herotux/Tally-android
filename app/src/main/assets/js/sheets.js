@@ -1381,7 +1381,8 @@ function bankPreview() {
     box.textContent = "بانک شماره کارت و شبا با هم مطابقت ندارند"; F.bankDetected = null; return;
   }
   F.bankDetected = bank ? bank.id : null;
-  box.innerHTML = bank ? (bank.id === "blu" ? '<img src="banks/blu.svg" alt="" width="28" height="28" style="vertical-align:middle;margin-inline-end:8px">' : ic("account_balance") + " ") + esc(bank.name) : "بانک از روی این شناسه شناسایی نشد";
+  const logo = bank && bank.logo ? `<img src="banks/${esc(bank.logo)}" alt="" width="28" height="28" style="vertical-align:middle;margin-inline-end:8px">` : ic("account_balance") + " ";
+  box.innerHTML = bank ? logo + esc(bank.name) : "بانک از روی این شناسه شناسایی نشد";
 }
 /* the opening field's label and hint for an account of that type: a card's is what it owes */
 const openLabel = type =>
