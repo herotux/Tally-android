@@ -17,7 +17,10 @@ const ok = (condition, label) => {
     localStorage.setItem("tally:v1", JSON.stringify({
       v: 11,
       settings: { cur: "USD", calendar: "gregorian" },
-      accounts: [{ id: "cash", name: "Cash", type: "bank", currency: "USD", opening: 5000 }, { id: "euro", name: "Euro", type: "bank", currency: "EUR", opening: 10000 }],
+      accounts: [
+        { id: "cash", name: "Cash", type: "bank", currency: "USD", opening: 5000 },
+        { id: "euro", name: "Euro", type: "bank", currency: "EUR", opening: 10000 },
+      ],
       txns: [],
       loans: [],
       assets: [],
@@ -38,7 +41,10 @@ const ok = (condition, label) => {
     await page.fill("#goal-fixed", String(fixed));
     await page.selectOption("#goal-currency", currency);
     await page.click('[data-act="goal-save"]');
-    await page.waitForFunction(n => [...document.querySelectorAll(".goal-card .goal-name")].some(x => x.textContent === n), name);
+    await page.waitForFunction(
+      n => [...document.querySelectorAll(".goal-card .goal-name")].some(x => x.textContent === n),
+      name
+    );
   };
   const openGoal = async name => {
     await page.locator(".goal-card").filter({ hasText: name }).click();
@@ -59,19 +65,28 @@ const ok = (condition, label) => {
   await openGoal("Emergency fund");
   await allocate(3000);
   await openGoal("Emergency fund");
-  ok((await page.locator("#sheet .goal-detail-amount").innerText()).includes("3,000"), "first goal keeps its own virtual balance");
+  ok(
+    (await page.locator("#sheet .goal-detail-amount").innerText()).includes("3,000"),
+    "first goal keeps its own virtual balance"
+  );
   await page.click('#sheet [data-act="goal-edit"]');
   ok(await page.locator("#goal-currency").isDisabled(), "goal currency is locked after allocation history exists");
   await page.click('#sheet [data-act="close"]');
   await openGoal("Travel");
   await allocate(1500);
   await openGoal("Travel");
-  ok((await page.locator("#sheet .goal-detail-amount").innerText()).includes("1,500"), "second goal has an independent balance");
+  ok(
+    (await page.locator("#sheet .goal-detail-amount").innerText()).includes("1,500"),
+    "second goal has an independent balance"
+  );
   await page.click('#sheet [data-act="close"]');
   await openGoal("Euro trip");
   await allocate(9000);
   await openGoal("Euro trip");
-  ok((await page.locator("#sheet .goal-detail-amount").innerText()).includes("9,000"), "a goal keeps its own currency balance");
+  ok(
+    (await page.locator("#sheet .goal-detail-amount").innerText()).includes("9,000"),
+    "a goal keeps its own currency balance"
+  );
 
   await page.click('#sheet [data-act="close"]');
   await openGoal("Travel");
@@ -82,11 +97,24 @@ const ok = (condition, label) => {
   await page.waitForSelector(".goals-panel");
   const saved = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tally:v1"));
-    const totals = Object.fromEntries(s.financialGoals.map(g => [g.name, s.goalMoves.filter(m => m.goalId === g.id).reduce((n, m) => n + (m.direction === "add" ? m.amount : -m.amount), 0)]));
+    const totals = Object.fromEntries(
+      s.financialGoals.map(g => [
+        g.name,
+        s.goalMoves
+          .filter(m => m.goalId === g.id)
+          .reduce((n, m) => n + (m.direction === "add" ? m.amount : -m.amount), 0),
+      ])
+    );
     return { totals, balances: s.accounts.map(a => [a.currency, a.opening]) };
   });
-  ok(saved.totals["Emergency fund"] === 3000 && saved.totals.Travel === 1500, "rejected allocation does not change either goal");
-  ok(saved.balances.find(x => x[0] === "USD")[1] === 5000 && saved.balances.find(x => x[0] === "EUR")[1] === 10000, "virtual allocations never change real account balances");
+  ok(
+    saved.totals["Emergency fund"] === 3000 && saved.totals.Travel === 1500,
+    "rejected allocation does not change either goal"
+  );
+  ok(
+    saved.balances.find(x => x[0] === "USD")[1] === 5000 && saved.balances.find(x => x[0] === "EUR")[1] === 10000,
+    "virtual allocations never change real account balances"
+  );
 
   await openGoal("Emergency fund");
   await page.click('#sheet [data-act="goal-release"]');
@@ -96,7 +124,9 @@ const ok = (condition, label) => {
   const afterRelease = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("tally:v1"));
     const g = s.financialGoals.find(x => x.name === "Emergency fund");
-    return s.goalMoves.filter(m => m.goalId === g.id).reduce((n, m) => n + (m.direction === "add" ? m.amount : -m.amount), 0);
+    return s.goalMoves
+      .filter(m => m.goalId === g.id)
+      .reduce((n, m) => n + (m.direction === "add" ? m.amount : -m.amount), 0);
   });
   ok(afterRelease === 2500, "releasing savings reduces only the selected goal");
 
