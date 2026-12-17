@@ -335,7 +335,7 @@ function drawSmCategoryDetail(el) {
   const parent = cat(SM.detail);
   if (!parent) { SM.detail = null; return drawSm(); }
   const [start, end] = SM.span;
-  const t = today(), current = end >= t;
+  const todayIso = today(), current = end >= todayIso;
   const periodTitle = SM.mode === "y" ? start.slice(0, 4) :
     SM.mode === "m" ? capFirst(monthLabel(start.slice(0, 7), true)) :
     SM.mode === "d" ? dayName(start) : rangeLabel(start, end);
@@ -345,7 +345,7 @@ function drawSmCategoryDetail(el) {
   const total = rnd(items.reduce((n, x) => n + x.amount, 0));
   const whole = rnd(all.reduce((n, x) => n + x.amount, 0));
   const split = catSplit(items, true);
-  const days = Math.max(1, daysBetween(start, end > t ? t : end) + 1);
+  const days = Math.max(1, daysBetween(start, end > todayIso ? todayIso : end) + 1);
   const records = new Set(items.map(x => {
     const record = entry(x.at || x.of);
     return record ? (histHost(record) || record).id : "";
