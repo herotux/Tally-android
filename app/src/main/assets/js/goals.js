@@ -25,7 +25,7 @@ function goalProgress(g) {
   return { saved, remaining: rnd(Math.max(0, g.target - saved)), pct: g.target > 0 ? Math.min(100, Math.max(0, (saved / g.target) * 100)) : 0 };
 }
 function goalMonthlyTarget(g) {
-  const [start, end] = commitmentMonthRange(today());
+  const start = commitmentMonthRange(today())[0];
   const income = gotIn(g.currency, start, today());
   const byPercent = g.incomePercent == null ? 0 : income * g.incomePercent / 100;
   const fixed = g.monthlyFixed == null ? 0 : g.monthlyFixed;
@@ -51,15 +51,15 @@ function goalSixMonthSummary(cur) {
     const [start, end] = commitmentMonthRange(commitmentShiftMonth(currentStart, -i));
     months.push({ ...goalMonthMetrics(cur, start, end), start, end });
   }
-  const usable = months.filter(m => m.entries > 0 || m.income > 0);
-  const avg = key => usable.length ? rnd(usable.reduce((n, m) => n + m[key], 0) / usable.length) : 0;
+  const activeMonths = months.filter(m => m.entries > 0 || m.income > 0);
+  const avg = key => activeMonths.length ? rnd(activeMonths.reduce((n, m) => n + m[key], 0) / activeMonths.length) : 0;
   return {
-    count: usable.length,
+    count: activeMonths.length,
     averageIncome: avg("income"),
     averageSpend: avg("spent"),
-    medianIncome: goalMedian(usable.map(m => m.income)),
-    medianSpend: goalMedian(usable.map(m => m.spent)),
-    confidence: usable.length < 3 ? "low" : usable.length < 6 ? "medium" : "high",
+    medianIncome: goalMedian(activeMonths.map(m => m.income)),
+    medianSpend: goalMedian(activeMonths.map(m => m.spent)),
+    confidence: activeMonths.length < 3 ? "low" : activeMonths.length < 6 ? "medium" : "high",
   };
 }
 function goalPlanSummary(cur) {
@@ -160,8 +160,8 @@ function goalForm(id) {
   if (id && !old) return;
   const cur = old ? old.currency : S.settings.cur || goalCurrencyList()[0] || "", currencyLocked = !!(old && goalMovesFor(old.id).length);
   GF = { id, targetDate: old && old.targetDate || "" };
-  const currencies = goalCurrencyList();
-  const opts = currencies.map(c => '<option value="' + esc(c) + '"' + (c === cur ? " selected" : "") + ">" +
+  const goalCurrencies = goalCurrencyList();
+  const opts = goalCurrencies.map(c => '<option value="' + esc(c) + '"' + (c === cur ? " selected" : "") + ">" +
     esc(formCurrencyLabel(c)) + "</option>").join("");
   const h = '<div class="form">' +
     '<label class="field"><span>' + TH("goals.name") + '</span><input id="goal-name" maxlength="60" value="' +
