@@ -152,7 +152,7 @@ function commitmentDashboard() {
   const label = period.period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(period.anchor || today());
   let h = '<header class="appbar"><h1>'+esc(T("commitments.title"))+'</h1>'+topIcons(false)+'</header>';
   h += '<section class="plan-overview"><div class="plan-overview-head"><div><div class="sec">'+TH("period.title")+
-    '</div><button class="plan-period-button" data-act="commitment-period">'+ic("calendar")+'<b>'+esc(label)+'</b>'+ic("down")+
+    '</div><button class="plan-period-button" data-act="commitment-period">'+ic("event")+'<b>'+esc(label)+'</b>'+"⌄"+
     '</button></div><span class="plan-overview-mark">'+ic("event")+'</span></div><div class="plan-kpis">'+
     '<div class="plan-kpi pay"><small>سررسید پرداخت در بازه</small>'+commitmentTotalsHtml(commitmentTotals(openPeriod,"pay"))+'</div>'+
     '<div class="plan-kpi receive"><small>سررسید دریافت در بازه</small>'+commitmentTotalsHtml(commitmentTotals(openPeriod,"receive"))+'</div>'+
@@ -181,8 +181,8 @@ function commitmentDetail(kind) {
   let h = '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="'+
     TH("common.back")+'">'+ic("back")+'</button><h1>'+(isCheck ? "چک‌ها" : "اقساط")+'</h1>'+topIcons(false)+'</header>';
   const periodLabel = commitmentPeriod().period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(commitmentPeriod().anchor);
-  h += '<div class="commit-period-strip"><button class="plan-period-button" data-act="commitment-period">'+ic("calendar")+
-    '<b>'+esc(periodLabel)+'</b>'+ic("down")+'</button><span class="muted small">'+dayLabel(start)+' تا '+dayLabel(end)+'</span></div>';
+  h += '<div class="commit-period-strip"><button class="plan-period-button" data-act="commitment-period">'+ic("event")+
+    '<b>'+esc(periodLabel)+'</b>'+"⌄"+'</button><span class="muted small">'+dayLabel(start)+' تا '+dayLabel(end)+'</span></div>';
   h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="'+type+'">'+ic("add")+
     TH(isCheck ? "commitments.addCheck" : "commitments.addInstallment")+'</button></div>';
   const section = (title,rows,empty) => '<div class="commit-section-head"><div class="sec">'+title+
@@ -537,6 +537,7 @@ function commitmentConfirm() {
       x.status = "done";
       x.settledDate = date;
       x.txnId = txnId;
+      x.statusHistory = [...(x.statusHistory || []), { status: "done", date, ts: Date.now() }];
     })
   );
 }
@@ -545,6 +546,7 @@ function commitmentReturn(id) {
   if (!x || x.kind !== "check" || x.direction !== "receive" || x.status !== "open") return;
   withUndo(T("commitments.returned"), () => {
     x.status = "returned";
+    x.statusHistory = [...(x.statusHistory || []), { status: "returned", date: today(), ts: Date.now() }];
   });
   commitmentOpen(id);
 }
@@ -553,6 +555,7 @@ function commitmentReopen(id) {
   if (!x || x.status !== "returned") return;
   withUndo(T("commitments.reopened"), () => {
     x.status = "open";
+    x.statusHistory = [...(x.statusHistory || []), { status: "open", date: today(), ts: Date.now() }];
   });
   commitmentOpen(id);
 }
