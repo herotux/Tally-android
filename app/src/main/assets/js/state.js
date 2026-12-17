@@ -239,6 +239,7 @@ function migrate(o) {
         i: own(ICONS, c.i) ? c.i : "",
         kind: c.kind === "in" ? "in" : "out",
         hidden: !!c.hidden,
+        ...(typeof c.parent === "string" && c.parent ? { parent: sid(c.parent) } : {}),
       }));
       if (!(ver >= 4))
         s.cats.forEach(c => {
@@ -274,6 +275,12 @@ function migrate(o) {
     });
   s.settings.otherIcon = 1;
   uniq(s.cats);
+  /* Keep only one-level parent links to an existing category of the same kind; broken links become roots. */
+  const catsById = new Map(s.cats.map(c => [c.id, c]));
+  s.cats.forEach(c => {
+    const p = catsById.get(c.parent);
+    if (!p || p.kind !== c.kind || p.id === c.id || p.parent) delete c.parent;
+  });
   /* a deleted built-in that is back in the list (Undo, or a hand-made file) is no longer gone */
   const goneNow = gone.filter(id => !s.cats.some(c => c.id === id));
   if (goneNow.length) s.settings.goneCats = goneNow;
@@ -785,7 +792,7 @@ const balanceIn = (cur, b) =>
       .filter(a => a.currency === cur)
       .reduce((q, a) => q + b[a.id], 0)
   );
-const outCats = () => S.cats.filter(c => c.kind === "out" && !c.hidden);
+const outCats = () => S.cats.filter(c => c.kind === "out" && !c.hidden && !catParent(c));
 /* the ring has room for 24 spending categories: true (and said) when one more of that kind wouldn't fit */
 const MAX_OUT_CATS = 24;
 function catsFull(kind) {
