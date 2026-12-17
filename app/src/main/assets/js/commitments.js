@@ -106,7 +106,7 @@ function commitmentRow(x) {
   );
 }
 function commitmentCountLabel(n) {
-  return n ? String(n) : "۰";
+  return n ? groupDigits(String(n)) : "۰";
 }
 function commitmentSectionTile(id, icon, title, detail, count) {
   return '<button class="plan-category" data-act="commitment-section" data-v="' + id + '">' +
@@ -136,12 +136,12 @@ function commitmentDashboard() {
     '</small><b>' + commitmentCountLabel(overdue.length) + '</b></div><div class="plan-kpi">' +
     '<small>' + TH("commitments.returnedTitle", { count: returned.length }) + '</small><b>' +
     commitmentCountLabel(returned.length) + '</b></div></div></section>';
-  h += '<div class="plan-section-title"><div class="sec">' + TH("common.manage") + '</div></div>' +
+  h += '<div class="plan-section-title"><div class="sec">' + "مدیریت بخش‌ها" + '</div></div>' +
     '<div class="plan-category-list">' +
-    commitmentSectionTile("installments", "event", T("commitments.addInstallment"), T("commitments.monthDue", { month: commitmentMonthTitle(today()) }), installmentCount) +
-    commitmentSectionTile("checks", "receipt", T("commitments.addCheck"), T("commitments.returnedTitle", { count: returned.filter(x => x.kind === "check").length }), checkCount) +
+    commitmentSectionTile("installments", "schedule", T("commitments.newInstallment"), T("commitments.monthDue", { month: commitmentMonthTitle(today()) }), installmentCount) +
+    commitmentSectionTile("checks", "receipt", T("commitments.newCheck"), T("commitments.returnedTitle", { count: returned.filter(x => x.kind === "check").length }), checkCount) +
     commitmentSectionTile("loans", "wallet", T("liabs.loans"), T("liabs.loansHint"), loanCount) +
-    commitmentSectionTile("goals", "target", T("goals.title"), T("goals.subtitle"), goalCount) +
+    commitmentSectionTile("goals", "savings", T("goals.title"), T("goals.subtitle"), goalCount) +
     '</div>';
   h += '<div class="plan-section-title"><div class="sec">' + TH("commitments.monthDue", { month: T("day.today") }) +
     '</div></div>';
@@ -149,7 +149,7 @@ function commitmentDashboard() {
     '<div class="empty commit-empty">' + ic("check") + '<div>' + TH("commitments.monthEmpty") + '</div></div>';
   if (overdue.length) h += '<button class="plan-alert-link" data-act="commitment-section" data-v="' +
     (overdue.some(x => x.kind === "check") ? "checks" : "installments") + '">' +
-    ic("alert") + TH("commitments.overdueTitle", { count: overdue.length }) + ic("left") + '</button>';
+    ic("warning") + TH("commitments.overdueTitle", { count: overdue.length }) + ic("left") + '</button>';
   return h;
 }
 function commitmentDetail(kind) {
@@ -162,7 +162,7 @@ function commitmentDetail(kind) {
     closed = items.filter(x => x.status === "done" || x.status === "cancelled");
   let h = '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="' +
     TH("common.back") + '">' + ic("back") + '</button><h1>' +
-    esc(isCheck ? T("commitments.addCheck") : T("commitments.addInstallment")) +
+    esc(isCheck ? T("commitments.newCheck") : T("commitments.newInstallment")) +
     '</h1>' + topIcons(false) + '</header>';
   h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="' + type + '">' +
     ic("add") + TH(isCheck ? "commitments.addCheck" : "commitments.addInstallment") + '</button></div>';
@@ -181,7 +181,7 @@ function commitmentLoanDetail() {
     TH("common.back") + '">' + ic("back") + '</button><h1>' + esc(T("liabs.loans")) +
     '</h1>' + topIcons(false) + '</header><div class="plan-loan-section">' +
     loanSection("borrow", T("liabs.loans"), T("liabs.loansHint"), T("liabs.borrowBtn")) +
-    loanSection("lend", T("loan.lend"), T("loan.lend"), T("home.lend")) + '</div>';
+    loanSection("lend", T("home.lend"), T("home.lend"), T("home.lend")) + '</div>';
 }
 function commitmentsView() {
   const section = V.commitSection || "";
