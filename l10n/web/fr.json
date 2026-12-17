@@ -1258,6 +1258,24 @@
     "statusSaved": "Statut enregistré",
     "releaseBeforeDelete": "Libérez l’affectation avant de supprimer cet objectif.",
     "deleteTitle": "Supprimer cet objectif ?",
-    "deleteBody": "Supprimer {{name}} et son historique ?"
+    "deleteBody": "Supprimer {{name}} et son historique ?",
+    "confidenceLow": "Fiabilité faible",
+    "confidenceMedium": "Fiabilité moyenne",
+    "confidenceHigh": "Fiabilité élevée",
+    "sixMonthSummary": "Les six derniers mois terminés",
+    "historyCoverage": "Activité enregistrée sur {{count}} mois sur 6",
+    "averageIncome": "Revenus moyens reçus",
+    "averageSpend": "Dépenses moyennes",
+    "noHistoryData": "L’historique enregistré est encore insuffisant pour calculer une moyenne utile.",
+    "currentMonth": "Mois en cours à ce jour",
+    "received": "Reçu",
+    "spent": "Dépensé",
+    "dueCommitments": "Paiements ouverts dus ce mois-ci",
+    "goalPlan": "Contributions aux objectifs",
+    "safeBuffer": "Marge de sécurité (10 %)",
+    "availableForGoals": "Disponible après les dépenses enregistrées",
+    "planShortfall": "Il manque {{amount}} au plan actuel.",
+    "planFeasible": "Les objectifs actuels tiennent dans cette estimation provisoire.",
+    "planCaveat": "Il s’agit d’une estimation du mois à ce jour, pas d’une promesse. Elle utilise les revenus et dépenses enregistrés, les paiements ouverts dus ce mois-ci et une marge de 10 %. Vérifiez les dépenses essentielles et les données manquantes avant de vous y fier."
   }
 }
