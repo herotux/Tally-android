@@ -187,7 +187,9 @@ function goalsView() {
       esc(money(allocated, cur)) + '</b><span class="muted small">' +
       TH("goals.unallocated", { amount: money(Math.max(0, cash - allocated), cur) }) + '</span>' +
       (allocated > cash
-        ? '<span class="goal-warning">' + TH("goals.overallocated", { amount: money(allocated - cash, cur) }) + '</span>'
+        ? '<span class="goal-warning">' +
+          TH("goals.overallocated", { amount: money(allocated - cash, cur) }) +
+          '</span>'
         : "") +
       '</div>';
   }).join("");
@@ -200,7 +202,11 @@ function goalsView() {
       '<div class="goal-empty">' + ic("wallet") + '<b>' + TH("goals.empty") + '</b><span class="muted small">' +
       TH("goals.emptyHint") + '</span></div>') +
     (totals
-      ? '<div class="goal-fund-summary"><div class="muted small">' + TH("goals.fundTitle") + '</div>' + totals + '</div>'
+      ? '<div class="goal-fund-summary"><div class="muted small">' +
+        TH("goals.fundTitle") +
+        '</div>' +
+        totals +
+        '</div>'
       : "") +
     goalCurrencyList().map(goalCoachOverview).join("") +
     '<p class="goal-virtual-note">' + TH("goals.virtualNote") + '</p></section>';
@@ -315,7 +321,9 @@ function goalMoveSave() {
 function goalOpen(id) {
   const g = goalById(id);
   if (!g) return;
-  const p = goalProgress(g), monthly = g.status === "active" ? goalMonthlyTarget(g) : { target: 0 }, history = goalMovesFor(id).slice().reverse().slice(0, 8);
+  const p = goalProgress(g),
+    monthly = g.status === "active" ? goalMonthlyTarget(g) : { target: 0 },
+    history = goalMovesFor(id).slice().reverse().slice(0, 8);
   const historyHtml = history.length ? '<div class="list goal-history">' + history.map(m =>
     '<div class="goal-history-row"><span>' +
     esc(dayLabel(m.date)) +
@@ -341,11 +349,40 @@ function goalOpen(id) {
     (g.targetDate
       ? '<div class="muted small">' + TH("goals.targetDateValue", { date: dayLabel(g.targetDate) }) + '</div>'
       : "") +
-    '<div class="goal-detail-actions">' + (g.status !== "completed" ? '<button class="btn tonal" data-act="goal-add" data-v="' + esc(g.id) + '">' + TH("goals.add") + '</button>' : "") + '<button class="btn tonal" data-act="goal-release" data-v="' + esc(g.id) + '">' + TH("goals.release") + '</button></div><div class="sec">' + TH("goals.history") + '</div>' + historyHtml +
+    '<div class="goal-detail-actions">' +
+    (g.status !== "completed"
+      ? '<button class="btn tonal" data-act="goal-add" data-v="' + esc(g.id) + '">' + TH("goals.add") + '</button>'
+      : "") +
+    '<button class="btn tonal" data-act="goal-release" data-v="' +
+    esc(g.id) +
+    '">' +
+    TH("goals.release") +
+    '</button></div><div class="sec">' +
+    TH("goals.history") +
+    '</div>' +
+    historyHtml +
     '<div class="goal-management"><button class="btn text" data-act="goal-edit" data-v="' + esc(g.id) + '">' +
-    TH("common.edit") + '</button>' + (g.status !== "completed" ? '<button class="btn text" data-act="goal-toggle" data-v="' + esc(g.id) + '">' + TH(g.status === "paused" ? "goals.resume" : "goals.pause") + '</button>' : "") +
-    (g.status !== "completed" ? '<button class="btn text" data-act="goal-complete" data-v="' + esc(g.id) + '">' + TH("goals.complete") + '</button>' : "") +
-    '<button class="btn text danger" data-act="goal-delete" data-v="' + esc(g.id) + '">' + TH("common.delete") + '</button></div></div>';
+    TH("common.edit") +
+    '</button>' +
+    (g.status !== "completed"
+      ? '<button class="btn text" data-act="goal-toggle" data-v="' +
+        esc(g.id) +
+        '">' +
+        TH(g.status === "paused" ? "goals.resume" : "goals.pause") +
+        '</button>'
+      : "") +
+    (g.status !== "completed"
+      ? '<button class="btn text" data-act="goal-complete" data-v="' +
+        esc(g.id) +
+        '">' +
+        TH("goals.complete") +
+        '</button>'
+      : "") +
+    '<button class="btn text danger" data-act="goal-delete" data-v="' +
+    esc(g.id) +
+    '">' +
+    TH("common.delete") +
+    '</button></div></div>';
   openSheet(g.name, h);
 }
 function goalStatus(id, status) {
