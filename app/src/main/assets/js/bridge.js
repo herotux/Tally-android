@@ -170,6 +170,12 @@ function syncReminders() {
         id: "task-" + x.id, task: true, status: x.status, on: true, date: x.due,
         time: x.time || "09:00", title: privateOut() ? T("privacy.hiddenLabel") : x.title,
         note: privateOut() ? "" : x.note || ""
+      }))).concat((S.events || [])
+      .filter(x => x.status === "open" && x.remind && x.date)
+      .map(x => ({
+        id: "event-" + x.id, task: true, status: x.status, on: true, date: x.date,
+        time: x.time || "09:00", title: privateOut() ? T("privacy.hiddenLabel") : x.title,
+        note: privateOut() ? "" : x.note || ""
       })));
   try {
     Android.setReminders(
