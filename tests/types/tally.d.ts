@@ -11,7 +11,8 @@ interface TallyBridge {
   backupNow(id: number): void;
   bankSmsPermission(): boolean;
   requestBankSmsPermission(): void;
-  bankNotificationPermission(): boolean;\n  scanBankCard(): void;
+  bankNotificationPermission(): boolean;
+  scanBankCard(): void;
   requestBankNotificationPermission(): void;
   bankDrafts(): string;
   resolveBankDraft(id: string): void;
