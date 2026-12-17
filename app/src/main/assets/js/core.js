@@ -65,6 +65,17 @@ const ICONS = window.TALLY_ICONS || {};
 /* a category's name as shown: a built-in one still called by its English default speaks Tally's language (cat.<id>);
    one the user named shows as typed. The stored name stays the English default, so a backup reads the same in every
    version and language. */
+/* A category may have one parent only. Subcategories never nest; invalid or missing parents behave as roots. */
+const catParent = c => {
+  if (!c || !c.parent || !Array.isArray(S.cats)) return null;
+  const p = S.cats.find(x => x.id === c.parent && x.kind === c.kind && x.id !== c.id && !x.parent);
+  return p || null;
+};
+const catRootId = id => {
+  const c = Array.isArray(S.cats) ? S.cats.find(x => x.id === id) : null;
+  return (catParent(c) || {}).id || id;
+};
+const catChildren = id => (Array.isArray(S.cats) ? S.cats : []).filter(c => catParent(c) && catParent(c).id === id);
 const catName = c => {
   const d = CATS.find(x => x.id === c.id);
   return d && c.name === d.name ? T("cat." + c.id) : c.name;
