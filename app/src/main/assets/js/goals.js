@@ -358,7 +358,7 @@ function goalOpen(id) {
       ? '<button class="btn tonal" data-act="goal-add" data-v="' + esc(g.id) + '">' + TH("goals.add") + '</button>'
       : "") +
     (p.saved > 0
-      ? '<button class="btn tonal" data-act="goal-release" data-v="' + esc(g.id) + '">' +
+      ? '<button class="btn tonal" data-act="goal-release" data-v="' +
         esc(g.id) +
         '">' +
         TH("goals.release") +
