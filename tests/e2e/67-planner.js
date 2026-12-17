@@ -7,6 +7,7 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: "en-US" });
   const page = await ctx.newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
+  await page.addInitScript(() => { window.Android = { setReminders: json => { window.__reminders = JSON.parse(json); } }; });
   await page.goto(appUrl);
   await page.evaluate(() => {
     S.settings.cur = "USD";
@@ -27,6 +28,8 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   await page.waitForSelector(".planner-task");
   let state = await page.evaluate(() => ({tasks:S.tasks.length, reminder:S.tasks[0].remind, link:S.tasks[0].linkId, txns:S.txns.length, due:S.commitments[0].status}));
   ok(state.tasks===1 && state.reminder && state.link==="due1","task saves its reminder and link to a financial commitment");
+  const scheduled = await page.evaluate(() => (window.__reminders.dues || []).some(x => x.task && x.id === "task-" + S.tasks[0].id));
+  ok(scheduled,"task reminder is handed to the Android alarm scheduler");
   await page.click('[data-act="planner-toggle"]');
   state = await page.evaluate(() => ({status:S.tasks[0].status,txns:S.txns.length,due:S.commitments[0].status}));
   ok(state.status==="done" && state.txns===0 && state.due==="open","completing a task does not pay or settle the linked commitment");
@@ -36,7 +39,7 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   await page.selectOption("#ph-target","5");
   await page.click('[data-act="habit-save"]');
   await page.waitForSelector(".planner-habit");
-  await page.click('[data-act="habit-check"]');
+  await page.locator('[data-act="habit-check"]').last().click();
   const habit = await page.evaluate(() => S.habits[0].logs.includes(today()));
   ok(habit,"daily habit check-in is stored");
   await page.evaluate(() => { V.screen="commitments";V.commitSection="goals";render(); });
