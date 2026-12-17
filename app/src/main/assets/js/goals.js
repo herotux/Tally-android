@@ -217,7 +217,7 @@ function goalForm(id) {
   const goalCurrencies = goalCurrencyList();
   const opts = goalCurrencies.map(c => '<option value="' + esc(c) + '"' + (c === cur ? " selected" : "") + ">" +
     esc(formCurrencyLabel(c)) + "</option>").join("");
-  const h = '<div class="form">' +
+  const h = '<div class="goal-form">' +
     '<label class="field"><span>' + TH("goals.name") + '</span><input id="goal-name" maxlength="60" value="' +
     esc(old ? old.name : "") + '" placeholder="' + esc(T("goals.nameHint")) + '"></label>' +
     '<label class="field"><span>' +
@@ -244,7 +244,7 @@ function goalForm(id) {
     '<div class="field"><span>' + TH("goals.targetDate") + '</span>' +
     dateField("goal-date", GF.targetDate, { opt: true, none: T("goals.noDate") }) + '</div>' +
     '<div class="goal-form-caption">' + TH("goals.targetHelp") + '</div>' +
-    '<button class="btn primary block" data-act="goal-save">' +
+    '<button class="btn primary goal-submit" data-act="goal-save">' +
     TH(old ? "common.saveChanges" : "goals.create") +
     '</button></div>';
   openSheet(T(old ? "goals.edit" : "goals.new"), h);
@@ -287,7 +287,7 @@ function goalMoveForm(id, direction) {
         ? T("goals.notEnoughFree", { amount: money(0, g.currency) })
         : T("goals.notEnoughSaved", { amount: money(0, g.currency) })
     );
-  const h = '<div class="form"><div class="goal-move-context">' + esc(g.name) + '<b>' +
+  const h = '<div class="goal-form"><div class="goal-move-context">' + esc(g.name) + '<b>' +
     esc(money(max, g.currency)) + '</b></div><label class="field"><span>' +
     TH(direction === "add" ? "goals.addAmount" : "goals.releaseAmount") +
     '</span><input id="goal-move-amount" inputmode="decimal" placeholder="' +
@@ -295,7 +295,7 @@ function goalMoveForm(id, direction) {
     '</span><input id="goal-move-note" maxlength="120" placeholder="' + esc(T("goals.noteHint")) + '"></label>' +
     '<p class="goal-form-caption">' +
     TH("goals.virtualNote") +
-    '</p><button class="btn primary block" data-act="goal-move-save">' +
+    '</p><button class="btn primary goal-submit" data-act="goal-move-save">' +
     TH("common.save") + '</button></div>';
   openSheet(T(direction === "add" ? "goals.add" : "goals.release"), h);
 }
