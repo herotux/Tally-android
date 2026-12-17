@@ -118,12 +118,24 @@ function commitmentDashboard() {
   const all = S.commitments || [], open = all.filter(x => x.status === "open"),
     overdue = open.filter(x => x.due < today()),
     returned = all.filter(x => x.status === "returned"),
-    dueSoon = open.filter(x => x.due >= today()).sort((a, b) => cmpDay(a.due, b.due) || a.title.localeCompare(b.title)).slice(0, 3),
-    loansOpen = (S.loans || []).map(loanInfo).filter(x => x.open),
+    loansOpen = (S.loans || []).map(l => ({ loan: l, info: loanInfo(l) })).filter(x => x.info.open),
+    overdueLoans = loansOpen.filter(x => x.info.nextDue && x.info.nextDue < today()),
+    upcoming = [
+      ...open.filter(x => x.due >= today()).map(x => ({ due: x.due, html: commitmentRow(x) })),
+      ...loansOpen.filter(x => x.info.nextDue && x.info.nextDue >= today()).map(({ loan, info }) => ({
+        due: info.nextDue,
+        html: '<button class="tx stk" data-act="loan-open" data-v="' + esc(loan.id) + '">' +
+          emblem(LOAN_EMB[loan.kind], "em") + '<span class="mid"><div class="d" dir="auto">' +
+          esc(loanWho(loan)) + '</div><div class="s">' +
+          esc(T("loan.rowDue", { date: dayLabel(info.nextDue) })) + '</div></span><span class="a">' +
+          figHTML(money(info.dueAmt, info.cur)) + '</span></button>',
+      })),
+    ].sort((a, b) => cmpDay(a.due, b.due)).slice(0, 3),
     goalCount = (S.financialGoals || []).filter(g => g.status !== "completed").length,
     checkCount = all.filter(x => x.kind === "check" && x.status !== "cancelled" && x.status !== "done").length,
     installmentCount = all.filter(x => x.kind === "installment" && x.status !== "cancelled" && x.status !== "done").length,
-    loanCount = loansOpen.length;
+    loanCount = loansOpen.length,
+    overdueCount = overdue.length + overdueLoans.length;
   let h = '<header class="appbar"><h1>' + esc(T("commitments.title")) + '</h1>' + topIcons(false) + '</header>';
   h += '<section class="plan-overview"><div class="plan-overview-head"><div><div class="sec">' +
     TH("period.title") + '</div><div class="muted small">' + esc(commitmentMonthTitle(today())) +
@@ -131,8 +143,8 @@ function commitmentDashboard() {
     '<div class="plan-kpis"><div class="plan-kpi pay"><small>' + TH("commitments.toPay") + '</small>' +
     commitmentSumHtml(open, "pay") + '</div><div class="plan-kpi receive"><small>' +
     TH("commitments.toReceive") + '</small>' + commitmentSumHtml(open, "receive") +
-    '</div><div class="plan-kpi"><small>' + TH("commitments.overdueTitle", { count: overdue.length }) +
-    '</small><b>' + commitmentCountLabel(overdue.length) + '</b></div><div class="plan-kpi">' +
+    '</div><div class="plan-kpi"><small>' + TH("commitments.overdueTitle", { count: overdueCount }) +
+    '</small><b>' + commitmentCountLabel(overdueCount) + '</b></div><div class="plan-kpi">' +
     '<small>' + TH("commitments.returnedTitle", { count: returned.length }) + '</small><b>' +
     commitmentCountLabel(returned.length) + '</b></div></div></section>';
   h += '<div class="plan-section-title"><div class="sec">' + "مدیریت بخش‌ها" + '</div></div>' +
@@ -144,11 +156,11 @@ function commitmentDashboard() {
     '</div>';
   h += '<div class="plan-section-title"><div class="sec">' + TH("commitments.monthDue", { month: T("day.today") }) +
     '</div></div>';
-  h += dueSoon.length ? '<div class="list commit-list">' + dueSoon.map(commitmentRow).join("") + '</div>' :
+  h += upcoming.length ? '<div class="list commit-list">' + upcoming.map(x => x.html).join("") + '</div>' :
     '<div class="empty commit-empty">' + ic("check") + '<div>' + TH("commitments.monthEmpty") + '</div></div>';
-  if (overdue.length) h += '<button class="plan-alert-link" data-act="commitment-section" data-v="' +
-    (overdue.some(x => x.kind === "check") ? "checks" : "installments") + '">' +
-    ic("warning") + TH("commitments.overdueTitle", { count: overdue.length }) + ic("left") + '</button>';
+  if (overdueCount) h += '<button class="plan-alert-link" data-act="commitment-section" data-v="' +
+    (overdueLoans.length ? "loans" : overdue.some(x => x.kind === "check") ? "checks" : "installments") + '">' +
+    ic("warning") + TH("commitments.overdueTitle", { count: overdueCount }) + ic("left") + '</button>';
   return h;
 }
 function commitmentDetail(kind) {
