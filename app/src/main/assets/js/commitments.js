@@ -133,6 +133,7 @@ function commitmentDashboard() {
     openPeriod = dueItems.filter(x => x.status === "open"),
     paidPeriod = all.filter(x => x.status === "done" && x.settledDate >= start && x.settledDate <= end),
     overdue = all.filter(x => x.status === "open" && x.due < today()),
+    overdueChecks = overdue.filter(x => x.kind === "check"),
     loansOpen = (S.loans || []).map(l => ({ loan:l, info:loanInfo(l) })).filter(x => x.info.open),
     overdueLoans = loansOpen.filter(x => x.info.nextDue && x.info.nextDue < today()),
     upcoming = [
@@ -152,7 +153,8 @@ function commitmentDashboard() {
   const chartRows = [
     ["اقساط", installmentCount],
     ["چک‌ها", checkCount],
-    ["بدهی‌های سررسیدشونده", loansOpen.filter(x=>x.info.nextDue && x.info.nextDue>=start && x.info.nextDue<=end).length]
+    ["بدهی‌ها", loansOpen.filter(x=>x.loan.kind==="borrow" && x.info.nextDue && x.info.nextDue>=start && x.info.nextDue<=end).length],
+    ["مطالبات", loansOpen.filter(x=>x.loan.kind==="lend" && x.info.nextDue && x.info.nextDue>=start && x.info.nextDue<=end).length]
   ], chartMax = Math.max(1,...chartRows.map(x=>x[1]));
 
   let h = '<header class="appbar"><h1>'+esc(T("commitments.title"))+'</h1>'+topIcons(false)+'</header>';
