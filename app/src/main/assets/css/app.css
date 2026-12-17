@@ -4986,3 +4986,17 @@ html[lang="fa"] .lbl {
   margin-inline-start: auto;
   text-align: left;
 }
+
+.bank-account-details { margin-top: 12px; }
+.bank-account-details .iconbtn {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  color: var(--on-surface);
+  background: var(--surface-container-high);
+}
+.bank-scan-button { width: 100%; margin-bottom: 12px; }
