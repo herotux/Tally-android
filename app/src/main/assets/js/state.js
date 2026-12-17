@@ -539,7 +539,7 @@ function migrate(o) {
       return true;
     });
   uniq(s.goalMoves);
-  /* v12: personal tasks and habit logs; links are references only and never alter financial records. */
+  /* v12: tasks, events and habit logs; links are references only and never alter financial records. */
   const goalIdsForTasks = new Set(s.financialGoals.map(g => g.id)),
     commitmentIdsForTasks = new Set(s.commitments.map(x => x.id)),
     loanIdsForTasks = new Set(s.loans.map(x => x.id));
@@ -553,7 +553,7 @@ function migrate(o) {
         id: sid(x.id), title: str(x.title).trim().slice(0, 100), note: str(x.note).slice(0, 500),
         status: ["open", "done", "cancelled"].includes(x.status) ? x.status : "open",
         priority: Number.isInteger(x.priority) && x.priority >= 1 && x.priority <= 3 ? x.priority : 2,
-        time: typeof x.time === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(x.time) ? x.time : "09:00",
+        time: typeof x.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.time) ? x.time : "09:00",
         remind: x.remind === true, createdAt: stamp(x.createdAt) || Date.now(),
         updatedAt: stamp(x.updatedAt) || stamp(x.createdAt) || Date.now(),
       };
@@ -577,7 +577,7 @@ function migrate(o) {
     .filter(x => x && x.id && str(x.title).trim() && isDay(x.date))
     .map(x => ({
       id: sid(x.id), title: str(x.title).trim().slice(0, 100), note: str(x.note).slice(0, 500),
-      date: day(x.date), time: typeof x.time === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(x.time) ? x.time : "09:00",
+      date: day(x.date), time: typeof x.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.time) ? x.time : "09:00",
       remind: x.remind === true, status: ["open", "done", "cancelled"].includes(x.status) ? x.status : "open",
       ...(x.linkType === "commitment" && commitmentIdsForTasks.has(sid(x.linkId)) ? { linkType: "commitment", linkId: sid(x.linkId) } : {}),
       ...(x.linkType === "loan" && loanIdsForTasks.has(sid(x.linkId)) ? { linkType: "loan", linkId: sid(x.linkId) } : {}),
