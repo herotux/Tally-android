@@ -642,6 +642,10 @@ document.addEventListener(
         break;
       case "ic-emo-ok": {
         const e = $("#ic-emo").value.trim();
+        if (F && F.kind === "accf") {
+          F.bankLogoId = "none";
+          F.bankLogoManual = true;
+        }
         if (!e) {
           snack(T("icon.emoji"));
           return;
