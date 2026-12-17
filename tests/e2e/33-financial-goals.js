@@ -140,6 +140,19 @@ const ok = (condition, label) => {
   });
   ok(afterRelease === 2500, "releasing savings reduces only the selected goal");
 
+  await openGoal("Travel");
+  await allocate(100);
+  await page.click('#snack [data-act="undo"]');
+  const undone = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("tally:v1"));
+    const g = s.financialGoals.find(x => x.name === "Travel");
+    const saved = s.goalMoves
+      .filter(m => m.goalId === g.id)
+      .reduce((n, m) => n + (m.direction === "add" ? m.amount : -m.amount), 0);
+    return saved === 1500 && s.goalMoves.length === 4;
+  });
+  ok(undone, "undo restores the goal balance and allocation history");
+
   await page.reload();
   await page.waitForSelector('#nav [data-act="tab"][data-v="commitments"]');
   await page.click('#nav [data-act="tab"][data-v="commitments"]');
