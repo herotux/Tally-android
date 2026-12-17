@@ -225,6 +225,20 @@ function commitmentDetail(kind) {
   }
   return h;
 }
+function commitmentGroupOpen(id) {
+  const rows=(S.commitments||[]).filter(x=>(x.groupId||x.id)===id).sort((a,b)=>cmpDay(a.due,b.due));
+  if(!rows.length)return;
+  const first=rows[0], paid=rows.filter(x=>x.status==="done").length, open=rows.filter(x=>x.status==="open"),
+    amountPaid=rnd(rows.filter(x=>x.status==="done").reduce((n,x)=>n+x.amount,0)),
+    amountLeft=rnd(open.reduce((n,x)=>n+x.amount,0)), pct=Math.round(paid/rows.length*100);
+  let h='<div class="installment-detail-summary"><div class="goal-detail-amount"><b>'+esc(money(amountPaid,first.currency))+
+    '</b><span>پرداخت‌شده از '+esc(money(rnd(rows.reduce((n,x)=>n+x.amount,0)),first.currency))+'</span></div>'+
+    '<div class="goal-progress"><i style="width:'+pct+'%"></i></div><div class="goal-detail-meta"><span>'+percent(pct)+
+    '</span><span>'+commitmentCountLabel(open.length)+' قسط باقی‌مانده</span></div><div class="muted small">'+
+    'شروع: '+dayLabel(rows[0].due)+' · پایان: '+dayLabel(rows[rows.length-1].due)+'</div></div>'+
+    '<div class="sec">ریز اقساط</div><div class="list commit-list">'+rows.map(x=>commitmentRow(x)).join("")+'</div>';
+  openSheet(first.title,h);
+}
 function commitmentLoanDetail() {
   return '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="' +
     TH("common.back") + '">' + ic("back") + '</button><h1>' + esc(T("liabs.loans")) +
