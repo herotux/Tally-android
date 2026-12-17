@@ -106,7 +106,7 @@ const ok = (condition, label) => {
           .reduce((n, m) => n + (m.direction === "add" ? m.amount : -m.amount), 0),
       ])
     );
-    return { totals, balances: s.accounts.map(a => [a.currency, a.opening]) };
+    return { totals, balances: s.accounts.map(a => [a.currency, a.opening]), transactions: s.txns.length };
   });
   ok(
     saved.totals["Emergency fund"] === 3000 && saved.totals.Travel === 1500,
@@ -116,6 +116,7 @@ const ok = (condition, label) => {
     saved.balances.find(x => x[0] === "USD")[1] === 5000 && saved.balances.find(x => x[0] === "EUR")[1] === 10000,
     "virtual allocations never change real account balances"
   );
+  ok(saved.transactions === 0, "virtual allocations never create ledger transactions");
 
   await openGoal("Emergency fund");
   await page.click('#sheet [data-act="goal-release"]');
