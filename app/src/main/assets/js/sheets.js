@@ -1186,7 +1186,6 @@ function accOpen(id) {
     const logo = bankLogo && bankLogo.logo
       ? '<img src="banks/' + esc(bankLogo.logo) + '" alt="" width="42" height="42" style="object-fit:contain">'
       : "";
-    const shareText = [a.name, bank ? bank.name : "", ...bankDetails.map(x => x[0] + ": " + x[1])].filter(Boolean).join("\\n");
     h += '<div class="card bank-account-details"><div class="row" style="align-items:center;gap:12px">' +
       logo + '<strong>' + esc(bank ? bank.name : a.name) + '</strong></div>' +
       bankDetails.map(x => '<div class="bank-detail-line"><span><small>' + esc(x[0]) + '</small><bdi dir="ltr">' +
