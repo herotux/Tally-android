@@ -39,7 +39,8 @@ function assetForm(id) {
   const keep = !!id && hidden("asset:" + id);
   F = { kind: "assetf", id, cur: x.currency, i: x.i || "", e: x.e || "", col: x.c || "#a646c9", keep };
   let h =
-    emblemEditor({ i: F.i, e: F.e, c: F.col }) +
+    emblemEditor({ i: F.i, e: F.e, c: F.col, logo: (BANK_BY_ID[F.bankLogoId] || {}).logo }) +
+    ((a.type === "bank" || a.type === "card") ? bankLogoPicker() : "") +
     '<label class="field"><span>' +
     TH("common.name") +
     '</span><input id="f-aname" value="' +
@@ -1319,6 +1320,9 @@ function accForm(id, then, type) {
     col: a.c || typeCol(a.type),
     iSet: !!(a.i || a.e),
     cSet: !!a.c,
+    bankId: a.bankId || "",
+    bankLogoId: a.bankLogoId || a.bankId || "",
+    bankLogoManual: !!a.bankLogoManual,
     then,
     keep,
   };
@@ -1376,9 +1380,9 @@ function accForm(id, then, type) {
            a.bankAccountLast4 ? "حساب •••• " + a.bankAccountLast4 : ""].filter(Boolean).map(esc).join(" · ") +
           '<br>برای تغییر هر شماره، شماره کامل جدید را وارد کنید؛ شماره کامل قبلی قابل بازیابی نیست.</p>'
         : "") +
-      '<label class="field"><span>شماره کارت</span><input id="f-bank-card" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="۱۶ رقم"></label>' +
-      '<label class="field"><span>شماره شبا</span><input id="f-bank-iban" autocomplete="off" dir="ltr" placeholder="IR…"></label>' +
-      '<label class="field"><span>شماره حساب</span><input id="f-bank-account" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="فقط در صورت تمایل"></label>' +
+      '<label class="field"><span>شماره کارت</span><input id="f-bank-card" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="' + (a.bankCardLast4 ? 'قبلی: •••• ' + a.bankCardLast4 : '۱۶ رقم') + '"></label>' +
+      '<label class="field"><span>شماره شبا</span><input id="f-bank-iban" autocomplete="off" dir="ltr" placeholder="' + (a.bankIbanLast4 ? 'قبلی: •••• ' + a.bankIbanLast4 : 'IR…') + '"></label>' +
+      '<label class="field"><span>شماره حساب</span><input id="f-bank-account" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="' + (a.bankAccountLast4 ? 'قبلی: •••• ' + a.bankAccountLast4 : 'فقط در صورت تمایل') + '"></label>' +
       '<p class="hint" id="f-bank-detected" hidden></p>';
   }
   h +=
@@ -1387,6 +1391,17 @@ function accForm(id, then, type) {
     "</button>";
   openSheet(T(id ? "account.edit" : "account.new"), h);
   if (a.type === "bank" || a.type === "card") bankPreview();
+}
+function bankLogoPicker() {
+  const banks = IRANIAN_BANKS.filter(b => b.logo);
+  return '<div class="lbl">نشان بانک</div><div class="bank-logo-picker">' +
+    '<button type="button" class="bank-logo-option' + (!F.bankLogoId ? ' selected' : '') +
+    '" data-act="f-bank-logo" data-v="" aria-pressed="' + (!F.bankLogoId) + '">پیش‌فرض</button>' +
+    banks.map(b => '<button type="button" class="bank-logo-option' +
+      (F.bankLogoId === b.id ? ' selected' : '') + '" data-act="f-bank-logo" data-v="' +
+      esc(b.id) + '" aria-label="' + esc(b.name) + '" aria-pressed="' + (F.bankLogoId === b.id) +
+      '"><img src="banks/' + esc(b.logo) + '" alt=""><span>' + esc(b.name.replace(/^بانک /, "")) +
+      '</span></button>').join("") + '</div>';
 }
 function bankPreview() {
   const card = $("#f-bank-card"), iban = $("#f-bank-iban"), box = $("#f-bank-detected");
@@ -1403,6 +1418,12 @@ function bankPreview() {
     box.textContent = "بانک شماره کارت و شبا با هم مطابقت ندارند"; F.bankDetected = null; return;
   }
   F.bankDetected = bank ? bank.id : null;
+  if (bank && !F.bankLogoManual) {
+    F.bankLogoId = bank.id;
+    const picker = $("#f-bank-logo-picker");
+    if (picker) picker.outerHTML = bankLogoPicker();
+    prevUpd();
+  }
   const logo = bank && bank.logo ? `<img src="banks/${esc(bank.logo)}" alt="" width="28" height="28" style="vertical-align:middle;margin-inline-end:8px">` : "";
   box.innerHTML = bank ? logo + esc(bank.name) : "بانک از روی این شناسه شناسایی نشد";
 }
@@ -1465,7 +1486,8 @@ function saveAccount() {
       i: F.iSet ? F.i : "",
       e: F.iSet ? F.e : "",
       c: F.cSet ? F.col : "",
-      ...(detectedBank ? { bankId: detectedBank.id } : F.id && acc(F.id).bankId ? { bankId: acc(F.id).bankId } : {}),
+      ...(detectedBank ? { bankId: detectedBank.id } : F.bankId ? { bankId: F.bankId } : {}),
+      ...(F.bankLogoId ? { bankLogoId: F.bankLogoId, bankLogoManual: !!F.bankLogoManual } : {}),
       ...(cardRaw ? { bankCardLast4: bankDigits(cardRaw).slice(-4) } : F.id && acc(F.id).bankCardLast4 ? { bankCardLast4: acc(F.id).bankCardLast4 } : {}),
       ...(ibanRaw ? { bankIbanLast4: bankDigits(ibanRaw).slice(-4) } : F.id && acc(F.id).bankIbanLast4 ? { bankIbanLast4: acc(F.id).bankIbanLast4 } : {}),
       ...(accountRaw ? { bankAccountLast4: accountRaw.slice(-4) } : F.id && acc(F.id).bankAccountLast4 ? { bankAccountLast4: acc(F.id).bankAccountLast4 } : {}),
