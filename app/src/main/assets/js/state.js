@@ -52,6 +52,7 @@ function blank() {
     goalMoves: [],
     tasks: [],
     habits: [],
+    events: [],
   };
 }
 /* a note Tally wrote itself on a balance fix or a fee, in any language: never one the user typed. 1.4.1 and earlier
@@ -540,12 +541,14 @@ function migrate(o) {
   uniq(s.goalMoves);
   /* v12: personal tasks and habit logs; links are references only and never alter financial records. */
   const goalIdsForTasks = new Set(s.financialGoals.map(g => g.id)),
-    commitmentIdsForTasks = new Set(s.commitments.map(x => x.id));
+    commitmentIdsForTasks = new Set(s.commitments.map(x => x.id)),
+    loanIdsForTasks = new Set(s.loans.map(x => x.id));
   s.tasks = (Array.isArray(o.tasks) ? o.tasks : [])
     .filter(x => x && x.id && str(x.title).trim())
     .map(x => {
       const linkType = x.linkType === "goal" && goalIdsForTasks.has(sid(x.linkId)) ? "goal"
-        : x.linkType === "commitment" && commitmentIdsForTasks.has(sid(x.linkId)) ? "commitment" : "";
+        : x.linkType === "commitment" && commitmentIdsForTasks.has(sid(x.linkId)) ? "commitment"
+          : x.linkType === "loan" && loanIdsForTasks.has(sid(x.linkId)) ? "loan" : "";
       const item = {
         id: sid(x.id), title: str(x.title).trim().slice(0, 100), note: str(x.note).slice(0, 500),
         status: ["open", "done", "cancelled"].includes(x.status) ? x.status : "open",
@@ -570,6 +573,17 @@ function migrate(o) {
       createdAt: stamp(x.createdAt) || Date.now(), updatedAt: stamp(x.updatedAt) || stamp(x.createdAt) || Date.now(),
     }));
   uniq(s.habits);
+  s.events = (Array.isArray(o.events) ? o.events : [])
+    .filter(x => x && x.id && str(x.title).trim() && isDay(x.date))
+    .map(x => ({
+      id: sid(x.id), title: str(x.title).trim().slice(0, 100), note: str(x.note).slice(0, 500),
+      date: day(x.date), time: typeof x.time === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(x.time) ? x.time : "09:00",
+      remind: x.remind === true, status: ["open", "done", "cancelled"].includes(x.status) ? x.status : "open",
+      ...(x.linkType === "commitment" && commitmentIdsForTasks.has(sid(x.linkId)) ? { linkType: "commitment", linkId: sid(x.linkId) } : {}),
+      ...(x.linkType === "loan" && loanIdsForTasks.has(sid(x.linkId)) ? { linkType: "loan", linkId: sid(x.linkId) } : {}),
+      createdAt: stamp(x.createdAt) || Date.now(), updatedAt: stamp(x.updatedAt) || stamp(x.createdAt) || Date.now(),
+    }));
+  uniq(s.events);
   return s;
 }
 let S = blank();
