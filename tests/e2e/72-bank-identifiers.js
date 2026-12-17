@@ -1,0 +1,85 @@
+const { chromium, appUrl, launchOptions } = require("./harness");
+let fails = 0;
+const ok = (condition, message) => {
+  console.log((condition ? "PASS " : "FAIL ") + message);
+  if (!condition) fails++;
+};
+
+(async () => {
+  const browser = await chromium.launch(launchOptions);
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: "fa-IR" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto(appUrl);
+
+  const result = await page.evaluate(() => {
+    const makeCard = prefix => {
+      const base = prefix + "123456789";
+      for (let n = 0; n <= 9; n++) if (bankLuhn(base + n)) return base + n;
+      return "";
+    };
+    const makeSheba = code => {
+      const body = code + "00000000000000000000000";
+      for (let n = 0; n <= 99; n++) {
+        const candidate = "IR" + String(n).padStart(2, "0") + body;
+        if (bankIsValidSheba(candidate)) return candidate;
+      }
+      return "";
+    };
+    const bluCard = makeCard("62198618");
+    const samanCard = makeCard("621986");
+    const bluSheba = makeSheba("056");
+    const cardFa = bluCard.replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]);
+    const shebaFa = bluSheba.replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[+d]);
+    const labelled = detectLabeledBankAccount("شماره حساب: ۱۲۳۴۵۶۷۸۹۰۱۲", "mellat");
+    return {
+      bluCard, samanCard, bluSheba, cardFa, shebaFa,
+      bluByCard: bankByCard(bluCard)?.id,
+      samanByCard: bankByCard(samanCard)?.id,
+      shebaValid: bankIsValidSheba(bluSheba),
+      shebaBank: bankBySheba(bluSheba)?.id,
+      randomNumber: detectLabeledBankAccount("پرداخت ۱۲۳۴۵۶۷۸۹۰۱۲", "mellat"),
+      labelledLast4: labelled?.last4,
+      digitNormalization: bankDigits("۶۲۱۹۸۶۱۸") === "62198618",
+    };
+  });
+
+  ok(result.bluByCard === "blu", "Blu is distinguished by its eight-digit card prefix");
+  ok(result.samanByCard === "saman", "Saman is returned for its ordinary six-digit card prefix");
+  ok(result.shebaValid && result.shebaBank === "saman", "Blu-linked Sheba identifies the underlying Saman bank, not Blu");
+  ok(result.randomNumber === null && result.labelledLast4 === "9012", "account numbers require an explicit account label");
+  ok(result.digitNormalization, "Persian digits normalize before lookup");
+
+  await page.evaluate(() => {
+    const base = blank();
+    S = migrate({ ...base, settings: { ...base.settings, cur: "IRR", lastCheck: today() } });
+    commit();
+    accForm(null, null, "bank");
+  });
+  await page.locator("#f-bank-card").fill(result.bluCard);
+  await page.locator("#f-bank-iban").fill(result.bluSheba);
+  await page.locator("#f-bank-account").fill("123456789012");
+  const preview = await page.locator("#f-bank-detected").textContent();
+  ok(preview.includes("بلوبانک"), "account form previews Blu when card and parent-bank Sheba agree");
+
+  await page.click('#sheet [data-act="acc-save"]');
+  const saved = await page.evaluate(() => S.accounts[0] && ({
+    bankId: S.accounts[0].bankId,
+    cardLast4: S.accounts[0].bankCardLast4,
+    ibanLast4: S.accounts[0].bankIbanLast4,
+    accountLast4: S.accounts[0].bankAccountLast4,
+    json: JSON.stringify(S.accounts[0]),
+  }));
+  ok(saved && saved.bankId === "blu", "account stores the detected bank identifier");
+  ok(saved && saved.cardLast4 === result.bluCard.slice(-4) && saved.ibanLast4 === result.bluSheba.slice(-4)
+      && saved.accountLast4 === "9012", "only the last four digits of each identifier are retained");
+  ok(saved && !saved.json.includes(result.bluCard) && !saved.json.includes(result.bluSheba), "full card and Sheba are not persisted");
+
+  ok(errors.length === 0, "no browser errors: " + errors.join(" | "));
+  await browser.close();
+  if (fails) process.exit(1);
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});
