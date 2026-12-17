@@ -119,6 +119,7 @@ function commitmentsView() {
   const label = period.period === "range" ? rangeLabel(start, end) : commitmentMonthTitle(period.anchor || today());
   const isMonth = period.period !== "range";
   let h = '<header class="appbar"><h1>' + esc(T("commitments.title")) + "</h1>" + topIcons(false) + "</header>";
+  h += goalsView();
   h +=
     '<section class="commit-period-card"><div class="commit-period-head"><div><div class="muted small">' +
     TH("period.title") +
