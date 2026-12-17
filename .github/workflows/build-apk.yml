@@ -100,7 +100,13 @@ jobs:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --ignore-garbage -d > app/debug.keystore
+            encoded=$(printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | tr '_-' '/+' | tr -cd 'A-Za-z0-9+/')
+            case $((${#encoded} % 4)) in
+              1) echo "::error::DEBUG_KEYSTORE_BASE64 has an impossible length"; exit 1 ;;
+              2) encoded="$encoded==" ;;
+              3) encoded="$encoded=" ;;
+            esac
+            printf '%s' "$encoded" | base64 -d > app/debug.keystore
             test -s app/debug.keystore
             if ! keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
               echo "::error::DEBUG_KEYSTORE_BASE64 decoded, but it is not the expected Tally Dev keystore. Re-create the secret from the original .keystore file."
