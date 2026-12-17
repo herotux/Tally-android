@@ -188,7 +188,15 @@ function iconPicker(cur, color, onPick) {
       '" autocomplete="off" aria-label="' +
       TH("icon.searchLabel") +
       '"></div>' +
-      '<div id="iclist" class="icgrid"></div><div id="ic-emo-box" hidden><label class="field"><span>' +
+      ((F && F.kind === "accf" && (F.type === "bank" || F.type === "card"))
+        ? '<div class="lbl">نشان بانک‌ها</div><div class="bank-icon-shortcuts">' +
+          IRANIAN_BANKS.filter(b => b.logo).map(b =>
+            '<button class="bank-icon-choice" data-act="ic-bank-pick" data-v="' + esc(b.id) +
+            '" aria-label="' + esc(b.name) + '"><img src="banks/' + esc(b.logo) + '" alt=""><span>' +
+            esc(b.name.replace(/^بانک /, "")) + '</span></button>'
+          ).join("") + '</div><div class="lbl">نشان‌های دیگر</div>'
+        : "") +
+      '<div id="iclist" class="icgrid"></div><div id="ic-emo-box" hidden><label class="field"><span>'
       TH("icon.emoji") +
       '</span><input id="ic-emo" maxlength="8" style="width:110px;text-align:center;font-size:1.5rem"></label><div class="gap"></div><button class="btn" data-act="ic-emo-ok">' +
       TH("icon.useEmoji") +
