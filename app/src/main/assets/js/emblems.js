@@ -58,9 +58,11 @@ function emblem(o, cls, extra) {
     ";color:" +
     fg +
     '">' +
-    (p
-      ? '<svg viewBox="0 -960 960 960" aria-hidden="true"><path fill="currentColor" d="' + p[0] + '"/></svg>'
-      : '<span class="emo">' + esc((o && o.e) || "•") + "</span>") +
+    (logo
+      ? '<img class="bank-emblem-logo" src="banks/' + esc(logo) + '" alt="" loading="lazy">'
+      : p
+        ? '<svg viewBox="0 -960 960 960" aria-hidden="true"><path fill="currentColor" d="' + p[0] + '"/></svg>'
+        : '<span class="emo">' + esc((o && o.e) || "•") + "</span>") +
     (extra || "") +
     "</span>"
   );
