@@ -357,6 +357,8 @@ public class MainActivity extends Activity {
                     bankCardPhotoFile = null;
                 });
         } catch (IOException | RuntimeException error) {
+            if (bankCardPhotoFile != null) bankCardPhotoFile.delete();
+            bankCardPhotoFile = null;
             deliverBankCardScan("");
         }
     }
