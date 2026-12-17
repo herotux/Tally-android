@@ -22,7 +22,7 @@ function reportCategoryRows(kind, cur, start, end) {
     });
   }
   return Object.entries(values)
-    .map(([id, amount]) => [id, rnd(amount)])
+    .map(([id, amount]) => /** @type {[string, number]} */ ([id, rnd(amount)]))
     .filter(x => x[1] > 0)
     .sort((a, b) => b[1] - a[1]);
 }
