@@ -1223,6 +1223,24 @@
     "statusSaved": "Hedef durumu kaydedildi",
     "releaseBeforeDelete": "Bu hedefi silmeden önce tahsisatı serbest bırakın.",
     "deleteTitle": "Bu hedef silinsin mi?",
-    "deleteBody": "{{name}} ve tahsis geçmişi silinsin mi?"
+    "deleteBody": "{{name}} ve tahsis geçmişi silinsin mi?",
+    "confidenceLow": "Düşük güven",
+    "confidenceMedium": "Orta güven",
+    "confidenceHigh": "Daha yüksek güven",
+    "sixMonthSummary": "Son tamamlanan altı ay",
+    "historyCoverage": "6 ayın {{count}} tanesinde kayıtlı hareket var",
+    "averageIncome": "Ortalama alınan gelir",
+    "averageSpend": "Ortalama harcama",
+    "noHistoryData": "Henüz yararlı bir ortalama hesaplamak için yeterli kayıtlı geçmiş yok.",
+    "currentMonth": "Bugüne kadarki mevcut ay",
+    "received": "Alınan",
+    "spent": "Harcanan",
+    "dueCommitments": "Bu ay vadesi gelen açık ödemeler",
+    "goalPlan": "Hedef katkıları",
+    "safeBuffer": "Güvenlik payı (%10)",
+    "availableForGoals": "Kayıtlı harcamalardan sonra kalan",
+    "planShortfall": "Mevcut planda {{amount}} eksik var.",
+    "planFeasible": "Mevcut hedefler bu geçici tahmine sığıyor.",
+    "planCaveat": "Bu, bugüne kadarki ay için bir tahmindir; garanti değildir. Kayıtlı gelir ve harcamaları, bu ay vadesi gelen açık Plan ödemelerini ve %10 güvenlik payını kullanır. Güvenmeden önce zorunlu giderleri ve eksik kayıtları gözden geçirin."
   }
 }
