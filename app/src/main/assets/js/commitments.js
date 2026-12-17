@@ -172,26 +172,57 @@ function commitmentDashboard() {
 }
 function commitmentDetail(kind) {
   const isCheck = kind === "checks", type = isCheck ? "check" : "installment",
-    items = (S.commitments || []).filter(x => x.kind === type).slice().sort((a, b) =>
-      cmpDay(a.due, b.due) || a.title.localeCompare(b.title)),
-    overdue = items.filter(x => x.status === "open" && x.due < today()),
-    upcoming = items.filter(x => x.status === "open" && x.due >= today()),
-    returned = items.filter(x => x.status === "returned"),
-    closed = items.filter(x => x.status === "done" || x.status === "cancelled");
-  let h = '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="' +
-    TH("common.back") + '">' + ic("back") + '</button><h1>' +
-    esc(isCheck ? T("commitments.newCheck") : T("commitments.newInstallment")) +
-    '</h1>' + topIcons(false) + '</header>';
-  h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="' + type + '">' +
-    ic("add") + TH(isCheck ? "commitments.addCheck" : "commitments.addInstallment") + '</button></div>';
-  const section = (title, rows, empty) => '<div class="commit-section-head"><div class="sec">' + title +
-    '</div><span class="muted small">' + rows.length + '</span></div>' +
-    (rows.length ? '<div class="list commit-list">' + rows.map(commitmentRow).join("") + '</div>' :
-      (empty ? '<div class="empty commit-empty">' + empty + '</div>' : ""));
-  h += section(T("commitments.overdueTitle", { count: overdue.length }), overdue, overdue.length ? "" : T("commitments.monthEmpty"));
-  h += section(T("commitments.pending"), upcoming, "");
-  if (returned.length) h += section(T("commitments.returnedTitle", { count: returned.length }), returned, "");
-  if (closed.length) h += section(T("common.history"), closed, "");
+    [start,end] = commitmentRange(), all = (S.commitments || []).filter(x => x.kind === type),
+    inPeriod = all.filter(x => x.due >= start && x.due <= end),
+    overdue = all.filter(x => x.status === "open" && x.due < today()),
+    upcoming = inPeriod.filter(x => x.status === "open" && x.due >= today()),
+    returned = inPeriod.filter(x => x.status === "returned"),
+    closed = inPeriod.filter(x => x.status === "done" || x.status === "cancelled");
+  let h = '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="'+
+    TH("common.back")+'">'+ic("back")+'</button><h1>'+(isCheck ? "چک‌ها" : "اقساط")+'</h1>'+topIcons(false)+'</header>';
+  const periodLabel = commitmentPeriod().period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(commitmentPeriod().anchor);
+  h += '<div class="commit-period-strip"><button class="plan-period-button" data-act="commitment-period">'+ic("calendar")+
+    '<b>'+esc(periodLabel)+'</b>'+ic("down")+'</button><span class="muted small">'+dayLabel(start)+' تا '+dayLabel(end)+'</span></div>';
+  h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="'+type+'">'+ic("add")+
+    TH(isCheck ? "commitments.addCheck" : "commitments.addInstallment")+'</button></div>';
+  const section = (title,rows,empty) => '<div class="commit-section-head"><div class="sec">'+title+
+    '</div><span class="muted small">'+rows.length+'</span></div>'+
+    (rows.length ? '<div class="list commit-list">'+rows.map(commitmentRow).join("")+'</div>' :
+      (empty ? '<div class="empty commit-empty">'+empty+'</div>' : ""));
+  if (isCheck) {
+    h += section("عقب‌افتاده",overdue,"");
+    h += section("سررسید در بازه",upcoming,"در این بازه چکی سررسید نمی‌شود.");
+    if (returned.length) h += section("چک‌های برگشتی",returned,"");
+    if (closed.length) h += section("تسویه‌شده و لغوشده",closed,"");
+  } else {
+    const map = new Map();
+    all.filter(x => x.groupId).forEach(x => {
+      if (!map.has(x.groupId)) map.set(x.groupId, []);
+      map.get(x.groupId).push(x);
+    });
+    const groups = [...map.entries()].map(([id,rows]) => {
+      rows.sort((a,b) => cmpDay(a.due,b.due) || (a.part||0)-(b.part||0));
+      const first=rows[0], paid=rows.filter(x=>x.status==="done").length,
+        open=rows.filter(x=>x.status==="open"), late=open.filter(x=>x.due<today()).length,
+        paidAmount=rnd(rows.filter(x=>x.status==="done").reduce((n,x)=>n+x.amount,0)),
+        leftAmount=rnd(open.reduce((n,x)=>n+x.amount,0));
+      return {id,rows,first,paid,late,paidAmount,leftAmount,start:rows[0].due,end:rows[rows.length-1].due};
+    }).filter(g => g.rows.some(x=>x.due>=start&&x.due<=end) || g.late>0);
+    h += '<div class="commit-section-head"><div class="sec">دوره‌های اقساط</div><span class="muted small">'+groups.length+'</span></div>'+
+      '<div class="installment-groups">'+groups.map(g => {
+        const pct=g.rows.length?Math.round(g.paid/g.rows.length*100):0;
+        return '<button class="installment-group" data-act="commitment-group" data-v="'+esc(g.id)+'">'+
+          '<span class="installment-group-head"><b>'+esc(g.first.title)+'</b><small>'+esc(g.first.person||"")+'</small></span>'+
+          '<span class="installment-group-stats"><b>'+commitmentCountLabel(g.paid)+' از '+commitmentCountLabel(g.rows.length)+' قسط پرداخت‌شده</b>'+
+          '<small>'+(g.late?'عقب‌افتاده: '+commitmentCountLabel(g.late)+' · ':'')+'باقی‌مانده: '+commitmentCountLabel(g.rows.filter(x=>x.status==="open").length)+'</small></span>'+
+          '<span class="goal-progress"><i style="width:'+pct+'%"></i></span><span class="installment-group-foot"><b>'+percent(pct)+
+          '</b><small>'+esc(dayLabel(g.start)+' تا '+dayLabel(g.end))+'</small></span><span class="muted small">'+
+          'پرداخت‌شده '+esc(money(g.paidAmount,g.first.currency))+' · مانده '+esc(money(g.leftAmount,g.first.currency))+'</span></button>';
+      }).join("")+'</div>';
+    const legacy = inPeriod.filter(x=>!x.groupId);
+    h += section("اقساط تکی",legacy,"در این بازه قسطی ثبت نشده است.");
+    if (overdue.length) h += section("اقساط عقب‌افتاده",overdue,"");
+  }
   return h;
 }
 function commitmentLoanDetail() {
