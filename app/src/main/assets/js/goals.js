@@ -198,6 +198,7 @@ function goalsView() {
     (goals.length ? '<div class="goal-grid">' + goals.map(goalCard).join("") + '</div>' :
       '<div class="goal-empty">' + ic("wallet") + '<b>' + TH("goals.empty") + '</b><span class="muted small">' +
       TH("goals.emptyHint") + '</span></div>') +
+    (goals.some(g => g.status !== "completed") ? '<div class="planner-goal-links"><div class="sec">برنامهٔ اقدام برای هدف‌ها</div>' + goals.filter(g => g.status !== "completed").map(g => '<div class="planner-goal-row"><span>' + esc(g.name) + '</span><button class="btn tonal small-btn" data-act="goal-woop" data-v="' + esc(g.id) + '">برنامهٔ رسیدن</button></div>').join("") + '</div>' : "") +
     (totals
       ? '<div class="goal-fund-summary"><div class="muted small">' +
         TH("goals.fundTitle") +
