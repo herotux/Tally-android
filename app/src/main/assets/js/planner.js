@@ -109,7 +109,7 @@ function plannerEventSave() {
     date,time,remind,status:old?old.status:"open",linkType:cm?"commitment":loanItem?"loan":"",linkId:cm?cm.id:loanItem?loanItem.id:"",
     createdAt:old?old.createdAt:now,updatedAt:now};
   if(old)Object.assign(old,item);else plannerEvents().push(item);
-  PLANNER_FORM=null;closeSheet();commit();snack(old?"رویداد ویرایش شد":"رویداد ثبت شد");
+  PLANNER_FORM=null;closeSheet();commit();if(remind)askNotify();snack(old?"رویداد ویرایش شد":"رویداد ثبت شد");
 }
 function plannerEventToggle(id) { const x=plannerEvent(id);if(!x)return;x.status=x.status==="done"?"open":"done";x.updatedAt=Date.now();commit(); }
 function plannerEventDelete(id) { askDialog("حذف رویداد؟","فقط رویداد و یادآوری آن حذف می‌شود؛ اطلاعات مالی تغییر نمی‌کند.","حذف",()=>{S.events=S.events.filter(x=>x.id!==id);closeSheet();commit();},{cancel:T("common.cancel")}); }
@@ -148,7 +148,7 @@ function plannerSave() {
     due,time,remind,priority:[1,2,3].includes(priority)?priority:2,status:old?old.status:"open",
     linkType:goal?"goal":cm?"commitment":loanItem?"loan":"",linkId:goal?goal.id:cm?cm.id:loanItem?loanItem.id:"",createdAt:old?old.createdAt:now,updatedAt:now};
   closeSheet(); if(old)Object.assign(old,item);else plannerTasks().push(item);
-  PLANNER_FORM=null; commit(); snack(old?"کار ویرایش شد":"کار اضافه شد");
+  PLANNER_FORM=null; commit(); if(remind)askNotify(); snack(old?"کار ویرایش شد":"کار اضافه شد");
 }
 function plannerToggle(id) {
   const x=plannerTask(id); if(!x)return;
