@@ -187,7 +187,9 @@ function commitmentDetail(kind) {
     overdue = all.filter(x => x.status === "open" && x.due < today()),
     upcoming = inPeriod.filter(x => x.status === "open" && x.due >= today()),
     returned = inPeriod.filter(x => x.status === "returned"),
-    closed = inPeriod.filter(x => x.status === "done" || x.status === "cancelled");
+    closed = inPeriod.filter(x => x.status === "done" || x.status === "cancelled"),
+    dueIds = new Set(inPeriod.map(x => x.id)),
+    settledInPeriod = all.filter(x => x.status === "done" && x.settledDate >= start && x.settledDate <= end && !dueIds.has(x.id));
   let h = '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="'+
     TH("common.back")+'">'+ic("back")+'</button><h1>'+(isCheck ? "چک‌ها" : "اقساط")+'</h1>'+topIcons(false)+'</header>';
   const periodLabel = commitmentPeriod().period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(commitmentPeriod().anchor);
@@ -203,7 +205,8 @@ function commitmentDetail(kind) {
     h += section("عقب‌افتاده",overdue,"");
     h += section("سررسید در بازه",upcoming,"در این بازه چکی سررسید نمی‌شود.");
     if (returned.length) h += section("چک‌های برگشتی",returned,"");
-    if (closed.length) h += section("تسویه‌شده و لغوشده",closed,"");
+    if (closed.length) h += section("تسویه‌شده و لغوشده بر اساس سررسید",closed,"");
+    if (settledInPeriod.length) h += section("تسویه‌شده در این بازه",settledInPeriod,"");
   } else {
     const map = new Map();
     all.filter(x => x.groupId).forEach(x => {
@@ -232,6 +235,7 @@ function commitmentDetail(kind) {
     const legacy = inPeriod.filter(x=>!x.groupId);
     h += section("اقساط تکی",legacy,"در این بازه قسطی ثبت نشده است.");
     if (overdue.length) h += section("اقساط عقب‌افتاده",overdue,"");
+    if (settledInPeriod.length) h += section("تسویه‌شده در این بازه",settledInPeriod,"");
   }
   return h;
 }
