@@ -15,3 +15,5 @@ The Material Symbols glyphs are used unmodified apart from being subset. The One
 
 
 Bank names and logos are trademarks of their respective owners; the Blu artwork is included only to identify the card issuer.
+
+- Bank Sepah logo (`app/src/main/assets/banks/sepah.svg`): `mehrnet/IranianBanks`, MIT License.
