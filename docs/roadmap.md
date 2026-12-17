@@ -2,9 +2,8 @@
 
 Work straight down this list: each milestone is small enough to build, try on a phone and release on its own.
 **Version numbers** (maintainer, 2026-11-29): a big addition is the next minor (1.6.0, 1.7.0, …); fixes and small
-additions are patches (1.6.1, 1.6.2, …). Every release needs the maintainer's phone test first. The design behind
-1.5.3–1.8.0 is docs/specs/plan-limits-cards.md, and its open questions go to the maintainer before each milestone's
-demo.
+additions are patches (1.6.1, 1.6.2, …). Every release needs the maintainer's phone test first. The Plan and card design is docs/specs/plan-limits-cards.md. The financial coach is specified in
+ docs/specs/financial-coach.md. Open questions go to the maintainer before each milestone's demo.
 
 ## Released
 
@@ -102,7 +101,17 @@ people ask for once they use it, and small additions that fit it.
    - Received in the Summary (#71): where money comes from, by category, as a pie like Spent's;
    - weekly or fortnightly pay periods;
    - fixes and feedback.
-7. **1.8.0 · Credit cards** (#52) · minor: new card settings (data v11), bills, instalments · spec §7, checked
+7. **1.8.0 · Financial coach** · minor: goals, adaptive recommendations (data v11) · docs/specs/financial-coach.md
+   - Goals support a percentage of received income, a fixed monthly amount, or both. When both are set for one goal, the target is the greater amount, never their sum.
+   - Analyze six completed months, with the current month shown separately; show data coverage and confidence.
+   - Use the same spending/income rules as Summary and limits; keep currencies separate and avoid double-counting Plan items.
+   - Suggest category limits and realistic savings scenarios while protecting essential expenses, due commitments and a user-visible buffer.
+   - Keep the coach inside Plan; proactive but quiet, with at most a few explainable suggestions.
+   - Learn from accepted, edited, snoozed and rejected suggestions. Never change transactions, move money or apply a limit without confirmation.
+   - Iran-aware wording: nominal increases are not proof of higher consumption; no live market feeds, gold forecasts or buy/sell advice. A gold goal tracks savings only.
+   - Deterministic, offline JavaScript engine; no cloud AI, internet permission or remote financial data.
+8. **1.8.x · Financial coach, polished** · patches: improve explanations, confidence, scenarios and recommendation ranking from user feedback.
+9. **1.9.0 · Credit cards** (#52) · minor: new card settings (data v12), bills, instalments · spec §7, checked
    against the credit-card research first
    - Optional setup: limit, closing and due days, "Not sure? 1st and 21st".
    - The card's sheet: what you owe, the limit, the bill to pay, the next bills.
@@ -110,8 +119,8 @@ people ask for once they use it, and small additions that fit it.
    - Liabilities and Plan rows, and a reminder 2 days before the due day.
    - **Instalments:** full spending today, the whole price off the limit, one part per bill.
    - "Move to the bill due …".
-8. **1.8.x · Cards, polished** · patches: fixes, and what card users ask for.
-9. **1.9.0 · Privacy and backups** (#42) · minor: a new backup format · docs/specs/42-protected-backups.md
+10. **1.9.x · Cards, polished** · patches: fixes, and what card users ask for.
+11. **2.0.0 · Privacy and backups** (#42) · minor: a new backup format · docs/specs/42-protected-backups.md
    - Password-protected backups.
    - **A daily copy in your own cloud** (a user's request: Google Drive, OneDrive), off until turned on:
      - Tally writes the file through Android's file picker and the cloud's own app sends it, so Tally still has no
@@ -120,7 +129,7 @@ people ask for once they use it, and small additions that fit it.
      - offered together with the password, as the file leaves the phone;
      - a short "Moving to a new phone" guide: save, install, restore.
    - A security review before release.
-10. **1.9.x · Small additions** · patches
+12. **2.0.x · Small additions** · patches
     - **Export what you see** (a user's request): the CSV export takes a period and History's filters; the same list as
       a PDF, with Android's Share; and one person's loans as a statement to send them. Made on the phone, no network;
     - the widget shows the total or one chosen account (#72's comment);
@@ -142,8 +151,8 @@ people ask for once they use it, and small additions that fit it.
 
 - **#49 a web server:** Tally has no internet permission and promises none. A larger-screen way in without a network
   could be looked at.
-- **#59 an analysis page:** "no charts to study". The Summary's Months and Year tabs, and limits, answer its "better
-  budgets".
+- **#59 a general analysis page:** "no charts to study". The Summary's Months and Year tabs, and limits, answer its "better
+  budgets". The financial coach is a goal-and-budget workflow inside Plan, not a general analytics screen.
 - **#31 one expense from two accounts:** a transfer, then the expense, does it.
 - **Bank sync, accounts, ads, analytics:** never.
 - **Live sync between several phones:** it would need an account, a server or internet access. The copy in your own
