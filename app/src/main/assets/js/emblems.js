@@ -196,7 +196,7 @@ function iconPicker(cur, color, onPick) {
             esc(b.name.replace(/^بانک /, "")) + '</span></button>'
           ).join("") + '</div><div class="lbl">نشان‌های دیگر</div>'
         : "") +
-      '<div id="iclist" class="icgrid"></div><div id="ic-emo-box" hidden><label class="field"><span>'
+      '<div id="iclist" class="icgrid"></div><div id="ic-emo-box" hidden><label class="field"><span>' +
       TH("icon.emoji") +
       '</span><input id="ic-emo" maxlength="8" style="width:110px;text-align:center;font-size:1.5rem"></label><div class="gap"></div><button class="btn" data-act="ic-emo-ok">' +
       TH("icon.useEmoji") +
