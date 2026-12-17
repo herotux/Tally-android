@@ -590,6 +590,26 @@ document.addEventListener(
         setPressed("f-bank-logo", v);
         prevUpd();
         break;
+      case "ic-bank-pick": {
+        const bank = BANK_BY_ID[v];
+        if (bank) {
+          F.bankLogoId = bank.id;
+          F.bankLogoManual = true;
+          F.bankId = bank.id;
+          prevUpd();
+        }
+        closeSheet2();
+        break;
+      }
+      case "bank-copy":
+        copyBankField(v);
+        break;
+      case "bank-share":
+        bankAccountAction("share");
+        break;
+      case "bank-qr":
+        bankAccountAction("qr");
+        break;
       case "f-icon":
         iconPicker(F.i, F.col, r => {
           if (r.i) {
@@ -606,7 +626,13 @@ document.addEventListener(
       case "ic-pick": {
         const f = ICPICK && ICPICK.onPick;
         closeSheet2();
-        if (f) f({ i: v });
+        if (f) {
+          if (F && F.kind === "accf") {
+            F.bankLogoId = "none";
+            F.bankLogoManual = true;
+          }
+          f({ i: v });
+        }
         break;
       }
       case "ic-emoji":
