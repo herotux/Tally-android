@@ -161,6 +161,9 @@ document.addEventListener(
       case "commitment-open":
         commitmentOpen(v);
         break;
+      case "commitment-group":
+        commitmentGroupOpen(v);
+        break;
       case "commitment-edit":
         commitmentForm("", v);
         break;
