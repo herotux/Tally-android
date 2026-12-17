@@ -30,7 +30,7 @@ const IRANIAN_BANKS = [
   { id: "eghtesad-novin", name: "بانک اقتصاد نوین", iban: "055", bins: ["627412"], logo: "eghtesad-novin.svg" },
   { id: "sarmayeh", name: "بانک سرمایه", iban: "058", bins: ["639607"], logo: "sarmayeh.svg" },
   { id: "sina", name: "بانک سینا", iban: "059", bins: ["639346"], logo: "sina.svg" },
-  { id: "mehr-iran", name: "بانک قرض الحسنه مهر ایران", iban: "060", bins: ["606373"], logo: "mehr-iran.svg" },
+  { id: "mehr-iran", name: "بانک قرض الحسنه مهر ایران", iban: "060", bins: ["606373"], logo: null },
   { id: "shahr", name: "بانک شهر", iban: "061", bins: ["502806", "504706"], logo: "shahr.svg" },
   { id: "gardeshgari", name: "بانک گردشگری", iban: "064", bins: ["505416", "505426"], logo: "gardeshgari.svg" },
   { id: "dey", name: "بانک دی", iban: "066", bins: ["502938"], logo: "dey.svg" },
