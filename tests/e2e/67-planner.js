@@ -33,6 +33,19 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   await page.click('[data-act="planner-toggle"]');
   state = await page.evaluate(() => ({status:S.tasks[0].status,txns:S.txns.length,due:S.commitments[0].status}));
   ok(state.status==="done" && state.txns===0 && state.due==="open","completing a task does not pay or settle the linked commitment");
+  await page.click('[data-act="planner-tab"][data-v="events"]');
+  await page.click('[data-act="planner-event-new"]');
+  await page.fill("#pe-title","Visit the bank");
+  await page.fill("#pe-note","Bring identification");
+  await page.evaluate(() => { $("#pe-date").dataset.v = today(); });
+  await page.check("#pe-remind");
+  await page.selectOption("#pe-link","due1");
+  await page.click('[data-act="planner-event-save"]');
+  const eventState = await page.evaluate(() => ({n:S.events.length, reminder:S.events[0].remind, link:S.events[0].linkId,
+    scheduled:(window.__reminders.dues||[]).some(x=>x.task&&x.id==="event-"+S.events[0].id)}));
+  ok(eventState.n===1&&eventState.reminder&&eventState.link==="due1"&&eventState.scheduled,"standalone event stores a financial link and schedules its own reminder");
+  await page.click('[data-act="planner-event-toggle"]');
+  ok(await page.evaluate(() => S.events[0].status==="done" && S.commitments[0].status==="open"),"completing an event does not settle its linked commitment");
   await page.click('[data-act="planner-tab"][data-v="habits"]');
   await page.click('[data-act="habit-new"]');
   await page.fill("#ph-title","Walk for 20 minutes");
@@ -54,7 +67,7 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   ok(woop.includes("24 hours"),"WOOP implementation intention is saved on the selected goal");
   const migrated = await page.evaluate(() => {
     const copy=JSON.parse(JSON.stringify(S)), restored=migrate(copy);
-    return restored.tasks.length===1 && restored.habits.length===1 && restored.financialGoals[0].obstacle==="Impulse spending";
+    return restored.tasks.length===1 && restored.events.length===1 && restored.habits.length===1 && restored.financialGoals[0].obstacle==="Impulse spending";
   });
   ok(migrated,"tasks, habit logs and WOOP data survive backup migration");
   ok(errors.length===0,"no browser errors: "+JSON.stringify(errors));
