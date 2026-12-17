@@ -36,7 +36,7 @@ function goalMonthMetrics(cur, start, end) {
   return {
     income: gotIn(cur, start, end),
     spent: rnd(spending.reduce((n, x) => n + x.amount, 0)),
-    entries: spending.length + S.txns.filter(t => t.type === "income" && inCur(t, cur) && t.date >= start && t.date <= end).length,
+    entries: spending.length + S.txns.filter(t => t.type === "income" && inCur(t, cur) && t.date >= start && t.date <= end).length + loanParts().filter(p => p.as === "income" && p.cur === cur && p.date >= start && p.date <= end).length,
   };
 }
 function goalMedian(values) {
@@ -98,12 +98,13 @@ function goalCoachOverview(cur) {
   return h;
 }
 function goalCurrencyList() {
-  const all = [...new Set([S.settings.cur, ...S.accounts.filter(a => !a.archived).map(a => a.currency)].filter(Boolean))];
+  const all = [...new Set([S.settings.cur, ...S.accounts.filter(a => !a.archived).map(a => a.currency), ...(S.financialGoals || []).map(g => g.currency)].filter(Boolean))];
   return all.sort(mainFirst);
 }
 function goalCard(g) {
   const p = goalProgress(g), monthly = goalMonthlyTarget(g), paused = g.status === "paused";
   const date = g.targetDate ? dayLabel(g.targetDate) : "";
+  if (paused || g.status === "completed") monthly.target = 0;
   return '<button class="goal-card' + (paused ? " is-paused" : "") + '" data-act="goal-open" data-v="' + esc(g.id) + '">' +
     '<span class="goal-card-top"><span class="goal-name">' + esc(g.name) + '</span><span class="goal-state">' +
     TH(paused ? "goals.paused" : g.status === "completed" ? "goals.completed" : "goals.active") + '</span></span>' +
