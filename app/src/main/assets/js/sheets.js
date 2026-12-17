@@ -1424,7 +1424,9 @@ function accForm(id, then, type) {
           [a.bankCardLast4 ? "کارت •••• " + a.bankCardLast4 : "",
            a.bankIbanLast4 ? "شبا •••• " + a.bankIbanLast4 : "",
            a.bankAccountLast4 ? "حساب •••• " + a.bankAccountLast4 : ""].filter(Boolean).map(esc).join(" · ") +
-          '<br>برای تغییر هر شماره، شماره کامل جدید را وارد کنید؛ شماره کامل قبلی قابل بازیابی نیست.</p>'
+          '<br>' + (a.bankCardNumber || a.bankIban || a.bankAccountNumber
+            ? 'شماره‌های کامل ذخیره‌شده در فیلدهای زیر نمایش داده می‌شوند.'
+            : 'این حساب از نسخه قبلی آمده و فقط چهار رقم آخر ذخیره شده است؛ برای ثبت شماره کامل، آن را دوباره وارد کنید.') + '</p>'
         : "") +
       '<label class="field"><span>شماره کارت</span><input id="f-bank-card" inputmode="numeric" autocomplete="off" dir="ltr" value="' + esc(a.bankCardNumber || "") + '" placeholder="' + (a.bankCardLast4 ? 'قبلی: •••• ' + a.bankCardLast4 : '۱۶ رقم') + '"></label>' +
       '<label class="field"><span>شماره شبا</span><input id="f-bank-iban" autocomplete="off" dir="ltr" value="' + esc(a.bankIban || "") + '" placeholder="' + (a.bankIbanLast4 ? 'قبلی: •••• ' + a.bankIbanLast4 : 'IR…') + '"></label>' +
