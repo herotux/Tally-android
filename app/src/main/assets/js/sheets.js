@@ -1351,11 +1351,37 @@ function accForm(id, then, type) {
     '"></label></div>';
   const hint = openHint(a.type);
   h += '<p class="hint" id="f-open-h"' + (hint ? ">" + TH(hint) : " hidden>") + "</p>";
+  if (a.type === "bank" || a.type === "card") {
+    h +=
+      '<div class="lbl">شناسه‌های بانکی (اختیاری)</div>' +
+      '<label class="field"><span>شماره کارت</span><input id="f-bank-card" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="۱۶ رقم"></label>' +
+      '<label class="field"><span>شماره شبا</span><input id="f-bank-iban" autocomplete="off" dir="ltr" placeholder="IR…"></label>' +
+      '<label class="field"><span>شماره حساب</span><input id="f-bank-account" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="فقط در صورت تمایل"></label>' +
+      '<p class="hint" id="f-bank-detected" hidden></p>';
+  }
   h +=
     '<div class="gap"></div><button class="btn" data-act="acc-save">' +
     TH(id ? "common.save" : "account.add") +
     "</button>";
   openSheet(T(id ? "account.edit" : "account.new"), h);
+  if (a.type === "bank" || a.type === "card") bankPreview();
+}
+function bankPreview() {
+  const card = $("#f-bank-card"), iban = $("#f-bank-iban"), box = $("#f-bank-detected");
+  if (!box) return;
+  const cardValue = card ? card.value.trim() : "", ibanValue = iban ? iban.value.trim() : "";
+  const c = cardValue ? detectBankFinancialNumber(cardValue) : null;
+  const s = ibanValue ? detectBankFinancialNumber(ibanValue) : null;
+  const bank = c && c.bank ? c.bank : s && s.bank ? s.bank : null;
+  if (!cardValue && !ibanValue) { box.hidden = true; box.textContent = ""; F.bankDetected = null; return; }
+  box.hidden = false;
+  if (c && c.type === "card" && !c.valid) { box.textContent = "شماره کارت معتبر نیست"; F.bankDetected = null; return; }
+  if (s && s.type === "sheba" && !s.valid) { box.textContent = "شماره شبا معتبر نیست"; F.bankDetected = null; return; }
+  if (c && s && c.bank && s.bank && c.bank.id !== s.bank.id && c.bank.parentId !== s.bank.id && s.bank.parentId !== c.bank.id) {
+    box.textContent = "بانک شماره کارت و شبا با هم مطابقت ندارند"; F.bankDetected = null; return;
+  }
+  F.bankDetected = bank ? bank.id : null;
+  box.innerHTML = bank ? (bank.id === "blu" ? '<img src="banks/blu.svg" alt="" width="28" height="28" style="vertical-align:middle;margin-inline-end:8px">' : ic("account_balance") + " ") + esc(bank.name) : "بانک از روی این شناسه شناسایی نشد";
 }
 /* the opening field's label and hint for an account of that type: a card's is what it owes */
 const openLabel = type =>
@@ -1390,6 +1416,24 @@ function saveAccount() {
   }
   /* a card's is what it owes, kept as its balance the other way round (250 owed: −250; −20 owed: 20 in credit) */
   const o = raw ? (F.type === "card" ? rnd(-typed) + 0 : typed) : F.keep ? acc(F.id).opening : 0;
+  const cardRaw = $("#f-bank-card") ? $("#f-bank-card").value.trim() : "";
+  const ibanRaw = $("#f-bank-iban") ? $("#f-bank-iban").value.trim() : "";
+  const accountRaw = $("#f-bank-account") ? bankDigits($("#f-bank-account").value) : "";
+  const cardInfo = cardRaw ? detectBankFinancialNumber(cardRaw) : null;
+  const ibanInfo = ibanRaw ? detectBankFinancialNumber(ibanRaw) : null;
+  if (cardRaw && (!cardInfo || cardInfo.type !== "card" || !cardInfo.valid)) {
+    snack("شماره کارت معتبر نیست"); return;
+  }
+  if (ibanRaw && (!ibanInfo || ibanInfo.type !== "sheba" || !ibanInfo.valid)) {
+    snack("شماره شبا معتبر نیست"); return;
+  }
+  const cardBank = cardInfo && cardInfo.bank;
+  const ibanBank = ibanInfo && ibanInfo.bank;
+  if (cardBank && ibanBank && cardBank.id !== ibanBank.id &&
+      cardBank.parentId !== ibanBank.id && ibanBank.parentId !== cardBank.id) {
+    snack("بانک شماره کارت و شبا با هم مطابقت ندارند"); return;
+  }
+  const detectedBank = cardBank || ibanBank;
   const data = {
       name,
       type: F.type,
@@ -1398,6 +1442,10 @@ function saveAccount() {
       i: F.iSet ? F.i : "",
       e: F.iSet ? F.e : "",
       c: F.cSet ? F.col : "",
+      ...(detectedBank ? { bankId: detectedBank.id } : F.id && acc(F.id).bankId ? { bankId: acc(F.id).bankId } : {}),
+      ...(cardRaw ? { bankCardLast4: bankDigits(cardRaw).slice(-4) } : {}),
+      ...(ibanRaw ? { bankIbanLast4: bankDigits(ibanRaw).slice(-4) } : {}),
+      ...(accountRaw ? { bankAccountLast4: accountRaw.slice(-4) } : {}),
     },
     was = F.id,
     then = F.then;
