@@ -84,3 +84,37 @@ declare function commitmentReturn(id: string): void;
 declare function commitmentReopen(id: string): void;
 declare function commitmentDelete(id: string): void;
 declare function commitmentShiftMonth(date: string, offset: number): string;
+
+
+/** Offline Iranian bank registry (app/src/main/assets/js/banks.js). */
+interface IranianBankInfo {
+  id: string;
+  name: string;
+  iban: string | null;
+  legacyIbans?: string[];
+  bins: string[];
+  logo: string | null;
+  parentId?: string;
+}
+interface BankFinancialNumber {
+  type: "sheba" | "card" | "partial-card";
+  normalized: string;
+  valid: boolean;
+  bank: IranianBankInfo | null;
+}
+declare const IRANIAN_BANKS: IranianBankInfo[];
+declare const BANK_BY_ID: Record<string, IranianBankInfo>;
+declare function bankNormalizeDigits(value: unknown): string;
+declare function bankDigits(value: unknown): string;
+declare function bankLuhn(value: unknown): boolean;
+declare function bankIsValidSheba(value: unknown): boolean;
+declare function bankByCard(value: unknown): IranianBankInfo | null;
+declare function bankBySheba(value: unknown): IranianBankInfo | null;
+declare function detectBankFinancialNumber(value: unknown): BankFinancialNumber | null;
+declare function detectLabeledBankAccount(value: unknown, selectedBankId?: string): {
+  type: "account";
+  normalized: string;
+  last4: string;
+  bank: IranianBankInfo | null;
+} | null;
+declare function maskBankIdentifier(value: unknown): string;
