@@ -45,6 +45,8 @@ function plannerView() {
   const open=plannerOpenTasks(), done=plannerTasks().filter(x=>x.status==="done"), events=plannerEvents().filter(x=>x.status==="open"),
     overdue=open.filter(x=>x.due && x.due<today()).sort((a,b)=>cmpDay(a.due,b.due)),
     todayItems=open.filter(x=>x.due===today()).sort((a,b)=>a.time.localeCompare(b.time)),
+    todayEvents=events.filter(x=>x.date===today()).sort((a,b)=>a.time.localeCompare(b.time)),
+    upcomingEvents=events.filter(x=>x.date>today()).sort((a,b)=>cmpDay(a.date,b.date)).slice(0,5),
     upcoming=open.filter(x=>x.due>today()).sort((a,b)=>cmpDay(a.due,b.due)).slice(0,8),
     week=plannerLastDays(7), habits=plannerHabits();
   let h='<header class="appbar"><h1>برنامه و اقدام</h1>'+topIcons(false)+'</header>'+
@@ -54,15 +56,19 @@ function plannerView() {
     h+='<div class="planner-actions"><button class="btn" data-act="planner-new">'+ic("add")+' کار جدید</button><button class="btn tonal" data-act="habit-new">'+ic("add")+' عادت جدید</button></div>';
     h+='<div class="sec">عقب‌افتاده</div>'+(overdue.length?overdue.map(plannerTaskRow).join(""):'<div class="planner-empty">کاری عقب نیفتاده؛ همین روند را حفظ کن.</div>');
     h+='<div class="sec">امروز</div>'+(todayItems.length?todayItems.map(plannerTaskRow).join(""):'<div class="planner-empty">برای امروز کاری ثبت نشده است.</div>');
+    h+='<div class="sec">رویدادهای امروز</div>'+(todayEvents.length?todayEvents.map(plannerEventRow).join(""):'<div class="planner-empty">رویدادی برای امروز ثبت نشده است.</div>');
     h+='<div class="sec">روزهای آینده</div>'+(upcoming.length?upcoming.map(plannerTaskRow).join(""):'<div class="planner-empty">کار زمان‌بندی‌شده‌ای در آینده نداری.</div>');
+    if(upcomingEvents.length) h+='<div class="sec">رویدادهای آینده</div>'+upcomingEvents.map(plannerEventRow).join("");
     if(habits.length) h+='<div class="sec">عادت‌های امروز</div>'+habits.filter(x=>x.status!=="paused").map(plannerHabitCard).join("");
   } else if(PLANNER_TAB==="tasks") {
     h+='<div class="planner-actions"><button class="btn" data-act="planner-new">'+ic("add")+' افزودن کار</button></div>'+
       '<div class="sec">کارهای باز</div>'+(open.length?open.slice().sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")).map(plannerTaskRow).join(""):'<div class="planner-empty">فهرست کارها خالی است.</div>')+
       '<div class="sec">انجام‌شده‌ها</div>'+(done.length?done.slice().sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,20).map(plannerTaskRow).join(""):'<div class="planner-empty">هنوز کاری تکمیل نشده است.</div>');
   } else if(PLANNER_TAB==="events") {
+    const allEvents=plannerEvents(), finished=allEvents.filter(x=>x.status==="done");
     h+='<div class="planner-actions"><button class="btn" data-act="planner-event-new">'+ic("add")+' افزودن رویداد</button></div>'+
-      (events.length?events.slice().sort((a,b)=>cmpDay(a.date,b.date)).map(plannerEventRow).join(""):'<div class="planner-empty">رویدادی ثبت نشده است.</div>');
+      (events.length?events.slice().sort((a,b)=>cmpDay(a.date,b.date)).map(plannerEventRow).join(""):'<div class="planner-empty">رویدادی ثبت نشده است.</div>')+
+      (finished.length?'<div class="sec">رویدادهای برگزارشده</div>'+finished.slice().sort((a,b)=>b.updatedAt-a.updatedAt).map(plannerEventRow).join(""):'');
   } else if(PLANNER_TAB==="habits") {
     h+='<div class="planner-actions"><button class="btn" data-act="habit-new">'+ic("add")+' عادت جدید</button></div>'+
       (habits.length?habits.map(plannerHabitCard).join(""):'<div class="planner-empty">برای ساختن یک عادت کوچک و قابل‌تکرار شروع کن.</div>');
