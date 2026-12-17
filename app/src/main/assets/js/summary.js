@@ -335,19 +335,27 @@ function drawSmCategoryDetail(el) {
   const parent = cat(SM.detail);
   if (!parent) { SM.detail = null; return drawSm(); }
   const [start, end] = SM.span;
+  const t = today(), current = end >= t;
+  const periodTitle = SM.mode === "y" ? start.slice(0, 4) :
+    SM.mode === "m" ? capFirst(monthLabel(start.slice(0, 7), true)) :
+    SM.mode === "d" ? dayName(start) : rangeLabel(start, end);
   const all = spendItems(SM.cur).filter(x => x.date >= start && x.date <= end);
   const ids = new Set([parent.id, ...catChildren(parent.id).map(c => c.id)]);
   const items = all.filter(x => ids.has(x.cat));
   const total = rnd(items.reduce((n, x) => n + x.amount, 0));
   const whole = rnd(all.reduce((n, x) => n + x.amount, 0));
   const split = catSplit(items, true);
-  const days = Math.max(1, daysBetween(start, end) + 1);
+  const days = Math.max(1, daysBetween(start, end > t ? t : end) + 1);
   const records = new Set(items.map(x => {
     const t = entry(x.at || x.of);
     return t ? (histHost(t) || t).id : "";
   }).filter(Boolean)).size;
   const pct = whole ? percent(Math.round(total / whole * 100)) : percent(0);
-  let h = '<button class="btn text" data-act="sm-category-back">' + ic("back") + TH("summary.categoryBack") + "</button>";
+  let h =
+    '<div class="cal-h"><button class="icon" data-act="sm-nav" data-v="-1" aria-label="' + TH("summary.earlier") + '">' +
+    ic("left") + "</button><b>" + esc(periodTitle) + '</b><button class="icon" data-act="sm-nav" data-v="1" aria-label="' +
+    TH("summary.later") + '"' + (current ? " disabled" : "") + ">" + ic("right") + "</button></div>" +
+    '<button class="btn text" data-act="sm-category-back">' + ic("back") + TH("summary.categoryBack") + "</button>";
   h += '<h3 style="margin:12px 4px 4px">' + esc(T("summary.categoryBreakdown", { name: catName(parent) })) + "</h3>";
   if (total > 0) {
     h += '<div class="smchart">' + smPie(split, total) + "</div>";
