@@ -253,12 +253,39 @@ function commitmentGroupOpen(id) {
     '<div class="sec">ریز اقساط</div><div class="list commit-list">'+rows.map(x=>commitmentRow(x)).join("")+'</div>';
   openSheet(first.title,h);
 }
+function commitmentLoanDueTotals(kind,start,end) {
+  const sums={};
+  (S.loans||[]).filter(l=>l.kind===kind).forEach(l=>{
+    const info=loanInfo(l);
+    info.draws.forEach(draw=>{
+      const left=info.rem[draw.id]||0;
+      if(draw.due && draw.due>=start && draw.due<=end && left>0)
+        sums[info.cur]=rnd((sums[info.cur]||0)+left);
+    });
+  });
+  return Object.entries(sums).sort((a,b)=>mainFirst(a[0],b[0]));
+}
 function commitmentLoanDetail() {
+  const [start,end]=commitmentRange(), period=commitmentPeriod(),
+    label=period.period==="range"?rangeLabel(start,end):commitmentMonthTitle(period.anchor),
+    borrow=commitmentLoanDueTotals("borrow",start,end), lend=commitmentLoanDueTotals("lend",start,end),
+    overdueBorrow=(S.loans||[]).filter(l=>l.kind==="borrow").reduce((n,l)=>{
+      const i=loanInfo(l); return n+i.draws.filter(t=>t.due&&t.due<today()&&(i.rem[t.id]||0)>0).length;
+    },0),
+    overdueLend=(S.loans||[]).filter(l=>l.kind==="lend").reduce((n,l)=>{
+      const i=loanInfo(l); return n+i.draws.filter(t=>t.due&&t.due<today()&&(i.rem[t.id]||0)>0).length;
+    },0);
   return '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="'+TH("common.back")+'">'+
     ic("back")+'</button><h1>بدهی‌ها و مطالبات</h1>'+topIcons(false)+'</header>'+
-    '<div class="plan-loan-section"><section class="debt-section"><div class="sec">بدهی‌های من</div>'+
+    '<div class="commit-period-strip"><button class="plan-period-button" data-act="commitment-period">'+ic("event")+
+    '<b>'+esc(label)+'</b>⌄</button><span class="muted small">'+dayLabel(start)+' تا '+dayLabel(end)+'</span></div>'+
+    '<div class="debt-period-summary"><div class="debt-period-card"><small>سررسید بدهی در بازه</small>'+
+    commitmentTotalsHtml(borrow)+'<span class="muted small">عقب‌افتاده: '+commitmentCountLabel(overdueBorrow)+'</span></div>'+
+    '<div class="debt-period-card"><small>سررسید مطالبات در بازه</small>'+commitmentTotalsHtml(lend)+
+    '<span class="muted small">عقب‌افتاده: '+commitmentCountLabel(overdueLend)+'</span></div></div>'+
+    '<div class="plan-loan-section"><section class="debt-section"><div class="sec">بدهی‌های من · مانده فعلی</div>'+
     loanSection("borrow","بدهی‌ها",T("liabs.loansHint"),T("liabs.borrowBtn"))+'</section>'+
-    '<section class="debt-section"><div class="sec">مطالبات من</div>'+
+    '<section class="debt-section"><div class="sec">مطالبات من · مانده فعلی</div>'+
     loanSection("lend","مطالبات","مبالغی که دیگران باید به شما برگردانند",T("home.lend"))+'</section></div>';
 }
 function commitmentsView() {
