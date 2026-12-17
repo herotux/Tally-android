@@ -1241,6 +1241,7 @@
     "availableForGoals": "Kayıtlı harcamalardan sonra kalan",
     "planShortfall": "Mevcut planda {{amount}} eksik var.",
     "planFeasible": "Mevcut hedefler bu geçici tahmine sığıyor.",
-    "planCaveat": "Bu, bugüne kadarki ay için bir tahmindir; garanti değildir. Kayıtlı gelir ve harcamaları, bu ay vadesi gelen açık Plan ödemelerini ve %10 güvenlik payını kullanır. Güvenmeden önce zorunlu giderleri ve eksik kayıtları gözden geçirin."
+    "planCaveat": "Bu, bugüne kadarki ay için bir tahmindir; garanti değildir. Kayıtlı gelir ve harcamaları, bu ay vadesi gelen açık Plan ödemelerini ve %10 güvenlik payını kullanır. Güvenmeden önce zorunlu giderleri ve eksik kayıtları gözden geçirin.",
+    "currencyLocked": "İlk tahsisten sonra hedefin para birimi değiştirilemez."
   }
 }
