@@ -33,6 +33,8 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.provider.Settings;
+import android.provider.MediaStore;
+import androidx.core.content.FileProvider;
 import android.text.format.DateFormat;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -71,6 +73,9 @@ import java.util.Locale;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
 import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -79,6 +84,8 @@ public class MainActivity extends Activity {
     private static int saveSlot;
     private static final int PICK_FOLDER = 4;
     private static final int PICK_RESTORE = 5;
+    private static final int SCAN_BANK_CARD = 8;
+    private Uri bankCardPhotoUri;
     private static final int NOTIF_REQ = 3, SMS_REQ = 7;
     /** Android 7-10's "confirm your screen lock" screen (App lock), answered in onActivityResult. */
     private static final int CONFIRM_REQ = 6;
@@ -302,6 +309,62 @@ public class MainActivity extends Activity {
         // after the process was killed the WebView can come back empty: load the page whenever restoring fails
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
             web.loadUrl("https://" + HOST + "/assets/index.html");
+        }
+    }
+
+    private void startBankCardScan() {
+        try {
+            File photo = File.createTempFile("tally-bank-card-", ".jpg", getCacheDir());
+            bankCardPhotoUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", photo);
+            Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            camera.putExtra(MediaStore.EXTRA_OUTPUT, bankCardPhotoUri);
+            camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(camera, SCAN_BANK_CARD);
+        } catch (ActivityNotFoundException | IOException | IllegalArgumentException error) {
+            callPage("window.tallyCardScanned && window.tallyCardScanned('')");
+        }
+    }
+
+    private void readBankCardPhoto(Uri photoUri) {
+        try {
+            InputImage image = InputImage.fromFilePath(this, photoUri);
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(image)
+                .addOnSuccessListener(result -> {
+                    String normalized = normalizeOcrDigits(result.getText());
+                    Matcher matcher = Pattern.compile("(?<![0-9])(?:[0-9][ -]?){15}[0-9](?![0-9])").matcher(normalized);
+                    String card = "";
+                    while (matcher.find()) {
+                        String candidate = matcher.group().replaceAll("[^0-9]", "");
+                        if (candidate.length() == 16) { card = candidate; break; }
+                    }
+                    callPage("window.tallyCardScanned && window.tallyCardScanned(" + JSONObject.quote(card) + ")");
+                })
+                .addOnFailureListener(error ->
+                    callPage("window.tallyCardScanned && window.tallyCardScanned('')"));
+        } catch (IOException | RuntimeException error) {
+            callPage("window.tallyCardScanned && window.tallyCardScanned('')");
+        }
+    }
+
+    private String normalizeOcrDigits(String value) {
+        StringBuilder out = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c >= '\u06F0' && c <= '\u06F9') c = (char) ('0' + c - '\u06F0');
+            else if (c >= '\u0660' && c <= '\u0669') c = (char) ('0' + c - '\u0660');
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SCAN_BANK_CARD) {
+            Uri photo = bankCardPhotoUri;
+            bankCardPhotoUri = null;
+            if (resultCode == RESULT_OK && photo != null) readBankCardPhoto(photo);
+            else callPage("window.tallyCardScanned && window.tallyCardScanned('')");
         }
     }
 
@@ -1056,6 +1119,12 @@ public class MainActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= 26) play(v, effect(v, n));
                 else v.vibrate(PULSE_MS[n - 1]);
             } catch (RuntimeException ignored) { } // a vibrator that refuses must never break the page
+        }
+
+        /** Open the camera and read a card number locally with on-device OCR. */
+        @JavascriptInterface
+        public void scanBankCard() {
+            runOnUiThread(() -> startBankCardScan());
         }
 
         /** Copy a bank identifier to Android's clipboard. */
