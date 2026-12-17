@@ -5,6 +5,19 @@
 "use strict";
 
 const commitment = id => (S.commitments || []).find(x => x.id === id);
+
+const commitmentPeriod = () => V.commitPeriod || (V.commitPeriod = { period: "month", anchor: today() });
+const commitmentRange = () => range(commitmentPeriod());
+const commitmentInPeriod = x => { const [s,e] = commitmentRange(); return x.due >= s && x.due <= e; };
+const commitmentTotals = (items, direction) => {
+  const sums = {};
+  items.filter(x => x.direction === direction).forEach(x => sums[x.currency] = rnd((sums[x.currency] || 0) + x.amount));
+  return Object.entries(sums).sort((a,b) => mainFirst(a[0],b[0]));
+};
+const commitmentTotalsHtml = rows => rows.length
+  ? rows.map(([cur,n]) => '<b class="plan-money-value">' + figHTML(money(n,cur)) + '</b>').join("")
+  : '<span class="muted small">۰</span>';
+
 const commitmentMonthKey = d => (jalaliCalendar() ? jalaliMonthOf(d) : d.slice(0, 7));
 function commitmentShiftMonth(date, n) {
   if (jalaliCalendar()) {
@@ -115,52 +128,46 @@ function commitmentSectionTile(id, icon, title, detail, count) {
     commitmentCountLabel(count) + '</span><span class="plan-category-arrow">' + ic("left") + '</span></button>';
 }
 function commitmentDashboard() {
-  const all = S.commitments || [], open = all.filter(x => x.status === "open"),
-    overdue = open.filter(x => x.due < today()),
-    returned = all.filter(x => x.status === "returned"),
-    loansOpen = (S.loans || []).map(l => ({ loan: l, info: loanInfo(l) })).filter(x => x.info.open),
+  const all = S.commitments || [], [start,end] = commitmentRange(), period = commitmentPeriod(),
+    dueItems = all.filter(commitmentInPeriod),
+    openPeriod = dueItems.filter(x => x.status === "open"),
+    paidPeriod = all.filter(x => x.status === "done" && x.settledDate >= start && x.settledDate <= end),
+    overdue = all.filter(x => x.status === "open" && x.due < today()),
+    returned = dueItems.filter(x => x.status === "returned"),
+    loansOpen = (S.loans || []).map(l => ({ loan:l, info:loanInfo(l) })).filter(x => x.info.open),
     overdueLoans = loansOpen.filter(x => x.info.nextDue && x.info.nextDue < today()),
     upcoming = [
-      ...open.filter(x => x.due >= today()).map(x => ({ due: x.due, html: commitmentRow(x) })),
-      ...loansOpen.filter(x => x.info.nextDue && x.info.nextDue >= today()).map(({ loan, info }) => ({
-        due: info.nextDue,
-        html: '<button class="tx stk" data-act="loan-open" data-v="' + esc(loan.id) + '">' +
-          emblem(LOAN_EMB[loan.kind], "em") + '<span class="mid"><div class="d" dir="auto">' +
-          esc(loanWho(loan)) + '</div><div class="s">' +
-          esc(T("loan.rowDue", { date: dayLabel(info.nextDue) })) + '</div></span><span class="a">' +
-          figHTML(money(info.dueAmt, info.cur)) + '</span></button>',
-      })),
-    ].sort((a, b) => cmpDay(a.due, b.due)).slice(0, 3),
+      ...openPeriod.filter(x => x.due >= today()).map(x => ({ due:x.due, html:commitmentRow(x) })),
+      ...loansOpen.filter(({info}) => info.nextDue && info.nextDue >= start && info.nextDue <= end && info.nextDue >= today()).map(({loan,info}) => ({
+        due:info.nextDue,
+        html:'<button class="tx stk" data-act="loan-open" data-v="'+esc(loan.id)+'">'+emblem(LOAN_EMB[loan.kind],"em")+
+          '<span class="mid"><div class="d" dir="auto">'+esc(loanWho(loan))+'</div><div class="s">'+
+          esc(T("loan.rowDue",{date:dayLabel(info.nextDue)}))+'</div></span><span class="a">'+figHTML(money(info.dueAmt,info.cur))+'</span></button>'
+      }))
+    ].sort((a,b) => cmpDay(a.due,b.due)).slice(0,4),
     goalCount = (S.financialGoals || []).filter(g => g.status !== "completed").length,
-    checkCount = all.filter(x => x.kind === "check" && x.status !== "cancelled" && x.status !== "done").length,
-    installmentCount = all.filter(x => x.kind === "installment" && x.status !== "cancelled" && x.status !== "done").length,
-    loanCount = loansOpen.length,
-    overdueCount = overdue.length + overdueLoans.length;
-  let h = '<header class="appbar"><h1>' + esc(T("commitments.title")) + '</h1>' + topIcons(false) + '</header>';
-  h += '<section class="plan-overview"><div class="plan-overview-head"><div><div class="sec">' +
-    TH("period.title") + '</div><div class="muted small">' + esc(commitmentMonthTitle(today())) +
-    '</div></div><span class="plan-overview-mark">' + ic("event") + '</span></div>' +
-    '<div class="plan-kpis"><div class="plan-kpi pay"><small>' + TH("commitments.toPay") + '</small>' +
-    commitmentSumHtml(open, "pay") + '</div><div class="plan-kpi receive"><small>' +
-    TH("commitments.toReceive") + '</small>' + commitmentSumHtml(open, "receive") +
-    '</div><div class="plan-kpi"><small>' + TH("commitments.overdueTitle", { count: overdueCount }) +
-    '</small><b>' + commitmentCountLabel(overdueCount) + '</b></div><div class="plan-kpi">' +
-    '<small>' + TH("commitments.returnedTitle", { count: returned.length }) + '</small><b>' +
-    commitmentCountLabel(returned.length) + '</b></div></div></section>';
-  h += '<div class="plan-section-title"><div class="sec">' + "مدیریت بخش‌ها" + '</div></div>' +
-    '<div class="plan-category-list">' +
-    commitmentSectionTile("installments", "schedule", T("commitments.newInstallment"), T("commitments.monthDue", { month: commitmentMonthTitle(today()) }), installmentCount) +
-    commitmentSectionTile("checks", "receipt", T("commitments.newCheck"), T("commitments.returnedTitle", { count: returned.filter(x => x.kind === "check").length }), checkCount) +
-    commitmentSectionTile("loans", "wallet", T("liabs.loans"), T("liabs.loansHint"), loanCount) +
-    commitmentSectionTile("goals", "savings", T("goals.title"), T("goals.subtitle"), goalCount) +
-    '</div>';
-  h += '<div class="plan-section-title"><div class="sec">' + TH("commitments.monthDue", { month: T("day.today") }) +
-    '</div></div>';
-  h += upcoming.length ? '<div class="list commit-list">' + upcoming.map(x => x.html).join("") + '</div>' :
-    '<div class="empty commit-empty">' + ic("check") + '<div>' + TH("commitments.monthEmpty") + '</div></div>';
-  if (overdueCount) h += '<button class="plan-alert-link" data-act="commitment-section" data-v="' +
-    (overdueLoans.length ? "loans" : overdue.some(x => x.kind === "check") ? "checks" : "installments") + '">' +
-    ic("event") + TH("commitments.overdueTitle", { count: overdueCount }) + ic("left") + '</button>';
+    checkCount = dueItems.filter(x => x.kind === "check" && !["cancelled","done"].includes(x.status)).length,
+    installmentCount = dueItems.filter(x => x.kind === "installment" && !["cancelled","done"].includes(x.status)).length,
+    loanCount = loansOpen.length, overdueCount = overdue.length + overdueLoans.length;
+  const label = period.period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(period.anchor || today());
+  let h = '<header class="appbar"><h1>'+esc(T("commitments.title"))+'</h1>'+topIcons(false)+'</header>';
+  h += '<section class="plan-overview"><div class="plan-overview-head"><div><div class="sec">'+TH("period.title")+
+    '</div><button class="plan-period-button" data-act="commitment-period">'+ic("calendar")+'<b>'+esc(label)+'</b>'+ic("down")+
+    '</button></div><span class="plan-overview-mark">'+ic("event")+'</span></div><div class="plan-kpis">'+
+    '<div class="plan-kpi pay"><small>سررسید پرداخت در بازه</small>'+commitmentTotalsHtml(commitmentTotals(openPeriod,"pay"))+'</div>'+
+    '<div class="plan-kpi receive"><small>سررسید دریافت در بازه</small>'+commitmentTotalsHtml(commitmentTotals(openPeriod,"receive"))+'</div>'+
+    '<div class="plan-kpi"><small>پرداخت‌شده در بازه</small>'+commitmentTotalsHtml(commitmentTotals(paidPeriod,"pay"))+'</div>'+
+    '<div class="plan-kpi"><small>عقب‌افتاده تا امروز</small><b>'+commitmentCountLabel(overdueCount)+'</b></div></div></section>';
+  h += '<div class="plan-section-title"><div class="sec">مدیریت بخش‌ها</div></div><div class="plan-category-list">'+
+    commitmentSectionTile("installments","schedule","اقساط","سررسید در "+label,installmentCount)+
+    commitmentSectionTile("checks","receipt","چک‌ها","سررسید در "+label,checkCount)+
+    commitmentSectionTile("loans","wallet","بدهی‌ها و مطالبات","مانده و برنامه بازپرداخت",loanCount)+
+    commitmentSectionTile("goals","savings",T("goals.title"),T("goals.subtitle"),goalCount)+'</div>';
+  h += '<div class="plan-section-title"><div class="sec">موعدهای این بازه</div></div>';
+  h += upcoming.length ? '<div class="list commit-list">'+upcoming.map(x=>x.html).join("")+'</div>' :
+    '<div class="empty commit-empty">'+ic("check")+'<div>در این بازه موعد پیش‌رو وجود ندارد.</div></div>';
+  if (overdueCount) h += '<button class="plan-alert-link" data-act="commitment-section" data-v="installments">'+
+    ic("event")+'موارد عقب‌افتاده · '+commitmentCountLabel(overdueCount)+ic("left")+'</button>';
   return h;
 }
 function commitmentDetail(kind) {
