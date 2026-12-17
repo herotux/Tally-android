@@ -1241,6 +1241,7 @@
     "availableForGoals": "Available after recorded spending",
     "planShortfall": "The current plan is short by {{amount}}.",
     "planFeasible": "Current targets fit within this provisional estimate.",
-    "planCaveat": "This is a month-to-date estimate, not a promise. It uses recorded income and spending, open Plan payments due this month and a 10% buffer. Review essential costs and missing records before relying on it."
+    "planCaveat": "This is a month-to-date estimate, not a promise. It uses recorded income and spending, open Plan payments due this month and a 10% buffer. Review essential costs and missing records before relying on it.",
+    "currencyLocked": "A goal’s currency cannot change after its first allocation."
   }
 }
