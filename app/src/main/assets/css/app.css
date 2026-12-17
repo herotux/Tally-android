@@ -5297,3 +5297,9 @@ html[lang="fa"] .lbl {
 .commit-history-row { display:flex; justify-content:space-between; gap:12px; padding:8px 10px; border-radius:10px; background:var(--surface-low); }
 .commit-history-row small { color:var(--on-surface-variant); }
 .installment-detail-summary { display:grid; gap:10px; margin-bottom:16px; }
+
+.debt-period-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0 0 18px; }
+.debt-period-card { display:grid; align-content:start; gap:8px; min-width:0; padding:13px; border:1px solid var(--outline-variant);
+  border-radius:16px; background:var(--surface); }
+.debt-period-card>small { color:var(--on-surface-variant); font-size:.78rem; }
+@media (max-width:360px) { .debt-period-summary { grid-template-columns:minmax(0,1fr); } }
