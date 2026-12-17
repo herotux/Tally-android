@@ -57,6 +57,18 @@ jobs:
         with:
           name: formatted-category-test
           path: tests/e2e/55-categories.js
+      - name: Format bank integration files
+        run: npx prettier --write ../app/src/main/assets/js/banks.js ../app/src/main/assets/js/sheets.js ../app/src/main/assets/js/state.js e2e/72-bank-identifiers.js types/tally.d.ts
+      - name: Upload formatted bank integration files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: formatted-bank-integration
+          path: |
+            app/src/main/assets/js/banks.js
+            app/src/main/assets/js/sheets.js
+            app/src/main/assets/js/state.js
+            tests/e2e/72-bank-identifiers.js
+            tests/types/tally.d.ts
       - run: npm run lint
       - run: npm test
       - name: Keep the screenshots of a failed run
