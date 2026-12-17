@@ -728,7 +728,7 @@ const ok = (c, m) => {
         rows = [...document.querySelectorAll("#sm .smo .tx")];
       return {
         s: rows[0].querySelector(".s").textContent.replace(/\s+/g, " "),
-        want: w.toLocaleDateString(DATE_LOC, { day: "numeric", month: "short" }) + ", " + clockTime(t.ts),
+        want: w.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" }) + ", " + clockTime(t.ts),
         same: rows[1].querySelector(".s").textContent.replace(/\s+/g, " "),
         diff: iso(w) !== t.date,
       };
