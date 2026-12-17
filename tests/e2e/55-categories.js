@@ -100,6 +100,25 @@ const coffee = () => [
 
   // 1. the form's foot: ✓ Save changes · Hide · Delete for an existing category; a new one has only Add category
   await load(coffee());
+  // A spending subcategory is also a Home ring tile; tapping it starts an expense with that exact category.
+  await page.evaluate(() => {
+    S.cats.push({ id: "cbeans", name: "Coffee beans", e: "🫘", i: "coffee", c: "#8d6e63", kind: "out", hidden: false, parent: "ccoffee" });
+    V.screen = "home";
+    render();
+  });
+  ok(!!(await page.$('#app .rt[data-v="cbeans"]')), "a subcategory appears on Home's category ring");
+  await tap('#app .rt[data-v="cbeans"]');
+  ok(
+    await page.evaluate(() => F && F.kind === "tx" && F.type === "expense" && F.cat === "cbeans"),
+    "tapping the Home subcategory opens a new expense with that subcategory selected"
+  );
+  await page.evaluate(() => {
+    closeSheet();
+    S.cats = S.cats.filter(c => c.id !== "cbeans");
+    V.screen = "settings";
+    commit();
+    render();
+  });
   await form("ccoffee");
   let foot = await page.evaluate(() =>
     [...document.querySelectorAll("#sheet .p .btn")].map(b => [b.dataset.act, b.textContent, b.className])
@@ -247,7 +266,7 @@ const coffee = () => [
   await page.reload();
   await page.waitForTimeout(300);
   d = await page.evaluate(() => ({ v: S.v, fun: S.cats.some(c => c.id === "fun"), gone: S.settings.goneCats }));
-  ok(d.v === 8 && !d.fun && J(d.gone) === J(["fun"]), "after a restart (still data v8), Fun stays deleted " + J(d));
+  ok(d.v === 9 && !d.fun && J(d.gone) === J(["fun"]), "after a restart (still data v9), Fun stays deleted " + J(d));
   await page.evaluate(() => restoreText(JSON.stringify(S)));
   await page.waitForTimeout(300);
   const newer = (await page.textContent("#pop")).includes("newer version");
