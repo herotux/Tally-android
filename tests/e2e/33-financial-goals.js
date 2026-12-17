@@ -69,6 +69,10 @@ const ok = (condition, label) => {
     (await page.locator("#sheet .goal-detail-amount").innerText()).includes("3,000"),
     "first goal keeps its own virtual balance"
   );
+  ok(
+    (await page.locator("#sheet .goal-detail-meta").innerText()).includes("30"),
+    "goal progress is calculated from its own allocation and target"
+  );
   await page.click('#sheet [data-act="goal-edit"]');
   ok(await page.locator("#goal-currency").isDisabled(), "goal currency is locked after allocation history exists");
   await page.click('#sheet [data-act="close"]');
@@ -86,6 +90,10 @@ const ok = (condition, label) => {
   ok(
     (await page.locator("#sheet .goal-detail-amount").innerText()).includes("9,000"),
     "a goal keeps its own currency balance"
+  );
+  ok(
+    (await page.locator("#sheet .goal-progress").getAttribute("style")).includes("60.00%"),
+    "progress percentage is rendered independently for the euro goal"
   );
 
   await page.click('#sheet [data-act="close"]');
