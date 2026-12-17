@@ -1227,5 +1227,15 @@
     "installmentPrefix": "Installment:",
     "newCheck": "New check",
     "newInstallment": "New installment plan"
-  }
+  },
+  "category.parent": "Родительская категория",
+  "category.noParent": "Без родительской категории",
+  "category.parentHasChildren": "У этой категории есть подкатегории, поэтому она не может стать подкатегорией.",
+  "summary.categoryBreakdown": "Разбивка: {{name}}",
+  "summary.categoryShare": "{{pct}} от всех расходов",
+  "summary.categoryEntries": "Операций: {{count}}",
+  "summary.categoryAverage": "Среднее за день: {{amount}}",
+  "summary.categoryDirect": "Прямые расходы: {{name}}",
+  "summary.categoryBack": "Назад к категориям",
+  "summary.categoryEmpty": "За этот период по категории расходов нет."
 }
