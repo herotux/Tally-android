@@ -125,6 +125,7 @@ function syncReminders() {
     last = newest < now ? newest : now;
   /* an open tab with a payback day: on that day. One with none: monthly, on the day of the month the oldest money still
      out moved (the shell works out each next day, see MonthlyDue.java) */
+  const hidePlannerDetails = LOCK.on || privateOut();
   const dues = (
     r.dues === false
       ? []
@@ -168,8 +169,8 @@ function syncReminders() {
       .filter(x => x.status === "open" && x.remind && x.due)
       .map(x => ({
         id: "task-" + x.id, task: true, status: x.status, on: true, date: x.due,
-        time: x.time || "09:00", title: privateOut() ? T("privacy.hiddenLabel") : x.title,
-        note: privateOut() ? "" : x.note || ""
+        time: x.time || "09:00", title: hidePlannerDetails ? T("privacy.hiddenLabel") : x.title,
+        note: hidePlannerDetails ? "" : x.note || ""
       }))).concat((S.events || [])
       .filter(x => x.status === "open" && x.remind && x.date)
       .map(x => ({
