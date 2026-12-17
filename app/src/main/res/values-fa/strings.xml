@@ -17,6 +17,10 @@
     <string name="ch_nudge">یادآوری عصرگاهی</string>
     <string name="ch_check">بررسی موجودی</string>
     <string name="ch_dues">سررسید بدهی‌ها</string>
+    <string name="ch_tasks">یادآوری کارها</string>
+    <string name="n_task_title">یادآوری کار</string>
+    <string name="n_task_due">زمان انجام این کار رسیده است.</string>
+    <string name="pub_tasks">یادآوری کار</string>
     <string name="ch_backup">مشکل پشتیبان‌گیری</string>
     <string name="n_nudge_title">امروز چیزی در تالی ثبت نکرده‌اید</string>
     <string name="n_nudge_text">کمی وقت بگذارید و هزینه‌های امروز را ثبت کنید</string>
