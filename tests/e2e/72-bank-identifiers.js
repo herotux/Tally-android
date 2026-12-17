@@ -15,12 +15,12 @@ const ok = (condition, message) => {
 
   const result = await page.evaluate(() => {
     const makeCard = prefix => {
-      const base = prefix + "123456789";
+      const base = prefix + "123456789".slice(0, 15 - prefix.length);
       for (let n = 0; n <= 9; n++) if (bankLuhn(base + n)) return base + n;
       return "";
     };
     const makeSheba = code => {
-      const body = code + "00000000000000000000000";
+      const body = code + "0000000000000000000";
       for (let n = 0; n <= 99; n++) {
         const candidate = "IR" + String(n).padStart(2, "0") + body;
         if (bankIsValidSheba(candidate)) return candidate;
