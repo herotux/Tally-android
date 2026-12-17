@@ -147,7 +147,7 @@ function drawScreen() {
     HF = histBlank();
     histUnwatch();
   }
-  const tabs = ["home", "assets", "commitments"].includes(V.screen) && S.accounts.length > 0; // archived ones too
+  const tabs = ["home", "assets", "commitments"].includes(V.screen) && S.accounts.length > 0 || V.screen === "planner"; // archived ones too
   const land = phoneLand();
   document.body.classList.toggle("hasnav", tabs);
   document.body.classList.toggle("land", land);
@@ -173,6 +173,7 @@ function drawScreen() {
   } else if (V.screen === "assets") app.innerHTML = assetsView();
   else if (V.screen === "liabs") app.innerHTML = liabsView();
   else if (V.screen === "commitments") app.innerHTML = commitmentsView();
+  else if (V.screen === "planner") app.innerHTML = plannerView();
   else if (V.screen === "reports") app.innerHTML = reportsView();
   else if (V.screen === "settings") {
     app.innerHTML = settingsView();
@@ -194,6 +195,7 @@ function drawScreen() {
         ["home", "home"],
         ["assets", "wallet"],
         ["commitments", "event", "commitments.title"],
+        ["planner", "check-circle", "برنامه"],
       ]
         .map(
           ([k, i, label]) =>
