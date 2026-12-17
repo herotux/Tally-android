@@ -322,9 +322,12 @@ function drawPd() {
           "</p>"
         : "");
   h +=
-    (PD.p.commitment ? "" : '<div class="dlg-act"><button class="btn text" data-act="pd-today">' +
-      TH("day.today") + "</button>") +
-    '<button class="btn text" data-act="pd-close">' + TH("common.cancel") + "</button></div>";
+    (PD.p.commitment
+      ? ""
+      : '<div class="dlg-act"><button class="btn text" data-act="pd-today">' + TH("day.today") + "</button>") +
+    '<button class="btn text" data-act="pd-close">' +
+    TH("common.cancel") +
+    "</button></div>";
   el.innerHTML = h;
   el.classList.toggle("rg", PD.tab === "range"); // dragging across days: the calendar doesn't scroll
   fitCal(el);

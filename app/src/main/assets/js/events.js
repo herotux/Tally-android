@@ -136,7 +136,10 @@ document.addEventListener(
         commitmentDelete(v);
         break;
       case "commitment-month":
-        V.commitPeriod = { period: "month", anchor: commitmentShiftMonth((V.commitPeriod || {}).anchor || today(), +v) };
+        V.commitPeriod = {
+          period: "month",
+          anchor: commitmentShiftMonth((V.commitPeriod || {}).anchor || today(), +v),
+        };
         render();
         break;
       case "loan-new":

@@ -126,7 +126,9 @@ function smRow([k, v], total, share) {
     pct = percent(small ? 1 : Math.round(p)),
     open = SM.open === k;
   return (
-    '<button class="tx smx" data-act="' + action + '" data-v="' +
+    '<button class="tx smx" data-act="' +
+    action +
+    '" data-v="' +
     esc(k) +
     '"' +
     (hasChildren ? "" : ' aria-expanded="' + open + '"') +
@@ -333,12 +335,21 @@ function smPie(split, total) {
 /* A parent category's report: direct expenses and immediate subcategories for the selected period. */
 function drawSmCategoryDetail(el) {
   const parent = cat(SM.detail);
-  if (!parent) { SM.detail = null; return drawSm(); }
+  if (!parent) {
+    SM.detail = null;
+    return drawSm();
+  }
   const [start, end] = SM.span;
-  const todayIso = today(), current = end >= todayIso;
-  const periodTitle = SM.mode === "y" ? start.slice(0, 4) :
-    SM.mode === "m" ? capFirst(monthLabel(start.slice(0, 7), true)) :
-    SM.mode === "d" ? dayName(start) : rangeLabel(start, end);
+  const todayIso = today(),
+    current = end >= todayIso;
+  const periodTitle =
+    SM.mode === "y"
+      ? start.slice(0, 4)
+      : SM.mode === "m"
+        ? capFirst(monthLabel(start.slice(0, 7), true))
+        : SM.mode === "d"
+          ? dayName(start)
+          : rangeLabel(start, end);
   const all = spendItems(SM.cur).filter(x => x.date >= start && x.date <= end);
   const ids = new Set([parent.id, ...catChildren(parent.id).map(c => c.id)]);
   const items = all.filter(x => ids.has(x.cat));
@@ -346,33 +357,69 @@ function drawSmCategoryDetail(el) {
   const whole = rnd(all.reduce((n, x) => n + x.amount, 0));
   const split = catSplit(items, true);
   const days = Math.max(1, daysBetween(start, end > todayIso ? todayIso : end) + 1);
-  const records = new Set(items.map(x => {
-    const record = entry(x.at || x.of);
-    return record ? (histHost(record) || record).id : "";
-  }).filter(Boolean)).size;
-  const pct = whole ? percent(Math.round(total / whole * 100)) : percent(0);
+  const records = new Set(
+    items
+      .map(x => {
+        const record = entry(x.at || x.of);
+        return record ? (histHost(record) || record).id : "";
+      })
+      .filter(Boolean)
+  ).size;
+  const pct = whole ? percent(Math.round((total / whole) * 100)) : percent(0);
   let h =
-    '<div class="cal-h"><button class="icon" data-act="sm-nav" data-v="-1" aria-label="' + TH("summary.earlier") + '">' +
-    ic("left") + "</button><b>" + esc(periodTitle) + '</b><button class="icon" data-act="sm-nav" data-v="1" aria-label="' +
-    TH("summary.later") + '"' + (current ? " disabled" : "") + ">" + ic("right") + "</button></div>" +
-    '<button class="btn text" data-act="sm-category-back">' + ic("back") + TH("summary.categoryBack") + "</button>";
+    '<div class="cal-h"><button class="icon" data-act="sm-nav" data-v="-1" aria-label="' +
+    TH("summary.earlier") +
+    '">' +
+    ic("left") +
+    "</button><b>" +
+    esc(periodTitle) +
+    '</b><button class="icon" data-act="sm-nav" data-v="1" aria-label="' +
+    TH("summary.later") +
+    '"' +
+    (current ? " disabled" : "") +
+    ">" +
+    ic("right") +
+    "</button></div>" +
+    '<button class="btn text" data-act="sm-category-back">' +
+    ic("back") +
+    TH("summary.categoryBack") +
+    "</button>";
   h += '<h3 style="margin:12px 4px 4px">' + esc(T("summary.categoryBreakdown", { name: catName(parent) })) + "</h3>";
   if (total > 0) {
     h += '<div class="smchart">' + smPie(split, total) + "</div>";
-    h += '<div class="smd"><div class="big spent">' + esc(money(total, SM.cur)) + '</div><div class="muted small">' +
-      esc(T("summary.categoryShare", { pct })) + '</div><div class="muted small">' +
-      esc(T("summary.categoryEntries", { count: records })) + '</div><div class="muted small">' +
-      esc(T("summary.categoryAverage", { amount: money(rnd(total / days), SM.cur) })) + "</div></div>";
+    h +=
+      '<div class="smd"><div class="big spent">' +
+      esc(money(total, SM.cur)) +
+      '</div><div class="muted small">' +
+      esc(T("summary.categoryShare", { pct })) +
+      '</div><div class="muted small">' +
+      esc(T("summary.categoryEntries", { count: records })) +
+      '</div><div class="muted small">' +
+      esc(T("summary.categoryAverage", { amount: money(rnd(total / days), SM.cur) })) +
+      "</div></div>";
     h += '<div class="list smtop">';
     split.forEach(([id, amount]) => {
       const c = cat(id);
       const name = id === parent.id ? T("summary.categoryDirect", { name: catName(parent) }) : catName(c);
-      const share = percent(Math.round(amount / total * 100));
-      h += '<button class="tx smx" data-act="sm-child" data-v="' + esc(id) + '"><span class="smi">' +
-        emblem(c, "em") + '</span><span class="mid"><span class="d" dir="auto">' + esc(name) +
-        ' <span class="muted small">' + esc(share) + '</span></span><span class="pbar"><span style="width:' +
-        (amount / total * 100).toFixed(1) + '%;background:' + sliceCol(id) + '"></span></span></span><span class="a">' +
-        esc(money(amount, SM.cur)) + '</span>' + ic("right") + '</button>';
+      const share = percent(Math.round((amount / total) * 100));
+      h +=
+        '<button class="tx smx" data-act="sm-child" data-v="' +
+        esc(id) +
+        '"><span class="smi">' +
+        emblem(c, "em") +
+        '</span><span class="mid"><span class="d" dir="auto">' +
+        esc(name) +
+        ' <span class="muted small">' +
+        esc(share) +
+        '</span></span><span class="pbar"><span style="width:' +
+        ((amount / total) * 100).toFixed(1) +
+        "%;background:" +
+        sliceCol(id) +
+        '"></span></span></span><span class="a">' +
+        esc(money(amount, SM.cur)) +
+        "</span>" +
+        ic("right") +
+        "</button>";
     });
     h += "</div>";
   } else h += '<div class="empty" style="padding:16px">' + TH("summary.categoryEmpty") + "</div>";

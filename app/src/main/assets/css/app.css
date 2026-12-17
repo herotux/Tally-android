@@ -4640,38 +4640,216 @@ html[lang="fa"] .lbl {
 }
 
 /* Monthly financial plan */
-.commit-period-card{margin:8px 0 18px;padding:18px;border:1px solid var(--outline-variant);border-radius:24px;background:var(--surface-container);box-shadow:0 8px 24px rgba(0,0,0,.045)}
-.commit-period-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.commit-period-value{display:inline-flex;align-items:center;gap:8px;margin-top:5px;padding:7px 10px;border:0;border-radius:12px;background:var(--surface);color:var(--on-surface);font:inherit;font-weight:750}
-.commit-period-value .ic{width:18px;height:18px;color:var(--primary)}
-.commit-month-nav{display:flex;gap:4px;direction:rtl}
-.commit-month-nav .icon{border-radius:12px;background:var(--surface);border:1px solid var(--outline-variant)}
-.commit-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
-.commit-summary-card{position:relative;min-width:0;padding:14px;border:1px solid var(--outline-variant);border-radius:18px;background:var(--surface);overflow:hidden}
-.commit-summary-card.pay{border-top:3px solid var(--spent)}
-.commit-summary-card.receive{border-top:3px solid var(--got)}
-.commit-summary-icon{display:grid;place-items:center;width:34px;height:34px;margin-bottom:10px;border-radius:12px;background:var(--surface-container);color:var(--on-surface)}
-.commit-summary-icon .ic{width:19px;height:19px}
-.commit-summary-card.pay .commit-summary-icon{color:var(--spent)}
-.commit-summary-card.receive .commit-summary-icon{color:var(--got)}
-.commit-summary-card .big{margin-top:5px;font-size:clamp(1rem,4vw,1.3rem)!important;font-weight:800;overflow-wrap:anywhere}
-.commit-summary-note{margin-top:12px;color:var(--on-surface-variant);font-size:.78rem;line-height:1.7}
-.commit-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 20px}
-.commit-actions .btn{min-width:0;justify-content:center;min-height:48px;border-radius:15px}
-.commit-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 2px 8px}
-.commit-section-head .sec{margin:0}
-.commit-list{border-radius:18px;overflow:hidden}
-.commit-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:30px 16px;border:1px dashed var(--outline-variant);border-radius:18px;color:var(--on-surface-variant);text-align:center}
-.commit-empty .ic{width:30px;height:30px;opacity:.7}
-.commit-account-list{display:grid;gap:8px;margin-top:8px}
-.commit-account-option{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:10px 12px;border:1px solid var(--outline-variant);border-radius:15px;background:var(--surface);color:var(--on-surface);text-align:start;font:inherit}
-.commit-account-option.selected{border:2px solid var(--primary);padding:9px 11px;background:var(--surface-container)}
-.commit-account-mark{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:var(--surface-container);color:var(--primary)}
-.commit-account-mark .ic{width:19px;height:19px}
-.commit-account-copy{display:grid;gap:3px;min-width:0;flex:1}
-.commit-account-copy b{font-size:.92rem;overflow-wrap:anywhere}
-.commit-account-copy small{color:var(--on-surface-variant);font-size:.75rem}
-.commit-account-balance{font-size:.82rem;font-weight:700;white-space:nowrap}
-.commit-account-check{display:grid;place-items:center;color:var(--primary)}
-.commit-account-check .ic{width:18px;height:18px}
-@media(max-width:360px){.commit-summary-grid{gap:7px}.commit-summary-card{padding:11px}.commit-account-balance{font-size:.72rem}}
+.commit-period-card {
+  margin: 8px 0 18px;
+  padding: 18px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 24px;
+  background: var(--surface-container);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.045);
+}
+.commit-period-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.commit-period-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--on-surface);
+  font: inherit;
+  font-weight: 750;
+}
+.commit-period-value .ic {
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
+}
+.commit-month-nav {
+  display: flex;
+  gap: 4px;
+  direction: rtl;
+}
+.commit-month-nav .icon {
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--outline-variant);
+}
+.commit-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.commit-summary-card {
+  position: relative;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.commit-summary-card.pay {
+  border-top: 3px solid var(--spent);
+}
+.commit-summary-card.receive {
+  border-top: 3px solid var(--got);
+}
+.commit-summary-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+.commit-summary-icon .ic {
+  width: 19px;
+  height: 19px;
+}
+.commit-summary-card.pay .commit-summary-icon {
+  color: var(--spent);
+}
+.commit-summary-card.receive .commit-summary-icon {
+  color: var(--got);
+}
+.commit-summary-card .big {
+  margin-top: 5px;
+  font-size: clamp(1rem, 4vw, 1.3rem) !important;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.commit-summary-note {
+  margin-top: 12px;
+  color: var(--on-surface-variant);
+  font-size: 0.78rem;
+  line-height: 1.7;
+}
+.commit-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 20px;
+}
+.commit-actions .btn {
+  min-width: 0;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 15px;
+}
+.commit-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 18px 2px 8px;
+}
+.commit-section-head .sec {
+  margin: 0;
+}
+.commit-list {
+  border-radius: 18px;
+  overflow: hidden;
+}
+.commit-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 30px 16px;
+  border: 1px dashed var(--outline-variant);
+  border-radius: 18px;
+  color: var(--on-surface-variant);
+  text-align: center;
+}
+.commit-empty .ic {
+  width: 30px;
+  height: 30px;
+  opacity: 0.7;
+}
+.commit-account-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.commit-account-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 15px;
+  background: var(--surface);
+  color: var(--on-surface);
+  text-align: start;
+  font: inherit;
+}
+.commit-account-option.selected {
+  border: 2px solid var(--primary);
+  padding: 9px 11px;
+  background: var(--surface-container);
+}
+.commit-account-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--surface-container);
+  color: var(--primary);
+}
+.commit-account-mark .ic {
+  width: 19px;
+  height: 19px;
+}
+.commit-account-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.commit-account-copy b {
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.commit-account-copy small {
+  color: var(--on-surface-variant);
+  font-size: 0.75rem;
+}
+.commit-account-balance {
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.commit-account-check {
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+}
+.commit-account-check .ic {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 360px) {
+  .commit-summary-grid {
+    gap: 7px;
+  }
+  .commit-summary-card {
+    padding: 11px;
+  }
+  .commit-account-balance {
+    font-size: 0.72rem;
+  }
+}

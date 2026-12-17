@@ -107,41 +107,86 @@ function commitmentRow(x) {
 }
 function commitmentsView() {
   const period = V.commitPeriod || { period: "month", anchor: today() };
-  const [start, end] = period.period === "range" ? [period.rs, period.re] : commitmentMonthRange(period.anchor || today());
+  const [start, end] =
+    period.period === "range" ? [period.rs, period.re] : commitmentMonthRange(period.anchor || today());
   const monthItems = (S.commitments || []).filter(x => x.due >= start && x.due <= end);
   const openItems = monthItems.filter(x => x.status === "open");
-  const overdue = (S.commitments || []).filter(x => x.status === "open" && x.due < today() && x.due < start).sort((x, y) => cmpDay(x.due, y.due));
+  const overdue = (S.commitments || [])
+    .filter(x => x.status === "open" && x.due < today() && x.due < start)
+    .sort((x, y) => cmpDay(x.due, y.due));
   const returned = monthItems.filter(x => x.status === "returned").sort((x, y) => cmpDay(x.due, y.due));
   const dueItems = monthItems.slice().sort((x, y) => cmpDay(x.due, y.due) || x.title.localeCompare(y.title));
   const label = period.period === "range" ? rangeLabel(start, end) : commitmentMonthTitle(period.anchor || today());
   const isMonth = period.period !== "range";
   let h = '<header class="appbar"><h1>' + esc(T("commitments.title")) + "</h1>" + topIcons(false) + "</header>";
-  h += '<section class="commit-period-card"><div class="commit-period-head"><div><div class="muted small">' +
-    TH("period.title") + '</div><button class="commit-period-value" data-act="commitment-period">' +
-    ic("event") + '<span>' + esc(label) + "</span>⌄</button></div>" +
-    (isMonth ? '<div class="commit-month-nav"><button class="icon" data-act="commitment-month" data-v="-1" aria-label="' +
-      TH("picker.prevMonth") + '">' + ic("right") + '</button><button class="icon" data-act="commitment-month" data-v="1" aria-label="' +
-      TH("picker.nextMonth") + '">' + ic("left") + "</button></div>" : "") + "</div>" +
+  h +=
+    '<section class="commit-period-card"><div class="commit-period-head"><div><div class="muted small">' +
+    TH("period.title") +
+    '</div><button class="commit-period-value" data-act="commitment-period">' +
+    ic("event") +
+    "<span>" +
+    esc(label) +
+    "</span>⌄</button></div>" +
+    (isMonth
+      ? '<div class="commit-month-nav"><button class="icon" data-act="commitment-month" data-v="-1" aria-label="' +
+        TH("picker.prevMonth") +
+        '">' +
+        ic("right") +
+        '</button><button class="icon" data-act="commitment-month" data-v="1" aria-label="' +
+        TH("picker.nextMonth") +
+        '">' +
+        ic("left") +
+        "</button></div>"
+      : "") +
+    "</div>" +
     '<div class="commit-summary-grid"><article class="commit-summary-card pay"><span class="commit-summary-icon">' +
-    ic("event") + '</span><div class="muted small">' + TH("commitments.toPay") + "</div>" +
-    commitmentSumHtml(openItems, "pay") + "</article>" +
-    '<article class="commit-summary-card receive"><span class="commit-summary-icon">' + ic("event") +
-    '</span><div class="muted small">' + TH("commitments.toReceive") + "</div>" +
-    commitmentSumHtml(openItems, "receive") + "</article></div>" +
-    '<div class="commit-summary-note">' + TH("commitments.netHint") + "</div></section>";
-  h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="installment">' +
-    ic("add") + TH("commitments.addInstallment") + '</button><button class="btn tonal" data-act="commitment-new" data-v="check">' +
-    ic("add") + TH("commitments.addCheck") + "</button></div>";
-  h += '<div class="commit-section-head"><div class="sec">' + TH("commitments.monthDue", { month: label }) +
-    '</div><span class="muted small">' + dueItems.length + "</span></div>";
-  h += dueItems.length ? '<div class="list commit-list">' + dueItems.map(commitmentRow).join("") + "</div>" :
-    '<div class="empty commit-empty">' + ic("event") + "<div>" + TH("commitments.monthEmpty") + "</div></div>";
-  if (overdue.length) h += '<div class="commit-section-head"><div class="sec">' +
-    TH("commitments.overdueTitle", { count: overdue.length }) + '</div></div><div class="list commit-list">' +
-    overdue.map(commitmentRow).join("") + "</div>";
-  if (returned.length) h += '<div class="commit-section-head"><div class="sec">' +
-    TH("commitments.returnedTitle", { count: returned.length }) + '</div></div><div class="list commit-list">' +
-    returned.map(commitmentRow).join("") + "</div>";
+    ic("event") +
+    '</span><div class="muted small">' +
+    TH("commitments.toPay") +
+    "</div>" +
+    commitmentSumHtml(openItems, "pay") +
+    "</article>" +
+    '<article class="commit-summary-card receive"><span class="commit-summary-icon">' +
+    ic("event") +
+    '</span><div class="muted small">' +
+    TH("commitments.toReceive") +
+    "</div>" +
+    commitmentSumHtml(openItems, "receive") +
+    "</article></div>" +
+    '<div class="commit-summary-note">' +
+    TH("commitments.netHint") +
+    "</div></section>";
+  h +=
+    '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="installment">' +
+    ic("add") +
+    TH("commitments.addInstallment") +
+    '</button><button class="btn tonal" data-act="commitment-new" data-v="check">' +
+    ic("add") +
+    TH("commitments.addCheck") +
+    "</button></div>";
+  h +=
+    '<div class="commit-section-head"><div class="sec">' +
+    TH("commitments.monthDue", { month: label }) +
+    '</div><span class="muted small">' +
+    dueItems.length +
+    "</span></div>";
+  h += dueItems.length
+    ? '<div class="list commit-list">' + dueItems.map(commitmentRow).join("") + "</div>"
+    : '<div class="empty commit-empty">' + ic("event") + "<div>" + TH("commitments.monthEmpty") + "</div></div>";
+  if (overdue.length)
+    h +=
+      '<div class="commit-section-head"><div class="sec">' +
+      TH("commitments.overdueTitle", { count: overdue.length }) +
+      '</div></div><div class="list commit-list">' +
+      overdue.map(commitmentRow).join("") +
+      "</div>";
+  if (returned.length)
+    h +=
+      '<div class="commit-section-head"><div class="sec">' +
+      TH("commitments.returnedTitle", { count: returned.length }) +
+      '</div></div><div class="list commit-list">' +
+      returned.map(commitmentRow).join("") +
+      "</div>";
   return h;
 }
 function commitmentForm(kind, id) {
@@ -350,22 +395,48 @@ function commitmentSettle(id) {
   if (!accounts.length) return snack(T("commitments.noAccount", { currency: formCurrencyLabel(x.currency) }));
   const selected = F && F.kind === "commitmentsettle" && F.id === id ? F.account : accounts[0].id;
   F = { kind: "commitmentsettle", id, account: selected };
-  const options = accounts.map(a =>
-    '<button type="button" class="commit-account-option' + (a.id === selected ? " selected" : "") +
-    '" data-act="commitment-account" data-v="' + esc(a.id) + '">' +
-    '<span class="commit-account-mark">' + ic(a.type === "card" ? "credit_card" : "wallet") + "</span>" +
-    '<span class="commit-account-copy"><b>' + esc(a.name) + '</b><small>' + esc(formCurrencyLabel(a.currency)) + "</small></span>" +
-    '<span class="commit-account-balance">' + figHTML(money(balances()[a.id] || 0, a.currency)) + "</span>" +
-    (a.id === selected ? '<span class="commit-account-check">' + ic("check") + "</span>" : "") + "</button>"
-  ).join("");
+  const options = accounts
+    .map(
+      a =>
+        '<button type="button" class="commit-account-option' +
+        (a.id === selected ? " selected" : "") +
+        '" data-act="commitment-account" data-v="' +
+        esc(a.id) +
+        '">' +
+        '<span class="commit-account-mark">' +
+        ic(a.type === "card" ? "credit_card" : "wallet") +
+        "</span>" +
+        '<span class="commit-account-copy"><b>' +
+        esc(a.name) +
+        "</b><small>" +
+        esc(formCurrencyLabel(a.currency)) +
+        "</small></span>" +
+        '<span class="commit-account-balance">' +
+        figHTML(money(balances()[a.id] || 0, a.currency)) +
+        "</span>" +
+        (a.id === selected ? '<span class="commit-account-check">' + ic("check") + "</span>" : "") +
+        "</button>"
+    )
+    .join("");
   const date = dateField("cm-paid-date", today(), { max: today(), now: true });
   openSheet(
     T(x.direction === "pay" ? "commitments.payNow" : "commitments.receiveNow"),
-    '<div class="field"><span>' + TH("common.account") + '</span><div class="commit-account-list">' + options +
-    "</div></div>" +
-    '<label class="field"><span>' + TH("common.date") + "</span>" + date + "</label>" +
-    '<div class="hint">' + TH("commitments.settleHint") + '</div><button class="btn" data-act="commitment-confirm">' +
-    ic("check") + TH("common.ok") + "</button>"
+    '<div class="field"><span>' +
+      TH("common.account") +
+      '</span><div class="commit-account-list">' +
+      options +
+      "</div></div>" +
+      '<label class="field"><span>' +
+      TH("common.date") +
+      "</span>" +
+      date +
+      "</label>" +
+      '<div class="hint">' +
+      TH("commitments.settleHint") +
+      '</div><button class="btn" data-act="commitment-confirm">' +
+      ic("check") +
+      TH("common.ok") +
+      "</button>"
   );
 }
 function commitmentAccountPick(id) {

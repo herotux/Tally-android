@@ -1602,12 +1602,34 @@ function catForm(id, kind, then) {
     '"></label>';
   if (c.kind === "out") {
     const parentOptions = S.cats
-      .filter(x => x.kind === "out" && (!x.hidden || x.id === c.parent) && !x.parent && x.id !== c.id && !catChildren(c.id).length)
-      .map(x => '<option value="' + esc(x.id) + '"' + ((c.parent || "") === x.id ? " selected" : "") + '>' + esc(catName(x)) + "</option>")
+      .filter(
+        x =>
+          x.kind === "out" &&
+          (!x.hidden || x.id === c.parent) &&
+          !x.parent &&
+          x.id !== c.id &&
+          !catChildren(c.id).length
+      )
+      .map(
+        x =>
+          '<option value="' +
+          esc(x.id) +
+          '"' +
+          ((c.parent || "") === x.id ? " selected" : "") +
+          ">" +
+          esc(catName(x)) +
+          "</option>"
+      )
       .join("");
     h +=
-      '<label class="field"><span>' + TH("category.parent") + '</span><select id="f-cparent">' +
-      '<option value="">' + TH("category.noParent") + "</option>" + parentOptions + "</select></label>";
+      '<label class="field"><span>' +
+      TH("category.parent") +
+      '</span><select id="f-cparent">' +
+      '<option value="">' +
+      TH("category.noParent") +
+      "</option>" +
+      parentOptions +
+      "</select></label>";
   }
   /* an edit: ✓ Save changes, Hide (a hidden one is brought back from Settings' list instead), Delete */
   h +=
@@ -1637,11 +1659,15 @@ function saveCat() {
     /* a built-in name left as shown keeps its English default, so it goes on following Tally's language */
     const keep = d && c.name === d.name && name === catName(c),
       col = F.col;
-    if (catChildren(id).length && parent) { snack(T("category.parentHasChildren")); return; }
+    if (catChildren(id).length && parent) {
+      snack(T("category.parentHasChildren"));
+      return;
+    }
     closeSheet();
     withUndo(T("common.saved"), () => {
       Object.assign(c, { name: keep ? c.name : name, e, i, c: col });
-      if (parent) c.parent = parent; else delete c.parent;
+      if (parent) c.parent = parent;
+      else delete c.parent;
     });
     return;
   }
@@ -1692,7 +1718,9 @@ function deleteCat() {
     count = list.length,
     fx = aroundTile("cat-edit", c.id, ['[data-act="cat-new"][data-v="' + c.kind + '"]']),
     gone = () => {
-      S.cats.forEach(x => { if (x.parent === c.id) delete x.parent; });
+      S.cats.forEach(x => {
+        if (x.parent === c.id) delete x.parent;
+      });
       S.cats = S.cats.filter(x => x.id !== c.id);
       /* a built-in one stays deleted (migrate() gives back only the ones not listed) */
       if (CATS.some(d => d.id === c.id))
