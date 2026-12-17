@@ -172,7 +172,8 @@ function goalCard(g) {
         .join(" · ")
     ) +
     '</span>' +
-    "</button>";
+    "</button>"
+  );
 }
 function goalsView() {
   const goals = (S.financialGoals || []).slice().sort((a, b) =>
