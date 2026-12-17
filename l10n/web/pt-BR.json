@@ -1192,5 +1192,15 @@
     "installmentPrefix": "Installment:",
     "newCheck": "New check",
     "newInstallment": "New installment plan"
-  }
+  },
+  "category.parent": "Categoria principal",
+  "category.noParent": "Sem categoria principal",
+  "category.parentHasChildren": "Esta categoria tem subcategorias e não pode se tornar uma subcategoria.",
+  "summary.categoryBreakdown": "Detalhamento de {{name}}",
+  "summary.categoryShare": "{{pct}} de todas as despesas",
+  "summary.categoryEntries": "{{count}} lançamentos",
+  "summary.categoryAverage": "Média diária {{amount}}",
+  "summary.categoryDirect": "Despesas diretas: {{name}}",
+  "summary.categoryBack": "Voltar às categorias",
+  "summary.categoryEmpty": "Nenhuma despesa foi registrada nesta categoria neste período."
 }
