@@ -679,7 +679,14 @@ const cardFig = (v, cur) => (shown(v, cur) > 0 ? signed(v, cur) : money(-v, cur)
    in green under it (while balances are hidden, only the dots) */
 function accRow(a, b, owed) {
   const v = b[a.id],
-    credit = owed && shown(v, a.currency) > 0;
+    credit = owed && shown(v, a.currency) > 0,
+    bankDetails = a.type === "bank"
+      ? [
+          ["کارت", a.bankCardNumber || (a.bankCardLast4 ? "•••• " + a.bankCardLast4 : "")],
+          ["حساب", a.bankAccountNumber || (a.bankAccountLast4 ? "•••• " + a.bankAccountLast4 : "")],
+          ["شبا", a.bankIban || (a.bankIbanLast4 ? "•••• " + a.bankIbanLast4 : "")],
+        ].filter(x => x[1])
+      : [];
   return (
     '<button class="tx stk' +
     (FX.row === a.id ? " flash" : "") +
@@ -693,7 +700,13 @@ function accRow(a, b, owed) {
     esc(a.name) +
     '</div><div class="s" dir="auto">' +
     esc((a.bankId && BANK_BY_ID[a.bankId] ? BANK_BY_ID[a.bankId].name + " · " : "") + typeName(a.type) + " · " + a.currency) +
-    '</div></span><span class="a">' +
+    '</div>' +
+    (bankDetails.length
+      ? '<div class="s bank-list-identifiers">' + bankDetails.map(x =>
+          '<span>' + esc(x[0]) + ': <bdi dir="ltr">' + esc(x[1]) + '</bdi></span>'
+        ).join(' · ') + '</div>'
+      : '') +
+    '</span><span class="a">' +
     figHTML(owed ? cardFig(v, a.currency) : money(v, a.currency)) +
     (credit && !hidden() ? '<small class="credit">' + TH("liabs.inCredit") + "</small>" : "") +
     (a.archived ? '<small><span class="st">' + TH("account.archivedSt") + "</span></small>" : "") +
