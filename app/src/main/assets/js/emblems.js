@@ -253,7 +253,10 @@ const dotList = cur => {
 };
 const prevUpd = () => {
   const el = $("#f-cprev");
-  if (el && F) el.innerHTML = emblem({ i: F.i, e: F.e, c: F.col }, "cprev");
+  if (el && F) {
+    const bank = F.bankLogoId && BANK_BY_ID[F.bankLogoId];
+    el.innerHTML = emblem({ i: F.i, e: F.e, c: F.col, logo: bank && bank.logo }, "cprev");
+  }
 };
 function typeDialog() {
   miniDialog(
