@@ -31,7 +31,7 @@ function plannerHabitCard(h) {
   const days=plannerLastDays(7), done=days.filter(d=>plannerDoneOn(h,d)).length, pct=Math.round(done/7*100);
   return '<article class="planner-habit"><div class="planner-habit-head"><div><b>'+esc(h.title)+'</b><small>'+done+' از ۷ روز گذشته · هدف '+h.targetPerWeek+' روز در هفته</small></div>'+
     '<button class="btn tonal small-btn" data-act="habit-edit" data-v="'+esc(h.id)+'">ویرایش</button></div>'+
-    '<div class="planner-week">'+days.map(d=>'<button class="'+(plannerDoneOn(h,d)?'hit':'')+'" data-act="habit-check" data-v="'+esc(h.id)+'" data-day="'+d+'"><i></i><small>'+esc(new Intl.DateTimeFormat(LOC.fmt,{weekday:"short"}).format(parseISO(d)))+'</small></button>').join("")+'</div>'+
+    '<div class="planner-week">'+days.map(d=>'<button class="'+(plannerDoneOn(h,d)?'hit':'')+'" data-act="habit-check" data-v="'+esc(h.id)+'" data-day="'+d+'"><i></i><small>'+esc(dayLabel(d))+'</small></button>').join("")+'</div>'+
     '<div class="goal-progress"><i style="width:'+pct+'%"></i></div></article>';
 }
 function plannerView() {
