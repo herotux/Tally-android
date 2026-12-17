@@ -1174,6 +1174,21 @@ function accOpen(id) {
         "</div>"
       : "") +
     "</div>";
+  const bank = a.bankId && BANK_BY_ID[a.bankId];
+  const bankDetails = [
+    a.bankCardLast4 ? "کارت: •••• " + a.bankCardLast4 : "",
+    a.bankIbanLast4 ? "شبا: •••• " + a.bankIbanLast4 : "",
+    a.bankAccountLast4 ? "حساب: •••• " + a.bankAccountLast4 : "",
+  ].filter(Boolean);
+  if (bank || bankDetails.length) {
+    const logo = bank && bank.logo
+      ? '<img src="banks/' + esc(bank.logo) + '" alt="" width="32" height="32" style="object-fit:contain;vertical-align:middle;margin-inline-end:10px">'
+      : "";
+    h += '<div class="card bank-account-details"><div class="row" style="align-items:center">' +
+      logo + '<strong>' + esc(bank ? bank.name : "اطلاعات بانکی") + '</strong></div>' +
+      (bankDetails.length ? '<p class="muted small" style="margin:10px 0 0">' + bankDetails.map(esc).join("<br>") + "</p>" : "") +
+      "</div>";
+  }
   h +=
     '<div class="card"><h3>' +
     TH("account.mismatch") +
@@ -1354,6 +1369,13 @@ function accForm(id, then, type) {
   if (a.type === "bank" || a.type === "card") {
     h +=
       '<div class="lbl">شناسه‌های بانکی (اختیاری)</div>' +
+      (id && (a.bankCardLast4 || a.bankIbanLast4 || a.bankAccountLast4)
+        ? '<p class="hint">اطلاعات ثبت‌شده: ' +
+          [a.bankCardLast4 ? "کارت •••• " + a.bankCardLast4 : "",
+           a.bankIbanLast4 ? "شبا •••• " + a.bankIbanLast4 : "",
+           a.bankAccountLast4 ? "حساب •••• " + a.bankAccountLast4 : ""].filter(Boolean).map(esc).join(" · ") +
+          '<br>برای تغییر هر شماره، شماره کامل جدید را وارد کنید؛ شماره کامل قبلی قابل بازیابی نیست.</p>'
+        : "") +
       '<label class="field"><span>شماره کارت</span><input id="f-bank-card" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="۱۶ رقم"></label>' +
       '<label class="field"><span>شماره شبا</span><input id="f-bank-iban" autocomplete="off" dir="ltr" placeholder="IR…"></label>' +
       '<label class="field"><span>شماره حساب</span><input id="f-bank-account" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="فقط در صورت تمایل"></label>' +
