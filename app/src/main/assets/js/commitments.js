@@ -317,8 +317,10 @@ function commitmentMonthsBetween(first, last) {
 function commitmentMethodFieldsSync() {
   const method=$("#cm-method")?.value;
   document.querySelectorAll("[data-commitment-method]").forEach(el => { el.hidden=el.dataset.commitmentMethod!==method; });
-  const label=$("#cm-amount-label");
-  if(label) label.textContent=method==="equal"?"مبلغ هر قسط":method==="manual"?"مبلغ پیشنهادی قسط اول":method==="stepDown"||method==="stepUp"?"مبلغ قسط اول": "مبلغ قسط اول (اختیاری؛ از روش محاسبه استفاده می‌شود)";
+  const label=$("#cm-amount-label"), amountField=$("#cm-amount-field");
+  const calculated=["annuity","flat2400","equalPrincipal"].includes(method);
+  if(label) label.textContent=method==="equal"?"مبلغ هر قسط":method==="manual"?"مبلغ پیشنهادی قسط اول":method==="stepDown"||method==="stepUp"?"مبلغ قسط اول":"مبلغ قسط اول";
+  if(amountField) amountField.hidden=calculated;
 }
 function commitmentForm(kind, id) {
   const old = id ? commitment(id) : null;
@@ -330,7 +332,7 @@ function commitmentForm(kind, id) {
   let h = '<label class="field"><span>' + TH("commitments.titleField") + '</span><input id="cm-title" maxlength="60" value="' + esc(x.title) + '" placeholder="' + TH(type==="check"?"commitments.checkExample":"commitments.installmentExample") + '"></label>' +
     '<label class="field"><span>' + TH("commitments.direction") + '</span><select id="cm-direction"><option value="pay"' + (x.direction==="pay"?" selected":"") + ">" + TH("commitments.pay") + '</option><option value="receive"' + (x.direction==="receive"?" selected":"") + ">" + TH("commitments.receive") + "</option></select></label>" +
     '<label class="field"><span>' + TH("commitments.person") + '</span><input id="cm-person" maxlength="60" value="' + esc(x.person) + '" placeholder="' + TH("commitments.personHint") + '"></label>' +
-    '<div class="row" style="gap:10px"><label class="field"><span id="cm-amount-label">' + (type==="installment"?(grouped?"مبلغ این قسط":"مبلغ قسط اول"):TH("common.amount")) + '</span><input id="cm-amount" inputmode="decimal" value="' + esc(x.amount===""?"":groupDigits(String(x.amount))) + '"></label><label class="field"><span>' + TH("common.currency") + '</span><select id="cm-currency"' + (grouped?" disabled":"") + ">" + curOptions + "</select></label></div>";
+    '<div class="row" style="gap:10px"><label class="field" id="cm-amount-field"><span id="cm-amount-label">' + (type==="installment"?(grouped?"مبلغ این قسط":"مبلغ قسط اول"):TH("common.amount")) + '</span><input id="cm-amount" inputmode="decimal" value="' + esc(x.amount===""?"":groupDigits(String(x.amount))) + '"></label><label class="field"><span>' + TH("common.currency") + '</span><select id="cm-currency"' + (grouped?" disabled":"") + ">" + curOptions + "</select></label></div>";
   if(type==="installment"){
     if(!grouped){
       const method=x.scheduleMethod||"equal", first=x.due||today(), count=Math.max(1,x.parts||12),
