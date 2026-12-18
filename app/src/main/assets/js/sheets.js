@@ -553,6 +553,7 @@ function txDraft() {
     account: F.account,
     amt: val("#f-amt"),
     note: val("#f-note"),
+    tags: ($("#f-tags")?.value || ""),
     payee: val("#f-payee"),
     charge: sc ? addOnTexts(sc).charge : undefined, // as typed while its card is open, else none
     date: dt ? dt.dataset.v : "",
