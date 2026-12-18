@@ -90,6 +90,43 @@ const ok = (c, m) => {
     task && task.linkType === "commitment" && task.linkId === "installment-1" && task.remind,
     "saved reminder keeps its link and remains independent from payment status"
   );
+  const historical = await page.evaluate(() => {
+    S.commitments = [];
+    commitmentForm("installment");
+    const first = today(), last = commitmentNextDue(first, 23);
+    $("#cm-title").value = "وام قدیمی";
+    $("#cm-amount").value = "19480000";
+    $("#cm-method").value = "equal";
+    $("#cm-first-date").dataset.v = first;
+    $("#cm-last-date").dataset.v = last;
+    $("#cm-paid-mode").value = "count";
+    $("#cm-paid-mode").dispatchEvent(new Event("change"));
+    $("#cm-paid-count").value = "5";
+    commitmentSave();
+    const rows = S.commitments.slice();
+    return {
+      count: rows.length,
+      firstDate: rows[0] && rows[0].due,
+      lastDate: rows[rows.length - 1] && rows[rows.length - 1].due,
+      paid: rows.filter(x => x.status === "done").length,
+      open: rows.filter(x => x.status === "open").length,
+      historicalHasNoFakeTransactions: S.txns.every(t => !rows.some(x => x.txnId && x.txnId === t.id))
+    };
+  });
+  ok(historical.count === 24 && historical.firstDate && historical.lastDate, "installment form accepts explicit first and last due dates and derives the monthly count");
+  ok(historical.paid === 5 && historical.open === 19, "historical loan progress marks the entered five installments as paid without creating transactions");
+  const methodFields = await page.evaluate(() => {
+    commitmentForm("installment");
+    $("#cm-method").value = "annuity";
+    $("#cm-method").dispatchEvent(new Event("change"));
+    return {
+      annuityVisible: !document.querySelector('[data-commitment-method="annuity"]').hidden,
+      stepDownHidden: document.querySelector('[data-commitment-method="stepDown"]').hidden,
+      amountMarkup: $("#cm-amount").outerHTML
+    };
+  });
+  ok(methodFields.annuityVisible && methodFields.stepDownHidden, "only fields for the selected calculation method are shown");
+  ok(methodFields.amountMarkup.includes('value=""') && !methodFields.amountMarkup.includes('></label><label'), "installment amount input has valid markup when left empty for interest-based methods");
   ok(errors.length === 0, "no page errors: " + JSON.stringify(errors));
   await ctx.close();
   await browser.close();
