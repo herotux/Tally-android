@@ -38,7 +38,7 @@ function plannerEventRow(x) {
 }
 function plannerHabitCard(h) {
   const days=plannerLastDays(7), done=days.filter(d=>plannerDoneOn(h,d)).length, pct=Math.min(100,Math.round(done/h.targetPerWeek*100));
-  return '<article class="planner-habit"><div class="planner-habit-head"><span class="planner-habit-icon">'+ic("event")+'</span><div><b>'+esc(h.title)+'</b><small>'+done+' از ۷ روز گذشته · هدف '+h.targetPerWeek+' روز در هفته</small></div>'+
+  return '<article class="planner-habit"><div class="planner-habit-head"><span class="planner-habit-icon">'+ic("schedule")+'</span><div><b>'+esc(h.title)+'</b><small>'+done+' از ۷ روز گذشته · هدف '+h.targetPerWeek+' روز در هفته</small></div>'+
     '<button class="btn tonal small-btn" data-act="habit-edit" data-v="'+esc(h.id)+'">ویرایش</button></div>'+
     '<div class="planner-week">'+days.map(d=>'<button class="'+(plannerDoneOn(h,d)?'hit':'')+'" data-act="habit-check" data-v="'+esc(h.id)+'" data-day="'+d+'"><i></i><small>'+esc(dayLabel(d))+'</small></button>').join("")+'</div>'+
     '<div class="goal-progress"><i style="width:'+pct+'%"></i></div></article>';
