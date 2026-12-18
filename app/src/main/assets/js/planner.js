@@ -140,27 +140,33 @@ function plannerEventSave() {
 function plannerEventToggle(id) { const x=plannerEvent(id);if(!x)return;x.status=x.status==="done"?"open":"done";x.updatedAt=Date.now();commit(); }
 function plannerEventDelete(id) { askDialog("حذف رویداد؟","فقط رویداد و یادآوری آن حذف می‌شود؛ اطلاعات مالی تغییر نمی‌کند.","حذف",()=>{S.events=S.events.filter(x=>x.id!==id);closeSheet();commit();},{cancel:T("common.cancel")}); }
 
-function plannerForm(id) {
+function plannerForm(id, seed) {
   const old=id?plannerTask(id):null;
   if(id&&!old)return;
-  const x=old||{title:"",note:"",due:"",time:"09:00",priority:2,remind:false,linkType:"",linkId:""};
+  const x=old||Object.assign({title:"",note:"",due:"",time:"09:00",priority:2,remind:false,linkType:"",linkId:""},seed||{});
   PLANNER_FORM={id:id||""};
-  const goals=(S.financialGoals||[]).filter(g=>g.status!=="completed").map(g=>'<option value="'+esc(g.id)+'"'+(x.linkType==="goal"&&x.linkId===g.id?' selected':'')+'>هدف: '+esc(g.name)+'</option>').join("");
-  const commitments=(S.commitments||[]).filter(c=>c.status==="open").map(c=>'<option value="'+esc(c.id)+'"'+(x.linkType==="commitment"&&x.linkId===c.id?' selected':'')+'>'+esc(c.title)+' · '+esc(dayLabel(c.due))+'</option>').join("");
-  const loans=(S.loans||[]).filter(l=>loanInfo(l).open).map(l=>'<option value="'+esc(l.id)+'"'+(x.linkType==="loan"&&x.linkId===l.id?' selected':'')+'>بدهی: '+esc(loanWho(l))+'</option>').join("");
+  const lockedCommitment=!!(!old&&seed&&seed.linkType==="commitment"&&seed.linkId),
+    linkedCommitment=lockedCommitment?commitment(seed.linkId):null;
+  const goals=(S.financialGoals||[]).filter(g=>g.status!=="completed").map(g=>'<option value="' + esc(g.id) + '"' + (x.linkType==="goal"&&x.linkId===g.id?" selected":"") + '>هدف: ' + esc(g.name) + "</option>").join("");
+  const commitments=(S.commitments||[]).filter(c=>c.status==="open").map(c=>'<option value="' + esc(c.id) + '"' + (x.linkType==="commitment"&&x.linkId===c.id?" selected":"") + '>' + esc(c.title) + " · " + esc(dayLabel(c.due)) + "</option>").join("");
+  const loans=(S.loans||[]).filter(l=>loanInfo(l).open).map(l=>'<option value="' + esc(l.id) + '"' + (x.linkType==="loan"&&x.linkId===l.id?" selected":"") + '>بدهی: ' + esc(loanWho(l)) + "</option>").join("");
   const links='<option value="">بدون پیوند</option>'+goals+commitments+loans;
-  const h='<div class="planner-form"><label class="field"><span>عنوان کار</span><input id="pl-title" maxlength="100" value="'+esc(x.title)+'" placeholder="مثلاً تماس با بانک"></label>'+
-    '<label class="field"><span>توضیحات</span><textarea id="pl-note" maxlength="500">'+esc(x.note||"")+'</textarea></label>'+
-    '<label class="field"><span>تاریخ انجام</span>'+dateField("pl-date",x.due||"",{opt:true,none:"بدون تاریخ"})+'</label>'+
-    '<label class="field"><span>ساعت یادآوری</span><input id="pl-time" type="time" value="'+esc(x.time||"09:00")+'"></label>'+
-    '<label class="planner-switch"><input id="pl-remind" type="checkbox"'+(x.remind?' checked':'')+'> یادآوری در زمان تعیین‌شده</label>'+
-    '<label class="field"><span>اولویت</span><select id="pl-priority"><option value="1"'+(x.priority===1?' selected':'')+'>کم</option><option value="2"'+(x.priority===2?' selected':'')+'>معمولی</option><option value="3"'+(x.priority===3?' selected':'')+'>زیاد</option></select></label>'+
-    '<label class="field"><span>پیوند به هدف یا تعهد مالی</span><select id="pl-link" data-old="'+esc(x.linkType||"")+'|'+esc(x.linkId||"")+'">'+links+'</select></label>'+
-    '<p class="planner-form-note">انجام این کار فقط وضعیت کار را تغییر می‌دهد؛ پرداخت قسط، تسویهٔ چک یا ثبت تراکنش مالی فقط از بخش مالی و با تأیید جداگانه انجام می‌شود.</p>'+
-    '<button class="btn primary" data-act="planner-save">'+(old?'ذخیره تغییرات':'افزودن کار')+'</button>'+
-    (old?'<button class="btn text danger" data-act="planner-delete" data-v="'+esc(old.id)+'">حذف کار</button>':'')+'</div>';
-  openSheet(old?"ویرایش کار":"کار جدید",h);
-  const sel=$("#pl-link"); if(sel) sel.value=x.linkType==="goal"?x.linkId:x.linkType==="commitment"?x.linkId:"";
+  const linkField=lockedCommitment&&linkedCommitment ? '<div class="planner-form-note">پیوند خودکار به قسط «' + esc(linkedCommitment.title) + '" · سررسید ' + esc(dayLabel(linkedCommitment.due)) + "</div><input type=\"hidden\" id=\"pl-link\" value=\"" + esc(linkedCommitment.id) + "\">" : '<label class="field"><span>پیوند به هدف یا تعهد مالی</span><select id="pl-link" data-old="' + esc(x.linkType||"") + "|" + esc(x.linkId||"") + '">' + links + "</select></label>";
+  const h='<div class="planner-form"><label class="field"><span>عنوان کار</span><input id="pl-title" maxlength="100" value="' + esc(x.title) + '" placeholder="مثلاً تماس با بانک"></label>' +
+    '<label class="field"><span>توضیحات</span><textarea id="pl-note" maxlength="500">' + esc(x.note||"") + "</textarea></label>" +
+    '<label class="field"><span>تاریخ انجام</span>' + dateField("pl-date",x.due||"",{opt:true,none:"بدون تاریخ"}) + "</label>" +
+    '<label class="field"><span>ساعت یادآوری</span><input id="pl-time" type="time" value="' + esc(x.time||"09:00") + '"></label>' +
+    '<label class="planner-switch"><input id="pl-remind" type="checkbox"' + (x.remind?" checked":"") + '> یادآوری در زمان تعیین‌شده</label>' +
+    '<label class="field"><span>اولویت</span><select id="pl-priority"><option value="1"' + (x.priority===1?" selected":"") + '>کم</option><option value="2"' + (x.priority===2?" selected":"") + '>معمولی</option><option value="3"' + (x.priority===3?" selected":"") + '>زیاد</option></select></label>' + linkField +
+    '<p class="planner-form-note">انجام این کار فقط وضعیت کار را تغییر می‌دهد؛ پرداخت قسط، تسویهٔ چک یا ثبت تراکنش مالی فقط از بخش مالی و با تأیید جداگانه انجام می‌شود.</p>' +
+    '<button class="btn primary" data-act="planner-save">' + (old?"ذخیره تغییرات":"افزودن کار") + "</button>" +
+    (old?'<button class="btn text danger" data-act="planner-delete" data-v="' + esc(old.id) + '">حذف کار</button>':"") + "</div>";
+  openSheet(old?"ویرایش کار":lockedCommitment?"کار یا یادآور قسط":"کار جدید",h);
+  const sel=$("#pl-link"); if(sel) sel.value=x.linkId||"";
+}
+function plannerCommitmentTask(id) {
+  const x=commitment(id); if(!x)return;
+  plannerForm("",{title:"پیگیری قسط: "+x.title,note:"",due:x.due,time:"09:00",priority:2,remind:true,linkType:"commitment",linkId:x.id});
 }
 function plannerSave() {
   if(!PLANNER_FORM)return;
