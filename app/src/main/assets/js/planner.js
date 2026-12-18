@@ -55,7 +55,7 @@ function plannerView() {
     week=plannerLastDays(7);
   const section=(title,body,action)=>'<section class="planner-section"><div class="planner-section-head"><h2>'+title+'</h2>'+(action||'')+'</div>'+body+'</section>';
   const empty=(title,detail,action)=>'<div class="planner-empty-card"><b>'+title+'</b><span>'+detail+'</span>'+(action||'')+'</div>';
-  let h='<header class="appbar"><h1>برنامه و اقدام</h1>'+topIcons(false)+'</header>'+
+  let h='<header class="appbar"><h1>کارها و یادآورها</h1>'+topIcons(false)+'</header>'+
     '<section class="planner-summary"><div class="planner-summary-main"><div><small>کارهای باقی‌مانده</small><b>'+open.length+'</b></div>'+
     '<span class="planner-summary-date">'+esc(dayName(todayKey))+'</span></div><div class="planner-summary-stats">'+
     '<div><small>عقب‌افتاده</small><b class="'+(overdue.length?'spent':'')+'">'+overdue.length+'</b></div>'+
