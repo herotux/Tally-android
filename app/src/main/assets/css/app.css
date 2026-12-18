@@ -5096,7 +5096,8 @@ html[lang="fa"] .lbl {
 }
 .goal-card:active { background: var(--surface-high); }
 .goal-card.is-paused { opacity: .76; }
-.goal-name { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+.goal-card-top .em { flex: none; }
+.goal-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
 .goal-state,
 .goal-card-meta { color: var(--on-surface-variant); font-size: .78rem; }
 .goal-figures { align-items: baseline; flex-wrap: wrap; }
