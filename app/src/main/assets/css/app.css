@@ -856,7 +856,10 @@ html[dir="rtl"] .strip.fade {
   flex: 1 1 8.5rem;
 }
 /* note and date side by side, the date below the note on a narrow screen */
-.row.notedate {
+.row.tx-tags-field { margin-top: 10px; }
+.tx-tags-field small { color: var(--muted); font-size: 12px; }
+.tx-tags-field input { direction: rtl; }
+.notedate {
   flex-wrap: wrap;
   margin-top: 12px;
 }
