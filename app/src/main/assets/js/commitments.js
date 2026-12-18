@@ -435,18 +435,15 @@ function commitmentOpen(id) {
     dayLabel(x.due),
     x.checkNo ? T("commitments.checkNoShort", { no: x.checkNo }) : "",
     x.bank,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ].filter(Boolean).join(" · ");
   let h =
-    '<div class="hero">' + (x.kind === "installment" ? '<div class="commitment-hero-emblem">' + emblem(commitmentEmblem(x), "em") + "</div>" : "") + '<div class="t">' +
-    esc(meta) +
-    '</div><div class="v">' +
-    figHTML(money(x.amount, x.currency)) +
-    '</div><div class="t">' +
-    esc(commitmentStatusText(x)) +
-    "</div></div>";
-  if (x.scheduleMethod) h += '<p class="hint">' + esc(commitmentMethodLabel(x.scheduleMethod)) + (x.principal ? " · اصل تسهیلات: " + esc(money(x.principal,x.currency)) : "") + (x.interestPart ? " · سهم سود این قسط: " + esc(money(x.interestPart,x.currency)) : "") + "</p>";
+    '<div class="hero">' +
+    (x.kind === "installment" ? '<div class="commitment-hero-emblem">' + emblem(commitmentEmblem(x), "em") + "</div>" : "") +
+    '<div class="t">' + esc(meta) + '</div><div class="v">' + figHTML(money(x.amount, x.currency)) +
+    '</div><div class="t">' + esc(commitmentStatusText(x)) + "</div></div>";
+  if (x.scheduleMethod) h += '<p class="hint">' + esc(commitmentMethodLabel(x.scheduleMethod)) +
+    (x.principal ? " · اصل تسهیلات: " + esc(money(x.principal,x.currency)) : "") +
+    (x.interestPart ? " · سهم سود این قسط: " + esc(money(x.interestPart,x.currency)) : "") + "</p>";
   if (x.note) h += '<p class="hint">' + esc(x.note) + "</p>";
   if (x.statusHistory && x.statusHistory.length) {
     const labels = { open: "در انتظار", done: "تسویه‌شده", returned: "برگشتی", cancelled: "لغوشده" };
@@ -455,43 +452,22 @@ function commitmentOpen(id) {
         '<div class="commit-history-row"><span>'+esc(labels[item.status] || item.status)+'</span><small>'+esc(dayLabel(item.date))+'</small></div>'
       ).join("") + '</div>';
   }
-  if (x.kind === "installment") h += '<button class="btn tonal" data-act="commitment-task" data-v="' + esc(x.id) + '">' + ic("event") + "افزودن کار یا یادآور برای این قسط</button>";
-  if (x.status === "open")
-    h +=
-      '<button class="btn" data-act="commitment-settle" data-v="' +
-      esc(x.id) +
-      '">' +
-      ic("check") +
-      TH(x.direction === "pay" ? "commitments.markPaid" : "commitments.markReceived") +
-      "</button>";
-  if (x.status === "returned")
-    h +=
-      '<button class="btn tonal" data-act="commitment-reopen" data-v="' +
-      esc(x.id) +
-      '">' +
-      TH("commitments.reopen") +
-      "</button>";
-  if (x.kind === "check" && x.direction === "receive" && x.status === "open")
-    h +=
-      '<button class="btn text" data-act="commitment-return" data-v="' +
-      esc(x.id) +
-      '">' +
-      TH("commitments.markReturned") +
-      "</button>";
-  if (x.status !== "done" && x.status !== "cancelled")
-    h +=
-      '<div class="gap"></div><button class="btn text" data-act="commitment-edit" data-v="' +
-      esc(x.id) +
-      '">' +
-      ic("edit") +
-      TH("common.edit") +
-      "</button>" +
-      '<button class="btn danger" data-act="commitment-delete" data-v="' +
-      esc(x.id) +
-      '">' +
-      ic("delete") +
-      TH("common.delete") +
-      "</button>";
+  let primary = "";
+  if (x.kind === "installment") primary += '<button class="btn tonal" data-act="commitment-task" data-v="' + esc(x.id) + '">' + ic("event") + "افزودن کار یا یادآور</button>";
+  if (x.status === "open") primary += '<button class="btn" data-act="commitment-settle" data-v="' + esc(x.id) + '">' +
+    ic("check") + TH(x.direction === "pay" ? "commitments.markPaid" : "commitments.markReceived") + "</button>";
+  if (x.status === "returned") primary += '<button class="btn tonal" data-act="commitment-reopen" data-v="' + esc(x.id) + '">' +
+    ic("refresh") + TH("commitments.reopen") + "</button>";
+  if (x.kind === "check" && x.direction === "receive" && x.status === "open") primary +=
+    '<button class="btn tonal" data-act="commitment-return" data-v="' + esc(x.id) + '">' + ic("undo") + TH("commitments.markReturned") + "</button>";
+  if (primary) h += '<div class="commitment-detail-actions"><div class="commitment-detail-primary">' + primary + "</div>";
+  if (x.status !== "done" && x.status !== "cancelled") {
+    h += '<div class="commitment-detail-management"><button class="btn text" data-act="commitment-edit" data-v="' +
+      esc(x.id) + '">' + ic("edit") + TH("common.edit") + "</button>" +
+      '<button class="btn danger" data-act="commitment-delete" data-v="' + esc(x.id) + '">' +
+      ic("delete") + TH("common.delete") + "</button></div>";
+  }
+  if (primary) h += "</div>";
   openSheet(x.title, h);
 }
 function commitmentSettle(id) {
