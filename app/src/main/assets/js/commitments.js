@@ -358,6 +358,8 @@ function commitmentForm(kind, id) {
   openSheet(T(old?"commitments.edit":type==="check"?"commitments.newCheck":"commitments.newInstallment"),h);
   if(type==="installment"&&!grouped){
     commitmentMethodFieldsSync();
+    const methodSelect=$("#cm-method");
+    if(methodSelect) methodSelect.addEventListener("change",commitmentMethodFieldsSync);
     const mode=$("#cm-paid-mode"), dateWrap=$("#cm-paid-date-wrap"), countWrap=$("#cm-paid-count-wrap");
     if(mode){mode.addEventListener("change",()=>{dateWrap.hidden=mode.value!=="date";countWrap.hidden=mode.value!=="count";});}
   }
