@@ -389,7 +389,7 @@ function commitmentOpen(id) {
         '<div class="commit-history-row"><span>'+esc(labels[item.status] || item.status)+'</span><small>'+esc(dayLabel(item.date))+'</small></div>'
       ).join("") + '</div>';
   }
-  if (x.kind === "installment") h += '<button class="btn tonal" data-act="commitment-task" data-v="' + esc(x.id) + '">' + ic("alarm") + "افزودن کار یا یادآور برای این قسط</button>";
+  if (x.kind === "installment") h += '<button class="btn tonal" data-act="commitment-task" data-v="' + esc(x.id) + '">' + ic("event") + "افزودن کار یا یادآور برای این قسط</button>";
   if (x.status === "open")
     h +=
       '<button class="btn" data-act="commitment-settle" data-v="' +
