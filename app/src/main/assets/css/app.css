@@ -5350,6 +5350,19 @@ html[lang="fa"] .lbl {
 .planner-hero>div { display:grid; gap:3px; padding:13px; border:1px solid var(--outline-variant); border-radius:15px; background:var(--surface); }
 .planner-hero small,.planner-task-main small,.planner-habit small { color:var(--on-surface-variant); font-size:.78rem; }
 .planner-hero b { font-size:1.25rem; font-variant-numeric:tabular-nums; }
+.planner-calendar { background:var(--surface-container-low); border:1px solid var(--outline-variant); border-radius:20px; padding:14px; margin:14px 0; }
+.planner-calendar-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.planner-cal-week,.planner-cal-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; text-align:center; }
+.planner-cal-week { color:var(--muted); font-size:12px; margin-bottom:6px; }
+.planner-cal-day { min-height:48px; border:0; border-radius:12px; background:transparent; color:var(--on-surface); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font:inherit; }
+.planner-cal-day i { width:5px; height:5px; border-radius:50%; background:var(--primary); font-size:0; }
+.planner-cal-day.selected { background:var(--primary-container); color:var(--on-primary-container); }
+.planner-cal-day.today { outline:1px solid var(--primary); }
+.planner-cal-blank { min-height:48px; }
+.planner-cal-list { display:flex; flex-direction:column; gap:8px; }
+.planner-cal-item { display:flex; align-items:center; gap:12px; width:100%; padding:12px; border:1px solid var(--outline-variant); border-radius:14px; background:var(--surface-container-low); color:var(--on-surface); text-align:start; font:inherit; }
+.planner-cal-item>span:nth-child(2) { flex:1; display:flex; flex-direction:column; gap:3px; }
+.planner-cal-item small { color:var(--muted); }
 .planner-tabs { display:flex; gap:6px; overflow:auto; padding:3px 0 12px; margin-bottom:8px; }
 .planner-tabs button { flex:none; border:1px solid var(--outline-variant); border-radius:99px; padding:8px 13px; color:var(--on-surface-variant); }
 .planner-tabs button[aria-current="page"] { color:var(--on-primary); background:var(--primary); border-color:var(--primary); }
