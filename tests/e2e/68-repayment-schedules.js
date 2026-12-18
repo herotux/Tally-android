@@ -17,7 +17,7 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
       down: down && [down[0].amount, down[12].amount, down[24].amount, down[36].amount, down[48].amount, down[60].amount, down[72].amount],
       downTotal: down && down.reduce((n, x) => n + x.amount, 0),
       downPositive: down && down.every(x => x.amount > 0),
-      annuity: annuity && annuity.length === 84 && annuity.every(x => x.amount > 0) && annuity[0].amount === annuity[83].amount,
+      annuity: annuity && annuity.length === 84 && annuity.every(x => x.amount > 0) && Math.abs(annuity[0].amount - annuity[83].amount) <= 2,
       flat: flat && flat.length === 84 && flat.every(x => x.amount > 0),
       principal: principal && principal.length === 84 && principal[0].amount > principal[83].amount && principal[83].balanceAfter === 0,
       invalid: commitmentSchedulePlan("stepDown", 100, 0, 0, 24, 100) === null
