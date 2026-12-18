@@ -572,12 +572,12 @@ const ok = (c, m) => {
     const result = await page.evaluate(() => {
       S = blank();
       S.settings.cur = "USD";
+      S.settings.customCols = ["#fef3c7"];
       S.accounts.push({ id:"color-account", name:"Color account", type:"bank", currency:"USD", opening:250, archived:false });
       save();
       accForm("color-account");
-      $("#f-card-color-enabled").checked = true;
-      $("#f-card-color-enabled").dispatchEvent(new Event("change"));
-      $("#f-card-color").value = "#fef3c7";
+      document.querySelector('[data-act="acc-card-color-toggle"]').click();
+      document.querySelector('[data-act="acc-card-color"][data-v="#fef3c7"]').click();
       saveAccount();
       V.screen = "assets";
       render();
