@@ -153,7 +153,7 @@ function goalCard(g) {
     '" data-act="goal-open" data-v="' +
     esc(g.id) +
     '">' +
-    '<span class="goal-card-top"><span class="goal-name">' + esc(g.name) + '</span><span class="goal-state">' +
+    '<span class="goal-card-top">' + emblem({ i: "savings", c: "#8b5cf6" }, "sm") + '<span class="goal-name">' + esc(g.name) + '</span><span class="goal-state">' +
     TH(paused ? "goals.paused" : g.status === "completed" ? "goals.completed" : "goals.active") + '</span></span>' +
     '<span class="goal-figures"><b>' + esc(money(p.saved, g.currency)) + '</b><span>' +
     TH("goals.ofTarget", { amount: money(g.target, g.currency) }) + '</span></span>' +
