@@ -1364,6 +1364,8 @@ function accForm(id, then, type) {
     i: a.i || "",
     e: a.e || "",
     col: a.c || typeCol(a.type),
+    cardColor: a.cardColor || "#26364f",
+    cardColorSet: !!a.cardColor,
     iSet: !!(a.i || a.e),
     cSet: !!a.c,
     bankId: a.bankId || "",
@@ -1378,6 +1380,7 @@ function accForm(id, then, type) {
   let h =
     emblemEditor({ i: F.i, e: F.e, c: F.col, logo: (BANK_BY_ID[F.bankLogoId] || {}).logo }) +
     ((a.type === "bank" || a.type === "card") ? bankLogoPicker() : "") +
+    '<div class="account-card-color-field"><div class="lbl">رنگ پس‌زمینهٔ کارت حساب</div><div class="account-card-color-row"><label><input id="f-card-color-enabled" type="checkbox"' + (F.cardColorSet ? " checked" : "") + '> استفاده از رنگ اختصاصی</label><input id="f-card-color" type="color" value="' + F.cardColor + '"' + (F.cardColorSet ? "" : " disabled") + ' aria-label="انتخاب رنگ پس‌زمینهٔ کارت"></div><p class="hint">این رنگ فقط پس‌زمینهٔ کارت را تغییر می‌دهد و با رنگ نشان حساب مستقل است.</p></div>' +
     '<label class="field"><span>' +
     TH("common.name") +
     '</span><input id="f-name" value="' +
@@ -1441,6 +1444,8 @@ function accForm(id, then, type) {
     "</button>";
   openSheet(T(id ? "account.edit" : "account.new"), h);
   if (a.type === "bank") bankPreview();
+  const colorToggle=$("#f-card-color-enabled"), colorInput=$("#f-card-color");
+  if(colorToggle&&colorInput) colorToggle.addEventListener("change",()=>{colorInput.disabled=!colorToggle.checked;});
 }
 function bankCardScanned(cardNumber) {
   if (!F || F.kind !== "accf" || F.type !== "bank") return;
@@ -1548,6 +1553,7 @@ function saveAccount() {
       i: F.iSet ? F.i : "",
       e: F.iSet ? F.e : "",
       c: F.cSet ? F.col : "",
+      cardColor: F.cardColorSet && $("#f-card-color-enabled").checked ? normHex($("#f-card-color").value) : "",
       ...(detectedBank ? { bankId: detectedBank.id } : F.bankId ? { bankId: F.bankId } : {}),
       ...(F.bankLogoId ? { bankLogoId: F.bankLogoId, bankLogoManual: !!F.bankLogoManual } : {}),
       ...(cardRaw ? { bankCardNumber: bankDigits(cardRaw), bankCardLast4: bankDigits(cardRaw).slice(-4) } :
