@@ -5724,7 +5724,7 @@ body.rail .nav .in {
 .report-grid { align-items:stretch; }
 .report-card { display:flex; flex-direction:column; justify-content:flex-start; min-height:112px; }
 .report-card .s { line-height:1.45; }
-.report-card.primary { grid-column:2; }
+.report-card.primary { grid-column:auto; }
 .report-section { min-width:0; }
 .report-single-day {
   display:grid; gap:12px; padding:14px; margin:8px 0 18px;
