@@ -1445,7 +1445,7 @@ function accForm(id, then, type) {
   openSheet(T(id ? "account.edit" : "account.new"), h);
   if (a.type === "bank") bankPreview();
   const colorToggle=$("#f-card-color-enabled"), colorInput=$("#f-card-color");
-  if(colorToggle&&colorInput) colorToggle.addEventListener("change",()=>{colorInput.disabled=!colorToggle.checked;});
+  if(colorToggle&&colorInput) colorToggle.addEventListener("change",()=>{colorInput.disabled=!colorToggle.checked;F.cardColorSet=colorToggle.checked;});
 }
 function bankCardScanned(cardNumber) {
   if (!F || F.kind !== "accf" || F.type !== "bank") return;
