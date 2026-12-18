@@ -18,7 +18,24 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
     save(); V.screen = "planner"; render();
   });
   await page.waitForSelector('[data-act="planner-new"]');
+  const navLayout = await page.evaluate(() => {
+    const nav = document.querySelector("#nav .in");
+    const items = [...nav.querySelectorAll("button")].map(x => x.getBoundingClientRect());
+    return {
+      columns: getComputedStyle(nav).gridTemplateColumns.split(" ").length,
+      sameRow: items.every(x => Math.abs(x.top - items[0].top) < 1),
+      count: items.length,
+    };
+  });
+  ok(navLayout.count === 4 && navLayout.columns === 4 && navLayout.sameRow,
+    "all four bottom-navigation items stay in one row");
   await page.click('[data-act="planner-new"]');
+  const selectStyle = await page.evaluate(() => [...document.querySelectorAll(".planner-form select")].map(x => {
+    const s = getComputedStyle(x), r = x.getBoundingClientRect();
+    return { height: r.height, appearance: s.appearance, radius: s.borderRadius, width: r.width };
+  }));
+  ok(selectStyle.length === 2 && selectStyle.every(x => x.height >= 52 && x.appearance === "none" && x.radius === "12px" && x.width > 200),
+    "planner select fields use the shared full-width form-control style: " + JSON.stringify(selectStyle));
   await page.fill("#pl-title","Call the bank");
   await page.fill("#pl-note","Ask about the installment");
   await page.evaluate(() => { $("#pl-date").dataset.v = today(); });
