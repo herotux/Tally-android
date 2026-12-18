@@ -29,6 +29,29 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   });
   ok(navLayout.count === 4 && navLayout.columns === 4 && navLayout.sameRow,
     "all four bottom-navigation items stay in one row");
+  const plannerLayout = await page.evaluate(() => ({
+    summary: !!document.querySelector(".planner-summary"),
+    tabs: document.querySelectorAll(".planner-tabs button").length,
+    sections: document.querySelectorAll(".planner-section").length,
+    emptyCards: document.querySelectorAll(".planner-empty-card").length,
+    actions: document.querySelectorAll(".planner-actions .btn").length,
+  }));
+  ok(plannerLayout.summary && plannerLayout.tabs === 5 && plannerLayout.sections >= 3 &&
+    plannerLayout.emptyCards > 0 && plannerLayout.actions === 2,
+    "planner overview has a compact summary, five tabs, grouped sections and actionable empty states: " + JSON.stringify(plannerLayout));
+  await page.evaluate(() => { V.screen = "commitments"; V.commitSection = ""; render(); });
+  const financeLayout = await page.evaluate(() => ({
+    overview: !!document.querySelector(".finance-overview"),
+    period: !!document.querySelector(".finance-overview .plan-period-button"),
+    kpis: document.querySelectorAll(".finance-kpi").length,
+    shortcuts: document.querySelectorAll(".finance-shortcuts .plan-category").length,
+    upcoming: !!document.querySelector(".finance-section"),
+    navCount: document.querySelectorAll("#nav .in button").length,
+  }));
+  ok(financeLayout.overview && financeLayout.period && financeLayout.kpis === 4 &&
+    financeLayout.shortcuts === 4 && financeLayout.upcoming && financeLayout.navCount === 4,
+    "financial plan dashboard shows period-scoped KPIs, four management shortcuts and upcoming items: " + JSON.stringify(financeLayout));
+  await page.evaluate(() => { V.screen = "planner"; render(); });
   await page.click('[data-act="planner-new"]');
   const selectStyle = await page.evaluate(() => [...document.querySelectorAll(".planner-form select")].map(x => {
     const s = getComputedStyle(x), r = x.getBoundingClientRect();
