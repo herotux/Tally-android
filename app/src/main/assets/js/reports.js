@@ -183,7 +183,7 @@ function reportsView() {
     change = (now, prev) => (prev ? ((now - prev) / Math.abs(prev)) * 100 : null),
     delta = (now, prev) => {
       const c = change(now, prev);
-      return c === null ? TH("reports.noCompare") : (c > 0 ? "+" : "") + reportPercent(c);
+      return c === null ? "" : (c > 0 ? "+" : "") + reportPercent(c);
     };
   let h =
     '<div class="report-period"><button class="fieldbtn" data-act="period-open" aria-haspopup="dialog"><span>' +
@@ -218,18 +218,14 @@ function reportsView() {
     '</div><div class="v">' +
     esc(money(income, cur)) +
     '</div><div class="s">' +
-    esc(delta(income, prevIncome)) +
-    " " +
-    TH("reports.compared") +
+    (prevIncome ? esc(delta(income, prevIncome)) + " " + TH("reports.compared") : esc(TH("reports.noCompare"))) +
     "</div></div>" +
     '<div class="report-card"><div class="t">' +
     TH("reports.expense") +
     '</div><div class="v">' +
     esc(money(spent, cur)) +
     '</div><div class="s">' +
-    esc(delta(spent, prevSpent)) +
-    " " +
-    TH("reports.compared") +
+    (prevSpent ? esc(delta(spent, prevSpent)) + " " + TH("reports.compared") : esc(TH("reports.noCompare"))) +
     "</div></div>" +
     '<div class="report-card primary"><div class="t">' +
     TH("reports.net") +
