@@ -86,7 +86,7 @@ function commitmentRow(x) {
     '<button class="tx stk" data-act="commitment-open" data-v="' +
     esc(x.id) +
     '">' +
-    (x.kind === "installment" ? emblem(commitmentEmblem(x), "em") : '<span class="em">▤</span>') +
+    (x.kind === "installment" ? emblem(commitmentEmblem(x), "em") : emblem({ i: x.direction === "pay" ? "receipt_long" : "receipt", c: x.direction === "pay" ? "#d97706" : "#0d9488" }, "em")) +
     '<span class="mid"><div class="d" dir="auto">' +
     esc(x.title) +
     '</div><div class="s">' +
