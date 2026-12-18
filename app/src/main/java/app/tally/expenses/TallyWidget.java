@@ -39,6 +39,7 @@ public class TallyWidget extends AppWidgetProvider {
     static void save(Context ctx, String json) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("data", json).apply();
         refresh(ctx);
+        PlannerWidget.refresh(ctx);
     }
 
     static void refresh(Context ctx) {
