@@ -139,7 +139,7 @@ function commitmentDashboard() {
     (detail?'<small>'+detail+'</small>':'')+'</div></div>'+content+'</section>';
   let h='<header class="appbar"><h1>'+esc(T("commitments.title"))+'</h1>'+topIcons(false)+'</header>'+
     '<section class="finance-overview"><div class="finance-overview-top"><div><small>برنامهٔ مالی برای</small>'+
-    '<button class="plan-period-button" data-act="commitment-period">'+ic("calendar")+'<b>'+esc(label)+'</b>'+ic("down")+'</button></div>'+
+    '<button class="plan-period-button" data-act="commitment-period">'+ic("event")+'<b>'+esc(label)+'</b>'+"⌄"+'</button></div>'+
     '<span class="finance-overview-icon">'+ic("wallet")+'</span></div>'+
     '<div class="finance-kpis">'+kpi("پرداختنی‌های باز",payDue,"pay")+kpi("دریافتنی‌های باز",receiveDue,"receive")+
     kpi("پرداخت‌شده در بازه",paid,"")+kpi("دریافت‌شده در بازه",received,"")+'</div>'+
