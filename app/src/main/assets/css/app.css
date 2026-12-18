@@ -5524,12 +5524,12 @@ body.rail .nav .in {
   padding: 16px;
   border: 1px solid color-mix(in srgb, var(--account-accent) 70%, white 30%);
   border-radius: 24px;
-  color: #fff;
+  color: var(--account-card-ink, #fff);
   text-align: right;
   direction: rtl;
-  background:
+  background: var(--account-card-bg,
     radial-gradient(ellipse at 4% 100%, color-mix(in srgb, var(--account-accent) 48%, transparent), transparent 58%),
-    linear-gradient(132deg, color-mix(in srgb, var(--account-accent) 76%, #172033 24%), color-mix(in srgb, var(--account-accent) 46%, #111827 54%));
+    linear-gradient(132deg, color-mix(in srgb, var(--account-accent) 76%, #172033 24%), color-mix(in srgb, var(--account-accent) 46%, #111827 54%)));
   box-shadow: 0 8px 22px color-mix(in srgb, var(--account-accent) 18%, transparent);
   scroll-snap-align: start;
   touch-action: pan-x pan-y;
@@ -5576,7 +5576,7 @@ body.rail .nav .in {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: rgba(255,255,255,.82);
+  color: color-mix(in srgb, var(--account-card-ink, #fff) 82%, transparent);
   font-size: .82rem;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -5584,7 +5584,7 @@ body.rail .nav .in {
 }
 .account-card-name {
   overflow: hidden;
-  color: #fff;
+  color: var(--account-card-ink, #fff);
   font-size: 1rem;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -5598,7 +5598,7 @@ body.rail .nav .in {
   min-width: 0;
 }
 .account-card-number {
-  color: rgba(255,255,255,.72);
+  color: color-mix(in srgb, var(--account-card-ink, #fff) 72%, transparent);
   font-size: .76rem;
   letter-spacing: .08em;
   white-space: nowrap;
@@ -5606,7 +5606,7 @@ body.rail .nav .in {
 .account-card-balance {
   min-width: 0;
   max-width: 72%;
-  color: #fff;
+  color: var(--account-card-ink, #fff);
   font-size: 1.02rem;
   font-weight: 800;
   text-align: left;
@@ -5619,3 +5619,9 @@ body.rail .nav .in {
 @media (prefers-reduced-motion: reduce) {
   .account-carousel { scroll-behavior: auto; }
 }
+
+.account-card-color-field { margin: 14px 0 8px; }
+.account-card-color-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.account-card-color-row label { display:flex; align-items:center; gap:8px; font-size:.88rem; }
+.account-card-color-row input[type="color"] { width:52px; height:38px; padding:3px; border:1px solid var(--outline); border-radius:10px; background:var(--surface-container); }
+.account-card-color-row input[type="color"]:disabled { opacity:.38; }
