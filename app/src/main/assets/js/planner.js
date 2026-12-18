@@ -16,7 +16,8 @@ const plannerTask = id => plannerTasks().find(x => x.id === id);
 const plannerHabit = id => plannerHabits().find(x => x.id === id);
 const plannerOpenTasks = () => plannerTasks().filter(x => x.status === "open");
 const plannerDoneOn = (h, d) => (h.logs || []).includes(d);
-const plannerLastDays = n => Array.from({length:n}, (_,i)=>addDays(today(), i-(n-1)));\nconst calendarDayNumber = d => String(jalaliCalendar() ? jalaliParts(d).day : parseISO(d).getDate());
+const plannerLastDays = n => Array.from({length:n}, (_,i)=>addDays(today(), i-(n-1)));
+const calendarDayNumber = d => String(jalaliCalendar() ? jalaliParts(d).day : parseISO(d).getDate());
 const plannerTaskLabel = x => x.linkType === "goal"
   ? ((S.financialGoals || []).find(g=>g.id===x.linkId)||{}).name || "هدف حذف‌شده"
   : x.linkType === "commitment"
