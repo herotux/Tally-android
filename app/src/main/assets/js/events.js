@@ -61,6 +61,12 @@ document.addEventListener(
     /* every tap clicks (the keypad's buttons already did, on touch-down; a time wheel ticks as its rows pass) */
     if (!el.closest(".calc, .wheel")) buzz("tap");
     switch (act) {
+      case "native-select-open":
+        nativeSelectOpen(v);
+        break;
+      case "native-select-pick":
+        nativeSelectPick(+v);
+        break;
       case "home":
         V.commitSection = "";
         V.screen = "home";
