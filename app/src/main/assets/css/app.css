@@ -2537,8 +2537,10 @@ mark.hl {
   background: var(--surface-low);
   width: 100%;
   max-width: 560px;
-  max-height: 94%;
+  max-height: min(90dvh, 760px);
   overflow: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
   border-radius: 28px 28px 0 0;
   padding: 8px 20px calc(20px + env(safe-area-inset-bottom, 0px));
   animation: up 0.22s cubic-bezier(0.2, 0, 0, 1);
@@ -3333,7 +3335,8 @@ input[data-fill] {
   z-index: 12;
 }
 .s2 .p {
-  height: 88%;
+  height: auto;
+  max-height: min(76dvh, 640px);
 }
 .qbar {
   position: sticky;
@@ -5662,3 +5665,56 @@ body.rail .nav .in {
 .commitment-hero-emblem .em { width:52px; height:52px; border-radius:16px; }
 .commitment-hero-emblem .bank-emblem-logo { width:34px; height:34px; object-fit:contain; }
 .commitment-bank-logo-picker { max-height:190px; }
+
+
+/* Shared bottom-sheet refinements: content-sized by default, bounded on short screens, and safe around system bars. */
+.sheet .p {
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.sheet .h {
+  position: sticky;
+  top: -8px;
+  z-index: 2;
+  padding: 4px 0 8px;
+  background: var(--surface-low);
+}
+.sheet.s2 .p {
+  max-height: min(76dvh, 640px);
+}
+.commitment-detail-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.commitment-detail-primary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.commitment-detail-actions .btn {
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.commitment-detail-management {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--outline-variant);
+}
+.commitment-detail-management .btn {
+  flex: 1 1 0;
+  width: auto;
+}
+.commitment-detail-management .btn.danger {
+  border-color: color-mix(in srgb, var(--spent) 35%, var(--outline-variant));
+}
+@media (max-width: 360px) {
+  .commitment-detail-primary { grid-template-columns: 1fr; }
+}
