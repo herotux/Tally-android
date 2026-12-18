@@ -274,7 +274,7 @@ function homeView() {
     '<header class="appbar"><div class="pnav"><button class="icon" data-act="prev" aria-label="' +
     TH("common.previous") +
     '">' +
-    ic("left") +
+    ic("right") +
     "</button>" +
     '<button class="plabel' +
     (periodLabel().length > 11 ? " long" : "") +
@@ -288,7 +288,7 @@ function homeView() {
     '"' +
     (canNext() ? "" : " disabled") +
     ">" +
-    ic("right") +
+    ic("left") +
     "</button></div>" +
     topIcons(true) +
     "</header>";
