@@ -5,6 +5,8 @@
 "use strict";
 
 let PLANNER_TAB = "today";
+let PLANNER_CAL_DAY = today();
+let PLANNER_CAL_MONTH = today();
 let PLANNER_FORM = null;
 const plannerTasks = () => S.tasks || (S.tasks = []);
 const plannerHabits = () => S.habits || (S.habits = []);
@@ -14,7 +16,7 @@ const plannerTask = id => plannerTasks().find(x => x.id === id);
 const plannerHabit = id => plannerHabits().find(x => x.id === id);
 const plannerOpenTasks = () => plannerTasks().filter(x => x.status === "open");
 const plannerDoneOn = (h, d) => (h.logs || []).includes(d);
-const plannerLastDays = n => Array.from({length:n}, (_,i)=>addDays(today(), i-(n-1)));
+const plannerLastDays = n => Array.from({length:n}, (_,i)=>addDays(today(), i-(n-1)));\nconst calendarDayNumber = d => String(jalaliCalendar() ? jalaliParts(d).day : parseISO(d).getDate());
 const plannerTaskLabel = x => x.linkType === "goal"
   ? ((S.financialGoals || []).find(g=>g.id===x.linkId)||{}).name || "هدف حذف‌شده"
   : x.linkType === "commitment"
@@ -61,8 +63,23 @@ function plannerView() {
     '<div><small>عقب‌افتاده</small><b class="'+(overdue.length?'spent':'')+'">'+overdue.length+'</b></div>'+
     '<div><small>رویداد امروز</small><b>'+todayEvents.length+'</b></div>'+
     '<div><small>عادت انجام‌شده</small><b>'+habitsDone+' از '+activeHabits.length+'</b></div></div></section>'+
-    '<div class="planner-tabs" role="tablist">'+[["today","امروز"],["tasks","کارها"],["events","رویدادها"],["habits","عادت‌ها"],["review","مرور هفته"]].map(([k,n])=>'<button role="tab" data-act="planner-tab" data-v="'+k+'"'+(PLANNER_TAB===k?' aria-current="page"':'')+'>'+n+'</button>').join("")+'</div>';
-  if(PLANNER_TAB==="today") {
+    '<div class="planner-tabs" role="tablist">'+[["today","امروز"],["calendar","تقویم مالی"],["tasks","کارها"],["events","رویدادها"],["habits","عادت‌ها"],["review","مرور هفته"]].map(([k,n])=>'<button role="tab" data-act="planner-tab" data-v="'+k+'"'+(PLANNER_TAB===k?' aria-current="page"':'')+'>'+n+'</button>').join("")+'</div>';
+  if(PLANNER_TAB==="calendar") {
+    const [ms,me]=commitmentMonthRange(PLANNER_CAL_MONTH), offset=(parseISO(ms).getDay()-S.settings.week+7)%7,
+      days=Array.from({length:offset+daysBetween(ms,me)+1},(_,i)=>i<offset?"":addDays(ms,i-offset)),
+      items=[];
+    plannerTasks().filter(x=>x.status==="open"&&x.due).forEach(x=>items.push({date:x.due,type:"task",title:x.title,id:x.id,icon:"check",meta:"کار"}));
+    plannerEvents().filter(x=>x.status==="open").forEach(x=>items.push({date:x.date,type:"event",title:x.title,id:x.id,icon:"event",meta:"رویداد"}));
+    (S.commitments||[]).filter(x=>x.status==="open").forEach(x=>items.push({date:x.due,type:"commitment",title:x.title,id:x.id,icon:x.kind==="check"?"receipt":"schedule",meta:x.kind==="check"?"چک":"قسط"}));
+    (S.loans||[]).forEach(x=>{const i=loanInfo(x);if(i.open&&i.nextDue)items.push({date:i.nextDue,type:"loan",title:loanWho(x),id:x.id,icon:"wallet",meta:"سررسید بدهی"});});
+    const byDate=new Map();items.forEach(x=>byDate.set(x.date,(byDate.get(x.date)||0)+1));
+    const cells=days.map(d=>d?'<button class="planner-cal-day'+(d===PLANNER_CAL_DAY?" selected":"")+(d===today()?" today":"")+'" data-act="planner-calendar-day" data-v="'+d+'"><b>'+esc(calendarDayNumber(d))+'</b>'+(byDate.has(d)?'<i>'+byDate.get(d)+'</i>':'')+'</button>':'<span class="planner-cal-blank"></span>').join("");
+    const selected=items.filter(x=>x.date===PLANNER_CAL_DAY).sort((a,b)=>a.type.localeCompare(b.type));
+    const rows=selected.map(x=>'<button class="planner-cal-item" data-act="planner-calendar-open" data-v="'+esc(x.type+"|"+x.id)+'"><span>'+ic(x.icon)+'</span><span><b>'+esc(x.title)+'</b><small>'+esc(x.meta)+'</small></span>'+ic("left")+'</button>').join("");
+    const monthTitle=commitmentMonthTitle(PLANNER_CAL_MONTH);
+    h+='<section class="planner-calendar"><div class="planner-calendar-head"><button class="icon" data-act="planner-calendar-shift" data-v="-1" aria-label="ماه قبل">'+ic("right")+'</button><b>'+esc(monthTitle)+'</b><button class="icon" data-act="planner-calendar-shift" data-v="1" aria-label="ماه بعد">'+ic("left")+'</button></div><div class="planner-cal-week">'+["ش","ی","د","س","چ","پ","ج"].map(x=>'<span>'+x+'</span>').join("")+'</div><div class="planner-cal-grid">'+cells+'</div></section>'+
+      section("برنامهٔ "+dayLabel(PLANNER_CAL_DAY),rows?'<div class="planner-cal-list">'+rows+'</div>':empty("موردی برای این روز نیست","برای این روز کار، رویداد یا سررسید مالی ثبت نشده است."),"");
+  } else if(PLANNER_TAB==="today") {
     h+='<div class="planner-actions"><button class="btn" data-act="planner-new">'+ic("add")+' کار جدید</button><button class="btn tonal" data-act="habit-new">'+ic("add")+' عادت جدید</button></div>';
     if(overdue.length) h+=section('نیازمند رسیدگی','<div class="planner-list">'+overdue.slice(0,4).map(plannerTaskRow).join("")+'</div>'+
       (overdue.length>4?'<button class="planner-more" data-act="planner-tab" data-v="tasks">نمایش همهٔ '+overdue.length+' کار عقب‌افتاده</button>':''),'');
