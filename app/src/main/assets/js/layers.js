@@ -714,7 +714,7 @@ function nativeSelectOpen(id) {
     options = [...select.options].map((o, index) => ({ value:o.value, text:o.textContent.trim(), disabled:o.disabled, selected:index===select.selectedIndex }));
   NATIVE_PICK = { id, options };
   const rows = options.map((o, index) => '<button type="button" class="native-option' + (o.selected ? " selected" : "") + '" data-act="native-select-pick" data-v="' + index + '"' + (o.disabled ? " disabled" : "") + '><span>' + esc(o.text) + "</span>" + (o.selected ? ic("check") : "") + "</button>").join("");
-  openSheet2(title ? title.textContent.trim() : T("common.choose"), '<div class="native-option-list">' + rows + "</div>");
+  openSheet2(title ? title.textContent.trim() : "انتخاب", '<div class="native-option-list">' + rows + "</div>");
 }
 function nativeSelectPick(index) {
   if (!NATIVE_PICK) return;
