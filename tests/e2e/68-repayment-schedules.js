@@ -1,11 +1,15 @@
 // Bank repayment schedules: calculation methods and tasks linked directly from an installment.
 const { chromium, appUrl, launchOptions } = require("./harness");
 let fails = 0;
-const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
+const ok = (c, m) => {
+  console.log((c ? "PASS " : "FAIL ") + m);
+  if (!c) fails++;
+};
 (async () => {
   const browser = await chromium.launch(launchOptions);
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: "fa-IR" });
-  const page = await ctx.newPage(), errors = [];
+  const page = await ctx.newPage(),
+    errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(appUrl);
   const schedules = await page.evaluate(() => {
@@ -14,17 +18,30 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
     const flat = commitmentSchedulePlan("flat2400", 0, 1500000000, 4, 84, 0);
     const principal = commitmentSchedulePlan("equalPrincipal", 0, 1500000000, 18, 84, 0);
     return {
-      down: down && [down[0].amount, down[12].amount, down[24].amount, down[36].amount, down[48].amount, down[60].amount, down[72].amount],
+      down:
+        down &&
+        [down[0].amount, down[12].amount, down[24].amount, down[36].amount, down[48].amount, down[60].amount, down[72].amount],
       downTotal: down && down.reduce((n, x) => n + x.amount, 0),
       downPositive: down && down.every(x => x.amount > 0),
-      annuity: annuity && annuity.length === 84 && annuity.every(x => x.amount > 0) && Math.abs(annuity[0].amount - annuity[83].amount) <= 2,
+      annuity:
+        annuity &&
+        annuity.length === 84 &&
+        annuity.every(x => x.amount > 0) &&
+        Math.abs(annuity[0].amount - annuity[83].amount) <= 2,
       flat: flat && flat.length === 84 && flat.every(x => x.amount > 0),
-      principal: principal && principal.length === 84 && principal[0].amount > principal[83].amount && principal[83].balanceAfter === 0,
-      invalid: commitmentSchedulePlan("stepDown", 100, 0, 0, 24, 100) === null
+      principal:
+        principal &&
+        principal.length === 84 &&
+        principal[0].amount > principal[83].amount &&
+        principal[83].balanceAfter === 0,
+      invalid: commitmentSchedulePlan("stepDown", 100, 0, 0, 24, 100) === null,
     };
   });
-  ok(JSON.stringify(schedules.down) === JSON.stringify([60000000,51428360,42856720,34285080,25713440,17141800,8570160]),
-    "annual fixed-amount step-down matches the bank's seven yearly amounts");
+  ok(
+    JSON.stringify(schedules.down) ===
+      JSON.stringify([60000000, 51428360, 42856720, 34285080, 25713440, 17141800, 8570160]),
+    "annual fixed-amount step-down matches the bank's seven yearly amounts"
+  );
   ok(schedules.downTotal === 2879946720 && schedules.downPositive, "step-down total and positive installment validation");
   ok(schedules.annuity, "annuity schedule has 84 equal payments");
   ok(schedules.flat, "flat 2400 schedule generates 84 payments");
@@ -34,32 +51,50 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   await page.evaluate(() => {
     S.settings.cur = "IRR";
     S.accounts = [{ id: "bank", name: "بانک", type: "bank", currency: "IRR", opening: 100000000, archived: false }];
-    S.commitments = [{
-      id: "installment-1", kind: "installment", direction: "pay", title: "قسط وام تجارت", person: "بانک تجارت",
-      amount: 19480000, currency: "IRR", due: today(), status: "open", part: 1, parts: 84
-    }];
+    S.commitments = [
+      {
+        id: "installment-1",
+        kind: "installment",
+        direction: "pay",
+        title: "قسط وام تجارت",
+        person: "بانک تجارت",
+        amount: 19480000,
+        currency: "IRR",
+        due: today(),
+        status: "open",
+        part: 1,
+        parts: 84,
+      },
+    ];
     S.tasks = [];
     save();
     commitmentOpen("installment-1");
   });
   await page.click('[data-act="commitment-task"][data-v="installment-1"]');
-  let form = await page.evaluate(() => ({
+  const form = await page.evaluate(() => ({
     linked: $("#pl-link") && $("#pl-link").value,
     hidden: $("#pl-link") && $("#pl-link").type === "hidden",
     due: $("#pl-date").dataset.v,
     remind: $("#pl-remind").checked,
-    title: $("#pl-title").value
+    title: $("#pl-title").value,
   }));
   ok(form.linked === "installment-1" && form.hidden, "task form is pre-linked to this installment without a long picker");
-  ok(form.due === await page.evaluate(() => today()) && form.remind && form.title.includes("قسط وام تجارت"),
-    "task starts with the installment due date and reminder enabled");
+  ok(
+    form.due === (await page.evaluate(() => today())) && form.remind && form.title.includes("قسط وام تجارت"),
+    "task starts with the installment due date and reminder enabled"
+  );
   await page.fill("#pl-title", "پیگیری پرداخت قسط تجارت");
   await page.click('[data-act="planner-save"]');
   const task = await page.evaluate(() => S.tasks[0]);
-  ok(task && task.linkType === "commitment" && task.linkId === "installment-1" && task.remind,
-    "saved reminder keeps its link and remains independent from payment status");
+  ok(
+    task && task.linkType === "commitment" && task.linkId === "installment-1" && task.remind,
+    "saved reminder keeps its link and remains independent from payment status"
+  );
   ok(errors.length === 0, "no page errors: " + JSON.stringify(errors));
   await ctx.close();
   await browser.close();
   process.exitCode = fails ? 1 : 0;
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => {
+  console.error(e);
+  process.exit(1);
+});
