@@ -102,6 +102,7 @@ const ok = (c, m) => {
     $("#cm-paid-mode").value = "count";
     $("#cm-paid-mode").dispatchEvent(new Event("change"));
     $("#cm-paid-count").value = "5";
+    F.bankLogoId = "tejarat";
     commitmentSave();
     const rows = S.commitments.slice();
     return {
@@ -110,11 +111,14 @@ const ok = (c, m) => {
       lastDate: rows[rows.length - 1] && rows[rows.length - 1].due,
       paid: rows.filter(x => x.status === "done").length,
       open: rows.filter(x => x.status === "open").length,
-      historicalHasNoFakeTransactions: S.txns.every(t => !rows.some(x => x.txnId && x.txnId === t.id))
+      historicalHasNoFakeTransactions: S.txns.every(t => !rows.some(x => x.txnId && x.txnId === t.id)),
+      bankLogo: rows[0] && rows[0].bankLogoId,
+      logoMarkup: rows[0] ? emblem(commitmentEmblem(rows[0]), "em") : ""
     };
   });
   ok(historical.count === 24 && historical.firstDate && historical.lastDate, "installment form accepts explicit first and last due dates and derives the monthly count");
   ok(historical.paid === 5 && historical.open === 19, "historical loan progress marks the entered five installments as paid without creating transactions");
+  ok(historical.bankLogo === "tejarat" && historical.logoMarkup.includes("banks/tejarat.svg"), "a bank loan keeps its selected bank logo on every installment");
   const methodFields = await page.evaluate(() => {
     commitmentForm("installment");
     $("#cm-method").value = "annuity";
