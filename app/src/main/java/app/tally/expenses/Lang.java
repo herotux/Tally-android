@@ -71,5 +71,7 @@ final class Lang {
         ReminderReceiver.refreshShown(ctx);
         BackupReceiver.refreshNotice(ctx);
         TallyWidget.refresh(ctx);
+        PlannerWidget.refresh(ctx);
+        TallyActionsWidget.refresh(ctx);
     }
 }

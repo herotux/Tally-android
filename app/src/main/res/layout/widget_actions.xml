@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:layoutDirection="locale"
+    android:padding="8dp"
+    android:background="@drawable/widget_bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:layoutDirection="locale">
+
+        <TextView android:id="@+id/aw_expense" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:background="@drawable/widget_btn" android:text="@string/aw_expense" android:textColor="@color/w_on" android:textStyle="bold" android:textSize="12sp" />
+        <TextView android:id="@+id/aw_income" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:background="@drawable/widget_btn" android:text="@string/aw_income" android:textColor="@color/w_on" android:textStyle="bold" android:textSize="12sp" />
+        <TextView android:id="@+id/aw_transfer" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:background="@drawable/widget_btn" android:text="@string/aw_transfer" android:textColor="@color/w_on" android:textStyle="bold" android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:layoutDirection="locale">
+
+        <TextView android:id="@+id/aw_task" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:background="@drawable/widget_btn" android:text="@string/aw_task" android:textColor="@color/w_on" android:textStyle="bold" android:textSize="12sp" />
+        <TextView android:id="@+id/aw_event" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:gravity="center" android:background="@drawable/widget_btn" android:text="@string/aw_event" android:textColor="@color/w_on" android:textStyle="bold" android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

@@ -5,6 +5,7 @@
     android:background="@drawable/widget_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
+    android:layoutDirection="locale"
     android:paddingStart="18dp"
     android:paddingEnd="12dp"
     android:paddingTop="10dp"
@@ -15,7 +16,8 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:gravity="start">
 
         <TextView
             android:id="@+id/w_title"
@@ -23,7 +25,8 @@
             android:layout_height="wrap_content"
             android:text="@string/w_label"
             android:textColor="@color/w_muted"
-            android:textSize="12sp" />
+            android:textSize="12sp"
+            android:textAlignment="viewStart" />
 
         <TextView
             android:id="@+id/w_balance"
@@ -34,12 +37,14 @@
             android:text="@string/w_open"
             android:textColor="@color/w_on"
             android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:textAlignment="viewStart" />
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:gravity="start">
 
             <TextView
                 android:id="@+id/w_spent_label"
@@ -47,7 +52,8 @@
                 android:layout_height="wrap_content"
                 android:text="@string/w_spent"
                 android:textColor="@color/w_muted"
-                android:textSize="13sp" />
+                android:textSize="13sp"
+                android:textAlignment="viewStart" />
 
             <TextView
                 android:id="@+id/w_spent"
@@ -58,7 +64,8 @@
                 android:maxLines="1"
                 android:textColor="@color/w_spent"
                 android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:textAlignment="viewStart" />
         </LinearLayout>
     </LinearLayout>
 

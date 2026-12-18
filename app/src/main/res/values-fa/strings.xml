@@ -79,4 +79,17 @@
     <string name="lock_prompt">باز کردن قفل تالی</string>
     <string name="lock_prompt_change">هویت خود را تأیید کنید</string>
     <string name="lock_prompt_how">اثر انگشت، چهره یا قفل صفحه</string>
+    <string name="pw_name">تالی · برنامه روزانه</string>
+    <string name="pw_desc">کارها و رویدادهای پیش رو همراه با افزودن سریع کار و یادآور</string>
+    <string name="pw_title">برنامه روزانه</string>
+    <string name="pw_empty">کار یا رویداد پیش‌رو ندارید</string>
+    <string name="pw_task">کار جدید</string>
+    <string name="pw_event">یادآور جدید</string>
+    <string name="aw_name">تالی · میانبرها</string>
+    <string name="aw_desc">دسترسی سریع به ثبت هزینه، درآمد، انتقال، کار و یادآور</string>
+    <string name="aw_expense">هزینه</string>
+    <string name="aw_income">درآمد</string>
+    <string name="aw_transfer">انتقال</string>
+    <string name="aw_task">افزودن کار</string>
+    <string name="aw_event">یادآور</string>
 </resources>
