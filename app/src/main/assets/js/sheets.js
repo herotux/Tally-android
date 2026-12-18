@@ -1388,7 +1388,7 @@ function accForm(id, then, type) {
   let h =
     emblemEditor({ i: F.i, e: F.e, c: F.col, logo: (BANK_BY_ID[F.bankLogoId] || {}).logo }) +
     ((a.type === "bank" || a.type === "card") ? bankLogoPicker() : "") +
-    '<div class="account-card-color-field"><div class="lbl">رنگ پس‌زمینهٔ کارت حساب</div><div class="account-card-color-row"><label><input id="f-card-color-enabled" type="checkbox"' + (F.cardColorSet ? " checked" : "") + '> استفاده از رنگ اختصاصی</label><input id="f-card-color" type="color" value="' + F.cardColor + '"' + (F.cardColorSet ? "" : " disabled") + ' aria-label="انتخاب رنگ پس‌زمینهٔ کارت"></div><p class="hint">این رنگ فقط پس‌زمینهٔ کارت را تغییر می‌دهد و با رنگ نشان حساب مستقل است.</p></div>' +
+    '<div class="account-card-color-field"><div class="lbl">رنگ پس‌زمینهٔ کارت حساب</div><button type="button" class="fieldbtn account-card-color-toggle" data-act="acc-card-color-toggle" aria-pressed="' + F.cardColorSet + '"><span>' + (F.cardColorSet ? "استفاده از رنگ اختصاصی" : "استفاده از رنگ پیش‌فرض") + '</span>' + ic(F.cardColorSet ? "check" : "palette") + '</button><div class="account-card-color-swatches" id="f-card-color-swatches"' + (F.cardColorSet ? "" : " hidden") + '>' + dotList(F.cardColor).map(x => '<button type="button" class="dot account-card-color-dot" data-act="acc-card-color" data-v="' + x + '" style="background-color:' + x + '" aria-label="' + esc(colName(x)) + '" aria-pressed="' + (x === F.cardColor) + '"></button>').join("") + '</div><p class="hint">رنگ انتخابی فقط پس‌زمینهٔ کارت را تغییر می‌دهد و مستقل از رنگ نشان حساب است.</p></div>' +
     '<label class="field"><span>' +
     TH("common.name") +
     '</span><input id="f-name" value="' +
@@ -1452,8 +1452,7 @@ function accForm(id, then, type) {
     "</button>";
   openSheet(T(id ? "account.edit" : "account.new"), h);
   if (a.type === "bank") bankPreview();
-  const colorToggle=$("#f-card-color-enabled"), colorInput=$("#f-card-color");
-  if(colorToggle&&colorInput) colorToggle.addEventListener("change",()=>{colorInput.disabled=!colorToggle.checked;F.cardColorSet=colorToggle.checked;});
+
 }
 function bankCardScanned(cardNumber) {
   if (!F || F.kind !== "accf" || F.type !== "bank") return;
@@ -1561,7 +1560,7 @@ function saveAccount() {
       i: F.iSet ? F.i : "",
       e: F.iSet ? F.e : "",
       c: F.cSet ? F.col : "",
-      cardColor: F.cardColorSet && $("#f-card-color-enabled").checked ? normHex($("#f-card-color").value) : "",
+      cardColor: F.cardColorSet ? normHex(F.cardColor) : "",
       ...(detectedBank ? { bankId: detectedBank.id } : F.bankId ? { bankId: F.bankId } : {}),
       ...(F.bankLogoId ? { bankLogoId: F.bankLogoId, bankLogoManual: !!F.bankLogoManual } : {}),
       ...(cardRaw ? { bankCardNumber: bankDigits(cardRaw), bankCardLast4: bankDigits(cardRaw).slice(-4) } :
