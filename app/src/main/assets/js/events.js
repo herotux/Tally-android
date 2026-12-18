@@ -166,6 +166,22 @@ document.addEventListener(
         render();
         scrollTo(0, 0);
         break;
+      case "planner-calendar-shift":
+        PLANNER_CAL_MONTH = commitmentShiftMonth(PLANNER_CAL_MONTH, +v);
+        render();
+        break;
+      case "planner-calendar-day":
+        PLANNER_CAL_DAY = v;
+        render();
+        break;
+      case "planner-calendar-open": {
+        const [kind, id] = v.split("|");
+        if (kind === "task") plannerForm(id);
+        else if (kind === "event") plannerEventForm(id);
+        else if (kind === "commitment") commitmentOpen(id);
+        else if (kind === "loan") loanOpen(id);
+        break;
+      }
       case "planner-new":
         plannerForm();
         break;
