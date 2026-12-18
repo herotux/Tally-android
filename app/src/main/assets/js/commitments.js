@@ -232,7 +232,7 @@ function commitmentGroupOpen(id) {
     '<div class="goal-progress"><i style="width:'+pct+'%"></i></div><div class="goal-detail-meta"><span>'+percent(pct)+
     '</span><span>'+commitmentCountLabel(open.length)+' قسط باقی‌مانده</span></div><div class="muted small">'+
     'شروع: '+dayLabel(rows[0].due)+' · پایان: '+dayLabel(rows[rows.length-1].due)+'</div>'+
-    (first.scheduleMethod?'<div class="muted small">'+esc(commitmentMethodLabel(first.scheduleMethod))+' · اصل تسهیلات: '+esc(money(principal,first.currency))+' · مجموع سود محاسباتی: '+esc(money(interestTotal,first.currency))+'</div>':'')+
+    (first.scheduleMethod?'<div class="muted small">'+esc(commitmentMethodLabel(first.scheduleMethod))+(principal?' · اصل تسهیلات: '+esc(money(principal,first.currency)):'')+(interestTotal?' · مجموع سود محاسباتی: '+esc(money(interestTotal,first.currency)):'')+'</div>':'')+
     '</div><div class="sec">ریز اقساط</div><div class="list commit-list">'+rows.map(x=>commitmentRow(x)).join("")+'</div>';
   openSheet(first.title,h);
 }
@@ -329,7 +329,7 @@ function commitmentForm(kind, id) {
         '<label class="field"><span>اصل تسهیلات (برای روش‌های مبتنی بر سود)</span><input id="cm-principal" inputmode="decimal" value="' + (x.principal?esc(groupDigits(String(x.principal))):"") + '" placeholder="اختیاری برای اقساط مساوی و پلکانی"></label>' +
         '<label class="field"><span>نرخ سالانه (درصد)</span><input id="cm-rate" inputmode="decimal" value="' + (x.annualRate!=null?esc(String(x.annualRate)):"") + '" placeholder="مثلاً ۱۸"></label>' +
         '<label class="field"><span>تغییر مبلغ قسط در هر سال (برای روش پلکانی)</span><input id="cm-step" inputmode="decimal" value="' + (x.stepAmount?esc(groupDigits(String(x.stepAmount))):"") + '" placeholder="مثلاً ۸٬۵۷۱٬۶۴۰"></label>' +
-        '<p class="hint">در روش پلکانی، مبلغ قسط در هر ۱۲ ماه ثابت می‌ماند و از سال بعد به‌اندازه مبلغ بالا تغییر می‌کند. در روش دستی، پس از ساخت برنامه می‌توان مبلغ هر قسط را جداگانه ویرایش کرد.</p>';
+        '<p class="hint">در روش‌های آنیوتی، فرمول ۲۴۰۰ و اصل مساوی، مبلغ قسط از اصل تسهیلات و نرخ محاسبه می‌شود و مبلغ قسط واردشده نادیده گرفته می‌شود. در روش پلکانی، مبلغ قسط در هر ۱۲ ماه ثابت می‌ماند و از سال بعد به‌اندازه مبلغ بالا تغییر می‌کند. در روش دستی، پس از ساخت برنامه می‌توان مبلغ هر قسط را جداگانه ویرایش کرد.</p>';
     }
     h += '<label class="field"><span>' + TH("commitments.installmentCount") + '</span><input id="cm-count" type="number" min="1" max="360" value="' + esc(String(x.parts||12)) + '" ' + (old?"disabled":"") + "></label>";
   }
