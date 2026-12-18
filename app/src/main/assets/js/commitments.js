@@ -116,7 +116,7 @@ function commitmentDashboard() {
     openPeriod=dueItems.filter(x=>x.status==="open"),
     paidPeriod=all.filter(x=>x.status==="done"&&x.settledDate>=start&&x.settledDate<=end),
     overdue=all.filter(x=>x.status==="open"&&x.due<today()).sort((a,b)=>cmpDay(a.due,b.due)),
-    loansOpen=(S.loans||[]).map(loan=>({loan,info:loanInfo(loan)})).filter(x=>x.info.open),
+    loansOpen=(S.loans||[]).map(loanItem=>({loan:loanItem,info:loanInfo(loanItem)})).filter(x=>x.info.open),
     overdueLoans=loansOpen.filter(x=>x.info.nextDue&&x.info.nextDue<today()),
     goalCount=(S.financialGoals||[]).filter(g=>g.status!=="completed").length,
     checkCount=openPeriod.filter(x=>x.kind==="check").length,
@@ -128,8 +128,8 @@ function commitmentDashboard() {
     paid=commitmentTotals(paidPeriod,"pay"),received=commitmentTotals(paidPeriod,"receive"),
     nextItems=[
       ...openPeriod.filter(x=>x.due>=today()).map(x=>({due:x.due,html:commitmentRow(x)})),
-      ...loanDue.map(({loan,info})=>({due:info.nextDue,html:'<button class="tx stk" data-act="loan-open" data-v="'+esc(loan.id)+'">'+
-        emblem(LOAN_EMB[loan.kind],"em")+'<span class="mid"><div class="d" dir="auto">'+esc(loanWho(loan))+
+      ...loanDue.map(({loan:loanItem,info})=>({due:info.nextDue,html:'<button class="tx stk" data-act="loan-open" data-v="'+esc(loanItem.id)+'">'+
+        emblem(LOAN_EMB[loanItem.kind],"em")+'<span class="mid"><div class="d" dir="auto">'+esc(loanWho(loanItem))+
         '</div><div class="s">'+esc(T("loan.rowDue",{date:dayLabel(info.nextDue)}))+'</div></span><span class="a">'+
         figHTML(money(info.dueAmt,info.cur))+'</span></button>'}))
     ].sort((a,b)=>cmpDay(a.due,b.due)).slice(0,5);
@@ -157,7 +157,7 @@ function commitmentDashboard() {
     '<div class="list commit-list">'+overdue.slice(0,5).map(commitmentRow).join("")+'</div>'+
     (overdue.length>5?'<button class="planner-more" data-act="commitment-section" data-v="installments">نمایش همهٔ موارد عقب‌افتاده</button>':''));
   if(overdueLoans.length) h+='<button class="plan-alert-link" data-act="commitment-section" data-v="loans">'+
-    ic("warning")+'قسط عقب‌افتاده در '+commitmentCountLabel(overdueLoans.length)+' بدهی یا وام'+ic("left")+'</button>';
+    ic("event")+'قسط عقب‌افتاده در '+commitmentCountLabel(overdueLoans.length)+' بدهی یا وام'+ic("left")+'</button>';
   h+='<p class="finance-footnote">ثبت برنامه یا سررسید به‌تنهایی موجودی حساب را تغییر نمی‌دهد. فقط با تأیید پرداخت یا دریافت، تراکنش مالی ثبت می‌شود.</p>';
   return h;
 }
@@ -173,9 +173,9 @@ function commitmentDetail(kind) {
     settledInPeriod = all.filter(x => x.status === "done" && x.settledDate >= start && x.settledDate <= end && !dueIds.has(x.id));
   let h = '<header class="appbar plan-subbar"><button class="icon" data-act="commitment-back" aria-label="'+
     TH("common.back")+'">'+ic("back")+'</button><h1>'+(isCheck ? "چک‌ها" : "اقساط")+'</h1>'+topIcons(false)+'</header>';
-  const periodText = commitmentPeriod().period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(commitmentPeriod().anchor);
+  const commitmentPeriodLabel = commitmentPeriod().period === "range" ? rangeLabel(start,end) : commitmentMonthTitle(commitmentPeriod().anchor);
   h += '<div class="commit-period-strip"><button class="plan-period-button" data-act="commitment-period">'+ic("event")+
-    '<b>'+esc(periodText)+'</b>'+"⌄"+'</button><span class="muted small">'+dayLabel(start)+' تا '+dayLabel(end)+'</span></div>';
+    '<b>'+esc(commitmentPeriodLabel)+'</b>'+"⌄"+'</button><span class="muted small">'+dayLabel(start)+' تا '+dayLabel(end)+'</span></div>';
   h += '<div class="commit-actions"><button class="btn tonal" data-act="commitment-new" data-v="'+type+'">'+ic("add")+
     TH(isCheck ? "commitments.addCheck" : "commitments.addInstallment")+'</button></div>';
   const section = (title,rows,empty) => '<div class="commit-section-head"><div class="sec">'+title+
@@ -389,7 +389,7 @@ function commitmentOpen(id) {
         '<div class="commit-history-row"><span>'+esc(labels[item.status] || item.status)+'</span><small>'+esc(dayLabel(item.date))+'</small></div>'
       ).join("") + '</div>';
   }
-  if (x.kind === "installment") h += '<button class="btn tonal" data-act="commitment-task" data-v="' + esc(x.id) + '">' + ic("bell") + "افزودن کار یا یادآور برای این قسط</button>";
+  if (x.kind === "installment") h += '<button class="btn tonal" data-act="commitment-task" data-v="' + esc(x.id) + '">' + ic("alarm") + "افزودن کار یا یادآور برای این قسط</button>";
   if (x.status === "open")
     h +=
       '<button class="btn" data-act="commitment-settle" data-v="' +
