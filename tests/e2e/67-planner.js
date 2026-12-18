@@ -57,17 +57,23 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
     "financial plan dashboard shows period-scoped KPIs, four management shortcuts and upcoming items: " + JSON.stringify(financeLayout));
   await page.evaluate(() => { V.screen = "planner"; render(); });
   await page.click('[data-act="planner-new"]');
-  const selectStyle = await page.evaluate(() => [...document.querySelectorAll(".planner-form select")].map(x => {
-    const s = getComputedStyle(x), r = x.getBoundingClientRect();
-    return { height: r.height, appearance: s.appearance, radius: s.borderRadius, width: r.width };
-  }));
-  ok(selectStyle.length === 2 && selectStyle.every(x => x.height >= 52 && x.appearance === "none" && x.radius === "12px" && x.width > 200),
-    "planner select fields use the shared full-width form-control style: " + JSON.stringify(selectStyle));
+  const selectStyle = await page.evaluate(() => [...document.querySelectorAll(".planner-form select")].map(x => ({
+    hidden: getComputedStyle(x).display === "none",
+    trigger: !!document.querySelector('.native-select-trigger[data-v="' + x.id + '"]'),
+  })));
+  ok(selectStyle.length === 2 && selectStyle.every(x => x.hidden && x.trigger),
+    "planner selectors are replaced by app-styled bottom-sheet triggers: " + JSON.stringify(selectStyle));
   await page.fill("#pl-title","Call the bank");
   await page.fill("#pl-note","Ask about the installment");
   await page.evaluate(() => { $("#pl-date").dataset.v = today(); });
   await page.check("#pl-remind");
-  await page.selectOption("#pl-link","due1");
+  const linkIndex = await page.locator("#pl-link option").evaluateAll(options => options.findIndex(o => o.value === "due1"));
+  await page.locator('.native-select-trigger[data-v="pl-link"]').click();
+  ok(await page.locator("#sheet2 .native-option-list").isVisible(),
+    "opening a selector shows the shared bottom sheet instead of the Android popup");
+  await page.locator('#sheet2 [data-act="native-select-pick"][data-v="' + linkIndex + '"]').click();
+  ok(await page.locator("#pl-link").inputValue() === "due1",
+    "choosing a bottom-sheet option updates the original form field");
   await page.click('[data-act="planner-save"]');
   await page.waitForSelector(".planner-task");
   let state = await page.evaluate(() => ({tasks:S.tasks.length, reminder:S.tasks[0].remind, link:S.tasks[0].linkId, txns:S.txns.length, due:S.commitments[0].status}));
