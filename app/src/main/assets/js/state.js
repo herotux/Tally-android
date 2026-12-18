@@ -17,7 +17,7 @@ function blank() {
        and drops what it doesn't know: saved again there, the file comes back without onTop, a purchase's charge as a
        plain expense in its category, a lend's transfer charge as a second draw, with Fees and every entry shown; every
        balance (and what is owed, apart from onTop) stays right. */
-    v: 13,
+    v: 14,
     settings: {
       /* the main currency, chosen when the notebook starts ("" until then); weeks start on Monday (0 = Sunday) and
          times show as 24-hour (ISO 8601) until changed in Settings → Region */
@@ -331,6 +331,7 @@ function migrate(o) {
         amount: +t0.amount,
         account: sid(t0.account),
         note: str(t0.note),
+        ...(Array.isArray(t0.tags) ? { tags: [...new Set(t0.tags.filter(x => typeof x === "string").map(x => x.trim().replace(/^#+/, "").slice(0, 32)).filter(x => /^[\p{L}\p{N}_-]{1,32}$/u.test(x)))].slice(0, 12) } : {}),
       };
       if (t0.archived === true) t.archived = true; // archived: hidden from History, nothing else (only exactly true)
       if (t0.type === "transfer") {
