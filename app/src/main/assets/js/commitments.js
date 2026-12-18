@@ -379,7 +379,7 @@ function commitmentSave() {
     if(monthSpan<0) return snack("تاریخ قسط آخر نمی‌تواند قبل از قسط اول باشد.");
     if(count<1||count>360) return snack("فاصلهٔ تاریخ‌ها باید بین ۱ تا ۳۶۰ قسط ماهانه باشد.");
     if(commitmentNextDue(firstDate,count-1)!==lastDate) return snack("تاریخ قسط آخر با فاصلهٔ ماهانهٔ تاریخ اول هماهنگ نیست؛ تاریخ‌ها را بررسی کن.");
-    const readAmount=id=>{const el=$("#"+id);return el?evalAmt(el.value):0;},
+    const readAmount=fieldId=>{const el=$("#"+fieldId);return el?evalAmt(el.value):0;},
       amount=readAmount("cm-amount"),
       principal=readAmount("cm-principal-"+(method==="annuity"?"annuity":method==="flat2400"?"flat":"equal")),
       annualRate=readAmount("cm-rate-"+(method==="annuity"?"annuity":method==="flat2400"?"flat":"equal")),
