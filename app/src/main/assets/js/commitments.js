@@ -226,12 +226,14 @@ function commitmentGroupOpen(id) {
   const first=rows[0], paid=rows.filter(x=>x.status==="done").length, open=rows.filter(x=>x.status==="open"),
     amountPaid=rnd(rows.filter(x=>x.status==="done").reduce((n,x)=>n+x.amount,0)),
     pct=Math.round(paid/rows.length*100);
+  const interestTotal=rnd(rows.reduce((n,x)=>n+(x.interestPart||0),0)), principal=first.principal||0;
   let h='<div class="installment-detail-summary"><div class="goal-detail-amount"><b>'+esc(money(amountPaid,first.currency))+
     '</b><span>پرداخت‌شده از '+esc(money(rnd(rows.reduce((n,x)=>n+x.amount,0)),first.currency))+'</span></div>'+
     '<div class="goal-progress"><i style="width:'+pct+'%"></i></div><div class="goal-detail-meta"><span>'+percent(pct)+
     '</span><span>'+commitmentCountLabel(open.length)+' قسط باقی‌مانده</span></div><div class="muted small">'+
-    'شروع: '+dayLabel(rows[0].due)+' · پایان: '+dayLabel(rows[rows.length-1].due)+'</div></div>'+
-    '<div class="sec">ریز اقساط</div><div class="list commit-list">'+rows.map(x=>commitmentRow(x)).join("")+'</div>';
+    'شروع: '+dayLabel(rows[0].due)+' · پایان: '+dayLabel(rows[rows.length-1].due)+'</div>'+
+    (first.scheduleMethod?'<div class="muted small">'+esc(commitmentMethodLabel(first.scheduleMethod))+' · اصل تسهیلات: '+esc(money(principal,first.currency))+' · مجموع سود محاسباتی: '+esc(money(interestTotal,first.currency))+'</div>':'')+
+    '</div><div class="sec">ریز اقساط</div><div class="list commit-list">'+rows.map(x=>commitmentRow(x)).join("")+'</div>';
   openSheet(first.title,h);
 }
 function commitmentLoanDueTotals(kind,start,end) {
@@ -345,7 +347,7 @@ function commitmentSave() {
   const old=id?commitment(id):null;
   if(type==="installment" && !old){
     const method=$("#cm-method").value, count=Math.max(1,Math.min(360,parseInt($("#cm-count").value,10)||1)),
-      principal=evalAmt($("#cm-principal").value), annualRate=Math.max(0,Number($("#cm-rate").value)||0), stepAmount=evalAmt($("#cm-step").value),
+      principal=evalAmt($("#cm-principal").value), annualRate=Math.max(0,evalAmt($("#cm-rate").value)||0), stepAmount=evalAmt($("#cm-step").value),
       plan=commitmentSchedulePlan(method,amount,principal,annualRate,count,stepAmount);
     if(!plan) return snack("اطلاعات روش محاسبه کامل یا معتبر نیست.");
     const groupId=newId(), common={kind:type,direction,title,person,currency,status:"open",note,scheduleMethod:method,principal:principal||0,annualRate,stepAmount:stepAmount||0};
