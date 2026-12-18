@@ -367,6 +367,20 @@ const ok = (c, m) => {
     (await page.textContent(".balbar .l")).trim() === "0 entries",
     "with no entries the bar says so: " + (await page.textContent(".balbar .l"))
   );
+  const tomanCaption = await page.evaluate(() => {
+    const previous = LOC.ui;
+    LOC.ui = "fa";
+    document.documentElement.lang = "fa";
+    S.settings.cur = "IRT";
+    S.accounts = [{ id: "iran", name: "حساب", type: "bank", currency: "IRT", opening: 123456 }];
+    render();
+    const label = document.querySelector(".balbar .bcap").textContent.trim();
+    LOC.ui = previous;
+    document.documentElement.lang = previous;
+    return label;
+  });
+  ok(tomanCaption.includes("تومان") && !tomanCaption.includes("IRT"),
+    "the Persian home balance caption says تومان instead of the internal IRT code: " + tomanCaption);
 
   /* ---- the Charges label (docs/specs/charges.md, Home): in the ring's top right corner, 6px under the account chips,
      outside the donut, clear of every tile; where a tile reaches into the corner (a few big tiles, large text), on a
