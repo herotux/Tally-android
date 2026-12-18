@@ -221,6 +221,9 @@ document.addEventListener(
       case "commitment-open":
         commitmentOpen(v);
         break;
+      case "commitment-task":
+        plannerCommitmentTask(v);
+        break;
       case "commitment-group":
         commitmentGroupOpen(v);
         break;
