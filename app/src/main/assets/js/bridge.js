@@ -65,6 +65,17 @@ function syncWidget() {
       zero: money(0, cur),
     };
   }
+  // Planner widget uses the same saved notebook. Never expose task/event titles while the app is locked or private.
+  const hidePlannerDetails = LOCK.on || privateOut();
+  const items = hidePlannerDetails ? [] : [
+    ...(S.tasks || []).filter(x => x.status === "open" && x.due).map(x => ({
+      date: x.due, title: x.title, when: dayLabel(x.due) + (x.time ? " · " + x.time : ""), kind: "task"
+    })),
+    ...(S.events || []).filter(x => x.status === "open" && x.date).map(x => ({
+      date: x.date, title: x.title, when: dayLabel(x.date) + (x.time ? " · " + x.time : ""), kind: "event"
+    }))
+  ].sort((a, b) => cmpDay(a.date, b.date)).slice(0, 3);
+  o.items = items;
   const j = JSON.stringify(o);
   if (j === lastWidget) return;
   lastWidget = j;
@@ -588,6 +599,18 @@ function openFromNative(s) {
     render();
     const el = $(k === "check" ? "#app .check" : "#bk");
     if (el) el.scrollIntoView({ block: "center" });
+    return;
+  }
+  if (k === "planner") {
+    applyNativeActions();
+    keepPermsUp();
+    BACKTO = null;
+    closeSheet();
+    V.screen = "planner";
+    PLANNER_TAB = "today";
+    render();
+    if (id === "task") plannerForm();
+    else if (id === "event") plannerEventForm();
     return;
   }
   if (k !== "loan" || !loan(id)) return;
