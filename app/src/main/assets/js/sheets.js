@@ -340,7 +340,7 @@ function txSheet(id, type, catId, draft) {
   let list = inc ? inCats() : outCats();
   if (k && !list.includes(k)) list = list.concat([k]);
   const payee = (d ? d.payee : t ? t.payee : "") || "";
-  const tags = (d ? d.tags : t ? t.tags : []) || [];
+  const tags = (d ? (Array.isArray(d.tags) ? d.tags : String(d.tags || "").split(/[\\s,،]+/).map(x => x.replace(/^#+/, "")).filter(Boolean)) : t ? t.tags : []) || [];
   let h = "";
   h +=
     /* the picked category and who was paid, side by side (the box wraps below when the row is too narrow) */
