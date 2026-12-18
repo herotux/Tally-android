@@ -37,6 +37,7 @@ function exportCsv() {
       "to_currency",
       "person",
       "payee", // last, so files read by column position keep their columns
+      "hashtags",
     ].join(","),
   ];
   [...S.txns].sort(byOldest).forEach(t => {
@@ -76,6 +77,7 @@ function exportCsv() {
         to ? to.currency : "",
         q(l ? l.person : ""),
         q(t.payee || ""),
+        q((t.tags || []).map(x => "#" + x).join(" ")),
       ].join(",")
     );
     /* a draw's amount on top moves no money: a line of its own after the draw */
