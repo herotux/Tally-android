@@ -354,6 +354,7 @@ function commitmentForm(kind, id) {
         '<p class="hint">اقساطی که قبلاً پرداخت‌شده علامت‌گذاری می‌شوند؛ برای آن‌ها تراکنش یا برداشت ساختگی از حساب ایجاد نمی‌شود.</p>';
     }
   }
+  if(type==="installment"&&grouped) h += '<div class="lbl">نشان و لوگوی وام</div>' + emblemEditor({i:F.i,e:F.e,c:F.col,logo:(BANK_BY_ID[F.bankLogoId]||{}).logo}) + commitmentBankLogoPicker();
   if(type==="check") h += '<label class="field"><span>' + TH("commitments.dueDate") + "</span>" + dateField("cm-due",x.due) + "</label>" +
     '<div class="row" style="gap:10px"><label class="field"><span>' + TH("commitments.checkNo") + '</span><input id="cm-checkno" maxlength="40" value="' + esc(x.checkNo||"") + '"></label><label class="field"><span>' + TH("commitments.bank") + '</span><input id="cm-bank" maxlength="40" value="' + esc(x.bank||"") + '"></label></div>';
   h += '<label class="field"><span>' + TH("common.note") + '</span><input id="cm-note" maxlength="240" value="' + esc(x.note||"") + '"></label><div class="gap"></div><button class="btn" data-act="commitment-save">' + ic("check") + TH(old?"common.save":"common.add") + "</button>";
@@ -419,10 +420,11 @@ function commitmentSave() {
     due=type==="check"?$("#cm-due").dataset.v:old.due;
   if(!(amount>0)) return snack(T("commitments.needAmount"));
   if(!due) return snack(T("commitments.needDate"));
-  const common={kind:type,direction,title,person,amount,currency,due,status:"open",note};
+  const common={kind:type,direction,title,person,amount,currency,due,status:"open",note,
+    ...(type==="installment"?{icon:F.i||"event",iconEmoji:F.e||"",iconColor:F.cSet?F.col:"",bankLogoId:F.bankLogoId||""}:{})};
   if(type==="check") Object.assign(common,{checkNo:$("#cm-checkno").value.trim(),bank:$("#cm-bank").value.trim()});
   const item=old?{...old,...common,id:old.id}:{...common,id:newId()};
-  closeSheet(); withUndo(T(id?"common.saved":"commitments.added"),()=>{if(old){const at=S.commitments.findIndex(c=>c.id===id);if(at>=0)S.commitments[at]=item;}else S.commitments.push(item);});
+  closeSheet(); withUndo(T(id?"common.saved":"commitments.added"),()=>{if(old){const at=S.commitments.findIndex(c=>c.id===id);if(at>=0)S.commitments[at]=item;if(old.groupId){const logo={icon:item.icon,iconEmoji:item.iconEmoji,iconColor:item.iconColor,bankLogoId:item.bankLogoId};S.commitments.forEach(row=>{if(row.groupId===old.groupId)Object.assign(row,logo);});}}else S.commitments.push(item);});
 }
 function commitmentOpen(id) {
   const x = commitment(id);
