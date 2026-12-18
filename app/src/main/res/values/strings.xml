@@ -80,4 +80,17 @@
     <string name="lock_prompt">Unlock Tally</string>
     <string name="lock_prompt_change">Confirm it’s you</string>
     <string name="lock_prompt_how">Fingerprint, face or your screen lock</string>
+    <string name="pw_name">Tally · Planner</string>
+    <string name="pw_desc">Upcoming tasks and events with quick task and reminder actions</string>
+    <string name="pw_title">Daily planner</string>
+    <string name="pw_empty">No upcoming tasks or events</string>
+    <string name="pw_task">New task</string>
+    <string name="pw_event">New reminder</string>
+    <string name="aw_name">Tally · Shortcuts</string>
+    <string name="aw_desc">Quick access to expense, income, transfer, task and reminder</string>
+    <string name="aw_expense">Expense</string>
+    <string name="aw_income">Income</string>
+    <string name="aw_transfer">Transfer</string>
+    <string name="aw_task">Add task</string>
+    <string name="aw_event">Reminder</string>
 </resources>
