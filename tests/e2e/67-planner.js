@@ -65,6 +65,21 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   ok(financeLayout.overview && financeLayout.period && financeLayout.kpis === 4 &&
     financeLayout.shortcuts === 4 && financeLayout.upcoming && financeLayout.navCount === 4,
     "financial plan dashboard shows period-scoped KPIs, four management shortcuts and upcoming items: " + JSON.stringify(financeLayout));
+  const reportStates = await page.evaluate(() => {
+    const trend = reportTrendChart([{label:"Today",in:0,out:450}], "USD");
+    const breakdown = reportDonut([["food",450]], 450);
+    const tabs = document.querySelector(".planner-tabs");
+    return {
+      oneDay: trend.includes("report-single-day"),
+      oneCategory: breakdown.includes("report-single-category") && !breakdown.includes("report-donut-wrap"),
+      tabOverflow: tabs ? getComputedStyle(tabs).overflowX : "missing",
+      tabWrap: tabs ? getComputedStyle(tabs).flexWrap : "missing",
+    };
+  });
+  ok(reportStates.oneDay, "single-day reports use readable income/expense metrics instead of overlapping chart points");
+  ok(reportStates.oneCategory, "single-category expense reports use a compact breakdown instead of an oversized donut");
+  ok(reportStates.tabOverflow === "auto" && reportStates.tabWrap === "nowrap",
+    "planner tabs remain a single horizontally scrollable RTL row: " + JSON.stringify(reportStates));
   await page.evaluate(() => { V.screen = "planner"; render(); });
   await page.click('[data-act="planner-new"]');
   const selectStyle = await page.evaluate(() => [...document.querySelectorAll(".planner-form select")].map(x => ({
