@@ -879,7 +879,7 @@ function balBar(b, n) {
   const cs = currencies().sort(mainFirst),
     say = cs.map(c => hideFig(money(balanceIn(c, b), c))),
     one = cs.length < 2,
-    cap = one ? T("home.totalIn", { cur: cs[0] }) : T("home.total"),
+    cap = one ? T("home.totalIn", { cur: LOC.ui === "fa" && cs[0] === "IRT" ? "تومان" : cs[0] }) : T("home.total"),
     entries = T("home.entries", { count: n }),
     line = (c, i) =>
       '<span class="bcl">' +
