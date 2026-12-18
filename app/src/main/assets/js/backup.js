@@ -58,6 +58,7 @@ function exportCsv() {
         "",
         q(l ? l.person : ""),
         q(""),
+        q((t.tags || []).map(x => "#" + x).join(" ")),
       ].join(",");
     lines.push(
       [
