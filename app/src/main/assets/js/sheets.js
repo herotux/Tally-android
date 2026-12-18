@@ -340,6 +340,7 @@ function txSheet(id, type, catId, draft) {
   let list = inc ? inCats() : outCats();
   if (k && !list.includes(k)) list = list.concat([k]);
   const payee = (d ? d.payee : t ? t.payee : "") || "";
+  const tags = (d ? d.tags : t ? t.tags : []) || [];
   let h = "";
   h +=
     /* the picked category and who was paid, side by side (the box wraps below when the row is too narrow) */
@@ -393,6 +394,7 @@ function txSheet(id, type, catId, draft) {
       now: d ? d.now : !t,
     }) +
     "</div></div>" +
+    '<label class="field tx-tags-field"><span>هشتگ‌ها</span><input id="f-tags" maxlength="180" value="' + esc(tags.map(x => "#" + x).join(" ")) + '" placeholder="#خانه #سفر #خرید" list="tx-tag-suggestions"><datalist id="tx-tag-suggestions">' + [...new Set(S.txns.flatMap(x => x.tags || []))].slice(0, 80).map(x => '<option value="#' + esc(x) + '">').join("") + "</datalist><small>برای جدا کردن هشتگ‌ها از فاصله استفاده کن.</small></label>' +
     FIXOPT_BOX;
   h +=
     '<div class="gap"></div><div class="gap"></div><button class="btn" data-act="tx-save">' +
@@ -2082,7 +2084,8 @@ function saveTx() {
     S.accounts.push(bankAccount);
     F.account = bankAccount.id;
   }
-  const t = { type: F.type, amount: amt, account: F.account, cat: F.cat, date: v.date, note: (v.note || "").trim() },
+  const t = { type: F.type, amount: amt, account: F.account, cat: F.cat, date: v.date, note: (v.note || "").trim(),
+    tags: [...new Set(($("#f-tags")?.value || "").split(/[\s,،]+/).map(x => x.trim().replace(/^#+/, "")).filter(x => /^[\p{L}\p{N}_-]{1,32}$/u.test(x)))].slice(0, 12) },
     payee = (v.payee || "").trim(); // the box takes 40 characters; a longer one (an old backup) stays as written
   if (payee) t.payee = payee;
   const id = F.id,
