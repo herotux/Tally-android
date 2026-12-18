@@ -5596,19 +5596,6 @@ body.rail .nav .in {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.account-card-menu {
-  display: grid;
-  flex: 0 0 30px;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border: 1px solid rgba(255,255,255,.22);
-  border-radius: 50%;
-  color: #fff;
-  font-size: 1.1rem;
-  line-height: 1;
-  letter-spacing: 1px;
-}
 .account-card-name {
   overflow: hidden;
   color: #fff;
