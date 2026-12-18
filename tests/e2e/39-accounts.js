@@ -32,6 +32,7 @@ const ok = (c, m) => {
       const add = (id, name, type, c) =>
         S.accounts.push({ id, name, type, currency: "USD", opening: 500, archived: false, ...(c ? { c } : {}) });
       add("b", "Bank", "bank");
+      Object.assign(S.accounts[S.accounts.length - 1], { bankId: "mellat", bankCardLast4: "1234", bankIbanLast4: "9876" });
       add("k", "Card", "card");
       add("c", "Cash", "cash");
       const t = (id, type, account, extra) =>
@@ -119,6 +120,7 @@ const ok = (c, m) => {
       const add = (id, name, type) =>
         S.accounts.push({ id, name, type, currency: "USD", opening: 100, archived: false });
       add("b", "Bank", "bank");
+      Object.assign(S.accounts[S.accounts.length - 1], { bankId: "mellat", bankCardLast4: "1234", bankIbanLast4: "9876" });
       add("k", "Card", "card");
       add("c", "Cash", "cash");
       add("s", "Savings", "savings");
@@ -145,6 +147,17 @@ const ok = (c, m) => {
       save();
       V.screen = "assets";
       render();
+      const cards = [...document.querySelectorAll(".account-carousel .account-card")];
+      ok(cards.length === 3, "Assets shows active accounts as horizontally scrollable bank cards");
+      ok(
+        cards.some(card => card.textContent.includes("1234")) && !document.querySelector(".account-carousel .bank-list-identifiers") &&
+          !document.querySelector(".account-carousel").textContent.includes("9876"),
+        "bank cards show only masked card digits and never show Sheba/account identifiers"
+      );
+      ok(
+        getComputedStyle(document.querySelector(".account-carousel")).scrollSnapType.includes("x"),
+        "account cards use horizontal scroll snapping"
+      );
     });
     const cdp = await ctx.newCDPSession(page);
     const T = (type, x, y) =>
