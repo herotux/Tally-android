@@ -17,7 +17,7 @@ function blank() {
        and drops what it doesn't know: saved again there, the file comes back without onTop, a purchase's charge as a
        plain expense in its category, a lend's transfer charge as a second draw, with Fees and every entry shown; every
        balance (and what is owed, apart from onTop) stays right. */
-    v: 9,
+    v: 12,
     settings: {
       /* the main currency, chosen when the notebook starts ("" until then); weeks start on Monday (0 = Sunday) and
          times show as 24-hour (ISO 8601) until changed in Settings → Region */
@@ -48,6 +48,11 @@ function blank() {
     loans: [],
     assets: [],
     commitments: [],
+    financialGoals: [],
+    goalMoves: [],
+    tasks: [],
+    habits: [],
+    events: [],
   };
 }
 /* a note Tally wrote itself on a balance fix or a fee, in any language: never one the user typed. 1.4.1 and earlier
@@ -490,6 +495,95 @@ function migrate(o) {
       ...(str(x.txnId) ? { txnId: sid(x.txnId) } : {}),
     }));
   uniq(s.commitments);
+  /* v11: private virtual savings envelopes. These are earmarks, never ledger transactions or account movements. */
+  s.financialGoals = (Array.isArray(o.financialGoals) ? o.financialGoals : [])
+    .filter(g => g && g.id && str(g.name).trim() && okNum(g.target) && +g.target > 0)
+    .map(g => ({
+      id: sid(g.id),
+      name: str(g.name).trim().slice(0, 60),
+      target: rnd(+g.target),
+      currency: curOf(g.currency),
+      status: ["active", "paused", "completed"].includes(g.status) ? g.status : "active",
+      priority: Number.isInteger(g.priority) && g.priority >= 1 && g.priority <= 5 ? g.priority : 3,
+      ...(g.monthlyFixed != null && okNum(g.monthlyFixed) && +g.monthlyFixed > 0 ? { monthlyFixed: rnd(+g.monthlyFixed) } : {}),
+      ...(g.incomePercent != null && okNum(g.incomePercent) && +g.incomePercent > 0 && +g.incomePercent <= 100
+        ? { incomePercent: rnd(+g.incomePercent) } : {}),
+      ...(isDay(g.targetDate) ? { targetDate: day(g.targetDate) } : {}),
+      ...(str(g.wish) ? { wish: str(g.wish).slice(0, 300) } : {}),
+      ...(str(g.outcome) ? { outcome: str(g.outcome).slice(0, 300) } : {}),
+      ...(str(g.obstacle) ? { obstacle: str(g.obstacle).slice(0, 300) } : {}),
+      ...(str(g.ifThen) ? { ifThen: str(g.ifThen).slice(0, 300) } : {}),
+      createdAt: stamp(g.createdAt) || Date.now(),
+      updatedAt: stamp(g.updatedAt) || stamp(g.createdAt) || Date.now(),
+    }));
+  uniq(s.financialGoals);
+  const goalIds = new Set(s.financialGoals.map(g => g.id)),
+    goalBalances = new Map();
+  s.goalMoves = (Array.isArray(o.goalMoves) ? o.goalMoves : [])
+    .filter(m => m && m.id && goalIds.has(sid(m.goalId)) && isDay(m.date) &&
+      okNum(m.amount) && +m.amount > 0 && ["add", "release"].includes(m.direction))
+    .map(m => ({
+      id: sid(m.id),
+      goalId: sid(m.goalId),
+      direction: m.direction,
+      amount: rnd(+m.amount),
+      date: day(m.date),
+      ts: stamp(m.ts) || 0,
+      note: str(m.note).slice(0, 120),
+    }))
+    .sort((a, b) => cmpDay(a.date, b.date) || a.ts - b.ts)
+    .filter(m => {
+      const before = goalBalances.get(m.goalId) || 0;
+      if (m.direction === "release" && m.amount > before) return false;
+      goalBalances.set(m.goalId, rnd(before + (m.direction === "add" ? m.amount : -m.amount)));
+      return true;
+    });
+  uniq(s.goalMoves);
+  /* v12: tasks, events and habit logs; links are references only and never alter financial records. */
+  const goalIdsForTasks = new Set(s.financialGoals.map(g => g.id)),
+    commitmentIdsForTasks = new Set(s.commitments.map(x => x.id)),
+    loanIdsForTasks = new Set(s.loans.map(x => x.id));
+  s.tasks = (Array.isArray(o.tasks) ? o.tasks : [])
+    .filter(x => x && x.id && str(x.title).trim())
+    .map(x => {
+      const linkType = x.linkType === "goal" && goalIdsForTasks.has(sid(x.linkId)) ? "goal"
+        : x.linkType === "commitment" && commitmentIdsForTasks.has(sid(x.linkId)) ? "commitment"
+          : x.linkType === "loan" && loanIdsForTasks.has(sid(x.linkId)) ? "loan" : "";
+      const item = {
+        id: sid(x.id), title: str(x.title).trim().slice(0, 100), note: str(x.note).slice(0, 500),
+        status: ["open", "done", "cancelled"].includes(x.status) ? x.status : "open",
+        priority: Number.isInteger(x.priority) && x.priority >= 1 && x.priority <= 3 ? x.priority : 2,
+        time: typeof x.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.time) ? x.time : "09:00",
+        remind: x.remind === true, createdAt: stamp(x.createdAt) || Date.now(),
+        updatedAt: stamp(x.updatedAt) || stamp(x.createdAt) || Date.now(),
+      };
+      if (isDay(x.due)) item.due = day(x.due);
+      if (linkType) { item.linkType = linkType; item.linkId = sid(x.linkId); }
+      if (!item.due) item.remind = false;
+      return item;
+    });
+  uniq(s.tasks);
+  s.habits = (Array.isArray(o.habits) ? o.habits : [])
+    .filter(x => x && x.id && str(x.title).trim())
+    .map(x => ({
+      id: sid(x.id), title: str(x.title).trim().slice(0, 70),
+      targetPerWeek: Number.isInteger(x.targetPerWeek) && x.targetPerWeek >= 1 && x.targetPerWeek <= 7 ? x.targetPerWeek : 5,
+      status: x.status === "paused" ? "paused" : "active",
+      logs: [...new Set((Array.isArray(x.logs) ? x.logs : []).filter(isDay).map(day))].sort().slice(-730),
+      createdAt: stamp(x.createdAt) || Date.now(), updatedAt: stamp(x.updatedAt) || stamp(x.createdAt) || Date.now(),
+    }));
+  uniq(s.habits);
+  s.events = (Array.isArray(o.events) ? o.events : [])
+    .filter(x => x && x.id && str(x.title).trim() && isDay(x.date))
+    .map(x => ({
+      id: sid(x.id), title: str(x.title).trim().slice(0, 100), note: str(x.note).slice(0, 500),
+      date: day(x.date), time: typeof x.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.time) ? x.time : "09:00",
+      remind: x.remind === true, status: ["open", "done", "cancelled"].includes(x.status) ? x.status : "open",
+      ...(x.linkType === "commitment" && commitmentIdsForTasks.has(sid(x.linkId)) ? { linkType: "commitment", linkId: sid(x.linkId) } : {}),
+      ...(x.linkType === "loan" && loanIdsForTasks.has(sid(x.linkId)) ? { linkType: "loan", linkId: sid(x.linkId) } : {}),
+      createdAt: stamp(x.createdAt) || Date.now(), updatedAt: stamp(x.updatedAt) || stamp(x.createdAt) || Date.now(),
+    }));
+  uniq(s.events);
   return s;
 }
 let S = blank();
@@ -934,6 +1028,8 @@ function withUndo(msg, change, fx, after) {
       assets: copy(S.assets),
       cats: copy(S.cats),
       commitments: copy(S.commitments || []),
+      financialGoals: copy(S.financialGoals || []),
+      goalMoves: copy(S.goalMoves || []),
     },
     row = fx && fx.row,
     drawn = () => !!$("#app").querySelector('.tx.en[data-v="' + CSS.escape(row) + '"]'),

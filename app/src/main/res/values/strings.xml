@@ -18,6 +18,10 @@
     <string name="ch_nudge">Evening nudge</string>
     <string name="ch_check">Balance check</string>
     <string name="ch_dues">Due days</string>
+    <string name="ch_tasks">Tasks</string>
+    <string name="n_task_title">Task reminder</string>
+    <string name="n_task_due">It is time for this task.</string>
+    <string name="pub_tasks">Task reminder</string>
     <string name="ch_backup">Backup problems</string>
     <string name="n_nudge_title">Nothing written in Tally today</string>
     <string name="n_nudge_text">Take a minute to note what you spent</string>

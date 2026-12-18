@@ -62,6 +62,7 @@ document.addEventListener(
     if (!el.closest(".calc, .wheel")) buzz("tap");
     switch (act) {
       case "home":
+        V.commitSection = "";
         V.screen = "home";
         render();
         scrollTo(0, 0);
@@ -93,6 +94,7 @@ document.addEventListener(
         rejectBankDraft(v);
         break;
       case "tab":
+        V.commitSection = "";
         V.screen = v;
         FLIP = v;
         render();
@@ -101,6 +103,48 @@ document.addEventListener(
       case "toggle-cleared":
         V.showCleared = !V.showCleared;
         render();
+        break;
+      case "goal-new":
+        goalForm();
+        break;
+      case "goal-save":
+        goalSave();
+        break;
+      case "goal-open":
+        goalOpen(v);
+        break;
+      case "goal-add":
+        goalMoveForm(v, "add");
+        break;
+      case "goal-release":
+        goalMoveForm(v, "release");
+        break;
+      case "goal-move-save":
+        goalMoveSave();
+        break;
+      case "goal-edit":
+        goalForm(v);
+        break;
+      case "goal-toggle": {
+        const g = goalById(v);
+        if (g) goalStatus(v, g.status === "paused" ? "active" : "paused");
+        break;
+      }
+      case "goal-complete":
+        goalStatus(v, "completed");
+        break;
+      case "goal-delete":
+        goalDelete(v);
+        break;
+      case "commitment-section":
+        V.commitSection = v;
+        render();
+        scrollTo(0, 0);
+        break;
+      case "commitment-back":
+        V.commitSection = "";
+        render();
+        scrollTo(0, 0);
         break;
       case "commitment-period":
         periodDialog({ ...(V.commitPeriod || { period: "month", anchor: today() }), commitment: true });
@@ -111,11 +155,74 @@ document.addEventListener(
       case "commitment-new":
         commitmentForm(v);
         break;
+      case "planner-tab":
+        PLANNER_TAB = v;
+        render();
+        scrollTo(0, 0);
+        break;
+      case "planner-new":
+        plannerForm();
+        break;
+      case "planner-edit":
+        plannerForm(v);
+        break;
+      case "planner-save":
+        plannerSave();
+        break;
+      case "planner-toggle":
+        plannerToggle(v);
+        break;
+      case "planner-delete":
+        plannerDelete(v);
+        break;
+      case "planner-event-new":
+        plannerEventForm();
+        break;
+      case "planner-event-edit":
+        plannerEventForm(v);
+        break;
+      case "planner-event-save":
+        plannerEventSave();
+        break;
+      case "planner-event-toggle":
+        plannerEventToggle(v);
+        break;
+      case "planner-event-delete":
+        plannerEventDelete(v);
+        break;
+      case "habit-new":
+        habitForm();
+        break;
+      case "habit-edit":
+        habitForm(v);
+        break;
+      case "habit-save":
+        habitSave();
+        break;
+      case "habit-check":
+        habitCheck(v, el.dataset.day || today());
+        break;
+      case "habit-pause":
+        habitPause(v);
+        closeSheet();
+        break;
+      case "habit-delete":
+        habitDelete(v);
+        break;
+      case "goal-woop":
+        goalWoopForm(v);
+        break;
+      case "woop-save":
+        goalWoopSave();
+        break;
       case "commitment-save":
         commitmentSave();
         break;
       case "commitment-open":
         commitmentOpen(v);
+        break;
+      case "commitment-group":
+        commitmentGroupOpen(v);
         break;
       case "commitment-edit":
         commitmentForm("", v);

@@ -49,7 +49,7 @@ public class ReminderReceiver extends BroadcastReceiver {
     static final String A_EXTEND = "app.tally.expenses.EXTEND";
     private static final String PREFS = "tally_reminders";
     /** Channels: loan due days keep the original id (and whatever the user set for it). */
-    static final String CH_DUES = "reminders", CH_NUDGE = "nudge", CH_CHECK = "check", CH_BACKUP = "backup";
+    static final String CH_DUES = "reminders", CH_NUDGE = "nudge", CH_CHECK = "check", CH_BACKUP = "backup", CH_TASKS = "tasks";
     private static final int DAILY_ID = 1, CHECK_ID = 2;
     /** The config (plus exact-alarm ability) this process last armed: an unchanged sync re-arms nothing. In memory
      *  only, so the first sync after a force-stop or reboot (when Android has dropped the alarms) always re-arms. */
@@ -193,10 +193,29 @@ public class ReminderReceiver extends BroadcastReceiver {
             String id = d.optString("id"), date = dueDate(p, d, t, past);
             Calendar c = parse(date);
             if (id.isEmpty() || c == null) continue;
+            boolean task = d.optBoolean("task");
             boolean monthly = d.has("monthly");
             String shown = p.getString("shown:" + id, ""), month = p.getString("month:" + id, "");
+            if (task && (!d.optBoolean("on") || !"open".equals(d.optString("status")) || date.isEmpty())) continue;
+            if (task && t.equals(shown)) {
+                keep.add("shown:" + id);
+                continue;
+            }
             long when;
-            if (monthly && MonthlyDue.missed(t, shown, month)) {
+            if (task) {
+                if (date.compareTo(t) < 0) {
+                    when = now + 60_000;
+                } else {
+                    String[] hm = d.optString("time", "09:00").split(":");
+                    int h = hm.length > 0 ? parseInt(hm[0], 9) : 9, m = hm.length > 1 ? parseInt(hm[1], 0) : 0;
+                    c.set(Calendar.HOUR_OF_DAY, Math.max(0, Math.min(23, h)));
+                    c.set(Calendar.MINUTE, Math.max(0, Math.min(59, m)));
+                    c.set(Calendar.SECOND, 0);
+                    c.set(Calendar.MILLISECOND, 0);
+                    when = c.getTimeInMillis();
+                    if (when <= now) when = now + 60_000;
+                }
+            } else if (monthly && MonthlyDue.missed(t, shown, month)) {
                 // its day passed while the phone was off: now, not at the set time or next month; a catch-up already
                 // waiting keeps its time, so syncs meanwhile (entries a few seconds apart) don't keep pushing it back
                 long was = p.getLong("soon:" + id, 0);
@@ -263,6 +282,15 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     /** quiet: re-writes one already on screen (new amount, total or date), without a sound or a "shown" mark. */
     private static void showDue(Context ctx, JSONObject d, boolean quiet) {
+        if (d.optBoolean("task")) {
+            String title = d.optString("title", ctx.getString(R.string.n_task_title));
+            String note = d.optString("note");
+            if (note.isEmpty()) note = ctx.getString(R.string.n_task_due);
+            int id = code(ctx, d.optString("id"));
+            show(ctx, CH_TASKS, id, title, note, openApp(ctx, null, id), null, quiet);
+            if (!quiet) prefs(ctx).edit().putString("shown:" + d.optString("id"), today()).apply();
+            return;
+        }
         if (nextCame(d, today())) joinNext(d);
         String id = d.optString("id"), date = d.optString("date"), who = d.optString("who"), amount = d.optString("amount");
         String total = d.optString("total");
@@ -326,8 +354,11 @@ public class ReminderReceiver extends BroadcastReceiver {
         for (int i = 0; dues != null && i < dues.length(); i++) {
             JSONObject d = dues.optJSONObject(i);
             String id = d == null ? "" : d.optString("id");
-            // not due (any more); a monthly one still on screen applies until the loan is paid or gets a payback day
-            if (id.isEmpty() || (!d.has("monthly") && d.optString("date").compareTo(t) > 0)) continue;
+            boolean task = d != null && d.optBoolean("task");
+            // Completed, disabled or future tasks no longer own an active notification.
+            if (id.isEmpty() || (task && (!d.optBoolean("on") || !"open".equals(d.optString("status"))
+                    || d.optString("date").compareTo(t) > 0))
+                    || (!task && !d.has("monthly") && d.optString("date").compareTo(t) > 0)) continue;
             due.add(code(ctx, id));
             if (up.contains(code(ctx, id))) showDue(ctx, d, true);
         }
@@ -354,6 +385,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 new NotificationChannel(CH_NUDGE, ctx.getString(R.string.ch_nudge), imp),
                 new NotificationChannel(CH_CHECK, ctx.getString(R.string.ch_check), imp),
                 new NotificationChannel(CH_DUES, ctx.getString(R.string.ch_dues), imp),
+                new NotificationChannel(CH_TASKS, ctx.getString(R.string.ch_tasks), imp),
                 new NotificationChannel(CH_BACKUP, ctx.getString(R.string.ch_backup), imp)));
     }
 
@@ -387,6 +419,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         switch (channel) {
             case CH_CHECK: return ctx.getString(R.string.pub_check);
             case CH_DUES: return ctx.getString(R.string.pub_dues);
+            case CH_TASKS: return ctx.getString(R.string.pub_tasks);
             case CH_BACKUP: return ctx.getString(R.string.pub_backup);
             default: return ctx.getString(R.string.pub_nudge);
         }
@@ -502,6 +535,10 @@ public class ReminderReceiver extends BroadcastReceiver {
         try { m.put(id, c); } catch (JSONException ignored) { }
         p.edit().putString("codes", m.toString()).apply();
         return c;
+    }
+
+    private static int parseInt(String value, int fallback) {
+        try { return Integer.parseInt(value); } catch (NumberFormatException e) { return fallback; }
     }
 
     private static SharedPreferences prefs(Context ctx) { return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
