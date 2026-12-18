@@ -457,9 +457,9 @@ function commitmentOpen(id) {
   if (x.status === "open") primary += '<button class="btn" data-act="commitment-settle" data-v="' + esc(x.id) + '">' +
     ic("check") + TH(x.direction === "pay" ? "commitments.markPaid" : "commitments.markReceived") + "</button>";
   if (x.status === "returned") primary += '<button class="btn tonal" data-act="commitment-reopen" data-v="' + esc(x.id) + '">' +
-    ic("refresh") + TH("commitments.reopen") + "</button>";
+    ic("check") + TH("commitments.reopen") + "</button>";
   if (x.kind === "check" && x.direction === "receive" && x.status === "open") primary +=
-    '<button class="btn tonal" data-act="commitment-return" data-v="' + esc(x.id) + '">' + ic("undo") + TH("commitments.markReturned") + "</button>";
+    '<button class="btn tonal" data-act="commitment-return" data-v="' + esc(x.id) + '">' + ic("check") + TH("commitments.markReturned") + "</button>";
   if (primary) h += '<div class="commitment-detail-actions"><div class="commitment-detail-primary">' + primary + "</div>";
   if (x.status !== "done" && x.status !== "cancelled") {
     h += '<div class="commitment-detail-management"><button class="btn text" data-act="commitment-edit" data-v="' +
