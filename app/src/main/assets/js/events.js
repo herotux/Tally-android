@@ -850,6 +850,29 @@ document.addEventListener(
         if (f) f(v);
         break;
       }
+      case "acc-card-color-toggle":
+        if (F && F.kind === "accf") {
+          F.cardColorSet = !F.cardColorSet;
+          el.setAttribute("aria-pressed", String(F.cardColorSet));
+          el.querySelector("span").textContent = F.cardColorSet ? "استفاده از رنگ اختصاصی" : "استفاده از رنگ پیش‌فرض";
+          const palette = $("#f-card-color-swatches");
+          if (palette) palette.hidden = !F.cardColorSet;
+        }
+        break;
+      case "acc-card-color":
+        if (F && F.kind === "accf" && /^#[0-9a-f]{6}$/i.test(v)) {
+          F.cardColor = v.toLowerCase();
+          F.cardColorSet = true;
+          setPressed("acc-card-color", F.cardColor);
+          const toggle = $('.account-card-color-toggle');
+          if (toggle) {
+            toggle.setAttribute("aria-pressed", "true");
+            toggle.querySelector("span").textContent = "استفاده از رنگ اختصاصی";
+          }
+          const palette = $("#f-card-color-swatches");
+          if (palette) palette.hidden = false;
+        }
+        break;
       case "acc-save":
         saveAccount();
         break;
