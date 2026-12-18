@@ -40,9 +40,19 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
     emptyCards: document.querySelectorAll(".planner-empty-card").length,
     actions: document.querySelectorAll(".planner-actions .btn").length,
   }));
-  ok(plannerLayout.summary && plannerLayout.tabs === 5 && plannerLayout.sections >= 3 &&
+  ok(plannerLayout.summary && plannerLayout.tabs === 6 && plannerLayout.sections >= 3 &&
     plannerLayout.emptyCards > 0 && plannerLayout.actions === 2,
     "planner overview has a compact summary, five tabs, grouped sections and actionable empty states: " + JSON.stringify(plannerLayout));
+  await page.click('[data-act="planner-tab"][data-v="calendar"]');
+  const calendarReady = await page.evaluate(() => ({
+    grid: !!document.querySelector(".planner-cal-grid"),
+    days: document.querySelectorAll(".planner-cal-day").length,
+    hasDue: !!document.querySelector('.planner-cal-day[data-v="' + today() + '"]'),
+  }));
+  ok(calendarReady.grid && calendarReady.days >= 28 && calendarReady.hasDue,
+    "financial calendar renders the Jalali/Gregorian month grid and selects today: " + JSON.stringify(calendarReady));
+  await page.click('[data-act="planner-calendar-day"][data-v="' + await page.evaluate(() => today()) + '"]');
+  ok(await page.locator(".planner-calendar-head").isVisible(), "calendar day selection keeps the calendar visible");
   await page.evaluate(() => { V.screen = "commitments"; V.commitSection = ""; render(); });
   const financeLayout = await page.evaluate(() => ({
     overview: !!document.querySelector(".finance-overview"),
