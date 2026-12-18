@@ -1379,7 +1379,7 @@ select {
   min-width: 0;
   min-height: 52px;
   padding: 0;
-  padding-inline: 14px 42px;
+  padding-inline: 14px;
   border: 1px solid var(--outline);
   border-radius: 12px;
   background: var(--surface);
@@ -1388,23 +1388,9 @@ select {
   line-height: 1.35;
   text-align: start;
   text-overflow: ellipsis;
-  appearance: none;
-  -webkit-appearance: none;
-}
-.field:has(> select) {
-  position: relative;
-}
-.field:has(> select)::after {
-  content: "";
-  position: absolute;
-  inset-inline-end: 18px;
-  bottom: 20px;
-  width: 8px;
-  height: 8px;
-  border-inline-end: 2px solid var(--on-surface-variant);
-  border-bottom: 2px solid var(--on-surface-variant);
-  transform: rotate(45deg);
-  pointer-events: none;
+  /* Keep the native Android indicator; :has() is not supported on every WebView Tally targets. */
+  appearance: auto;
+  -webkit-appearance: menulist;
 }
 select:focus {
   border: 2px solid var(--primary);
