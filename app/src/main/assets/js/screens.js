@@ -715,6 +715,29 @@ function accRow(a, b, owed) {
     "</span></button>"
   );
 }
+/* A bank-style card for the Assets carousel. Full card/IBAN/account numbers stay on the account detail screen. */
+function accountCard(a, b) {
+  const emb = accEmb(a),
+    bank = a.bankId && BANK_BY_ID[a.bankId],
+    bankName = bank ? bank.name : typeName(a.type),
+    cardLast4 = a.bankCardLast4 || (a.bankCardNumber ? String(a.bankCardNumber).slice(-4) : "");
+  return (
+    '<button class="tx account-card" type="button" data-act="acc-open" data-v="' + a.id +
+    '" data-drag="acc:' + a.id + '" style="--account-accent:' + emb.c + '" aria-label="' +
+    esc(a.name + "، " + bankName + "، " + money(b[a.id], a.currency)) + '">' +
+      '<span class="account-card-head">' +
+        emblem(emb, "account-card-emblem") +
+        '<span class="account-card-bank" dir="auto">' + esc(bankName) + '</span>' +
+        '<span class="account-card-menu" aria-hidden="true">···</span>' +
+      '</span>' +
+      '<span class="account-card-name" dir="auto">' + esc(a.name) + '</span>' +
+      '<span class="account-card-foot">' +
+        '<span class="account-card-number" dir="ltr">' + (cardLast4 ? '•••• ' + esc(cardLast4) : esc(a.currency)) + '</span>' +
+        '<span class="account-card-balance">' + figHTML(money(b[a.id], a.currency)) + '</span>' +
+      '</span>' +
+    '</button>'
+  );
+}
 /* drag targets: a list with data-zone, or (when that list is empty or collapsed) a drop box that only shows while
    dragging; icon: its icon's markup */
 const dropBox = (z, label, icon) =>
@@ -761,7 +784,8 @@ function assetsView() {
     TH("home.accounts") +
     "</div>" +
     (accs.length
-      ? zoneList("acc", accs.map(a => accRow(a, b)).join(""))
+      ? '<div class="list account-carousel" data-src="acc" aria-label="' + TH("home.accounts") + '">' +
+        accs.map(a => accountCard(a, b)).join("") + "</div>"
       : '<div class="empty">' + TH("assets.noAccounts") + "</div>") +
     dropBox("acc", T("assets.dropShow"), icUnarchive()) +
     '<button class="btn text" data-act="acc-form" style="margin-top:4px">' +
