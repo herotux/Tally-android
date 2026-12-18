@@ -309,6 +309,17 @@ function commitmentSchedulePlan(method, firstAmount, principal, annualRate, coun
   return rows;
 }
 const commitmentMethodLabel = method => ({ equal:"اقساط مساوی", manual:"برنامه دستی", stepDown:"پلکانی کاهشی سالانه", stepUp:"پلکانی افزایشی سالانه", annuity:"اقساط مساوی بانکی (آنیوتی)", flat2400:"سود ساده (فرمول ۲۴۰۰)", equalPrincipal:"اصل مساوی با سود مانده بدهی" }[method] || "اقساط مساوی");
+function commitmentMonthsBetween(first, last) {
+  if (!first || !last) return -1;
+  const a=commitmentMonthKey(first).split("-").map(Number), b=commitmentMonthKey(last).split("-").map(Number);
+  return (b[0]-a[0])*12+b[1]-a[1];
+}
+function commitmentMethodFieldsSync() {
+  const method=$("#cm-method")?.value;
+  document.querySelectorAll("[data-commitment-method]").forEach(el => { el.hidden=el.dataset.commitmentMethod!==method; });
+  const label=$("#cm-amount-label");
+  if(label) label.textContent=method==="equal"?"مبلغ هر قسط":method==="manual"?"مبلغ پیشنهادی قسط اول":method==="stepDown"||method==="stepUp"?"مبلغ قسط اول": "مبلغ قسط اول (اختیاری؛ از روش محاسبه استفاده می‌شود)";
+}
 function commitmentForm(kind, id) {
   const old = id ? commitment(id) : null;
   if (id && !old) return;
@@ -319,42 +330,90 @@ function commitmentForm(kind, id) {
   let h = '<label class="field"><span>' + TH("commitments.titleField") + '</span><input id="cm-title" maxlength="60" value="' + esc(x.title) + '" placeholder="' + TH(type==="check"?"commitments.checkExample":"commitments.installmentExample") + '"></label>' +
     '<label class="field"><span>' + TH("commitments.direction") + '</span><select id="cm-direction"><option value="pay"' + (x.direction==="pay"?" selected":"") + ">" + TH("commitments.pay") + '</option><option value="receive"' + (x.direction==="receive"?" selected":"") + ">" + TH("commitments.receive") + "</option></select></label>" +
     '<label class="field"><span>' + TH("commitments.person") + '</span><input id="cm-person" maxlength="60" value="' + esc(x.person) + '" placeholder="' + TH("commitments.personHint") + '"></label>' +
-    '<div class="row" style="gap:10px"><label class="field"><span>' + (type==="installment"?(grouped?"مبلغ این قسط":"مبلغ قسط ثابت یا قسط اول"):TH("common.amount")) + '</span><input id="cm-amount" inputmode="decimal" value="' + esc(x.amount===""?"":groupDigits(String(x.amount))) + '></label><label class="field"><span>' + TH("common.currency") + '</span><select id="cm-currency"' + (grouped?" disabled":"") + ">" + curOptions + "</select></label></div>" +
-    '<label class="field"><span>' + TH("commitments.dueDate") + "</span>" + dateField("cm-due",x.due) + "</label>";
+    '<div class="row" style="gap:10px"><label class="field"><span id="cm-amount-label">' + (type==="installment"?(grouped?"مبلغ این قسط":"مبلغ قسط اول"):TH("common.amount")) + '</span><input id="cm-amount" inputmode="decimal" value="' + esc(x.amount===""?"":groupDigits(String(x.amount))) + '"></label><label class="field"><span>' + TH("common.currency") + '</span><select id="cm-currency"' + (grouped?" disabled":"") + ">" + curOptions + "</select></label></div>";
   if(type==="installment"){
     if(!grouped){
-      const method=x.scheduleMethod||"equal";
+      const method=x.scheduleMethod||"equal", first=x.due||today(), count=Math.max(1,x.parts||12),
+        last=x.lastDue||commitmentNextDue(first,count-1);
       h += '<label class="field"><span>روش محاسبه اقساط</span><select id="cm-method">' +
         [["equal","اقساط مساوی با مبلغ ثابت"],["stepDown","پلکانی کاهشی سالانه"],["stepUp","پلکانی افزایشی سالانه"],["annuity","اقساط مساوی بانکی (آنیوتی)"],["flat2400","سود ساده (فرمول ۲۴۰۰)"],["equalPrincipal","اصل مساوی با سود مانده بدهی"],["manual","برنامه دستی؛ مبلغ هر قسط را بعداً ویرایش می‌کنم"]].map(([v,l])=>'<option value="' + v + '"' + (method===v?" selected":"") + ">" + l + "</option>").join("") + "</select></label>" +
-        '<label class="field"><span>اصل تسهیلات (برای روش‌های مبتنی بر سود)</span><input id="cm-principal" inputmode="decimal" value="' + (x.principal?esc(groupDigits(String(x.principal))):"") + '" placeholder="اختیاری برای اقساط مساوی و پلکانی"></label>' +
-        '<label class="field"><span>نرخ سالانه (درصد)</span><input id="cm-rate" inputmode="decimal" value="' + (x.annualRate!=null?esc(String(x.annualRate)):"") + '" placeholder="مثلاً ۱۸"></label>' +
-        '<label class="field"><span>تغییر مبلغ قسط در هر سال (برای روش پلکانی)</span><input id="cm-step" inputmode="decimal" value="' + (x.stepAmount?esc(groupDigits(String(x.stepAmount))):"") + '" placeholder="مثلاً ۸٬۵۷۱٬۶۴۰"></label>' +
-        '<p class="hint">در روش‌های آنیوتی، فرمول ۲۴۰۰ و اصل مساوی، مبلغ قسط از اصل تسهیلات و نرخ محاسبه می‌شود و مبلغ قسط واردشده نادیده گرفته می‌شود. در روش پلکانی، مبلغ قسط در هر ۱۲ ماه ثابت می‌ماند و از سال بعد به‌اندازه مبلغ بالا تغییر می‌کند. در روش دستی، پس از ساخت برنامه می‌توان مبلغ هر قسط را جداگانه ویرایش کرد.</p>';
+        '<div class="row" style="gap:10px"><label class="field"><span>تاریخ سررسید قسط اول</span>' + dateField("cm-first-date",first) + '</label><label class="field"><span>تاریخ سررسید قسط آخر</span>' + dateField("cm-last-date",last) + '</label></div>' +
+        '<p class="hint" id="cm-count-hint">تعداد اقساط از فاصلهٔ تاریخ اول تا آخر، ماهانه محاسبه می‌شود.</p>' +
+        '<div data-commitment-method="equal"><p class="hint">فقط مبلغ ثابت هر قسط را وارد کن.</p></div>' +
+        '<div data-commitment-method="stepDown" hidden><label class="field"><span>مبلغ کاهش قسط در هر سال</span><input id="cm-step-down" inputmode="decimal" value="' + (x.stepAmount?esc(groupDigits(String(x.stepAmount))):"") + '" placeholder="مثلاً ۸٬۵۷۱٬۶۴۰"></label><p class="hint">مبلغ قسط هر ۱۲ ماه به همین اندازه کمتر می‌شود.</p></div>' +
+        '<div data-commitment-method="stepUp" hidden><label class="field"><span>مبلغ افزایش قسط در هر سال</span><input id="cm-step-up" inputmode="decimal" value="' + (x.stepAmount?esc(groupDigits(String(x.stepAmount))):"") + '" placeholder="مثلاً ۱٬۰۰۰٬۰۰۰"></label><p class="hint">مبلغ قسط هر ۱۲ ماه به همین اندازه بیشتر می‌شود.</p></div>' +
+        '<div data-commitment-method="annuity" hidden><label class="field"><span>اصل تسهیلات</span><input id="cm-principal-annuity" inputmode="decimal" value="' + (x.principal?esc(groupDigits(String(x.principal))):"") + '"></label><label class="field"><span>نرخ سود سالانه (درصد)</span><input id="cm-rate-annuity" inputmode="decimal" value="' + (x.annualRate!=null?esc(String(x.annualRate)):"") + '" placeholder="مثلاً ۱۸"></label></div>' +
+        '<div data-commitment-method="flat2400" hidden><label class="field"><span>اصل تسهیلات</span><input id="cm-principal-flat" inputmode="decimal" value="' + (x.principal?esc(groupDigits(String(x.principal))):"") + '"></label><label class="field"><span>نرخ سود سالانه (درصد)</span><input id="cm-rate-flat" inputmode="decimal" value="' + (x.annualRate!=null?esc(String(x.annualRate)):"") + '" placeholder="مثلاً ۴"></label></div>' +
+        '<div data-commitment-method="equalPrincipal" hidden><label class="field"><span>اصل تسهیلات</span><input id="cm-principal-equal" inputmode="decimal" value="' + (x.principal?esc(groupDigits(String(x.principal))):"") + '"></label><label class="field"><span>نرخ سود سالانه (درصد)</span><input id="cm-rate-equal" inputmode="decimal" value="' + (x.annualRate!=null?esc(String(x.annualRate)):"") + '" placeholder="مثلاً ۱۸"></label></div>' +
+        '<div data-commitment-method="manual" hidden><p class="hint">مبلغ قسط اول برای ساخت پیش‌نویس لازم است؛ بعد از ساخت می‌توانی مبلغ هر قسط را جداگانه ویرایش کنی.</p></div>' +
+        '<div class="field"><span>وضعیت پرداخت اقساط قبلی</span><select id="cm-paid-mode"><option value="none">هنوز قسطی پرداخت نشده</option><option value="date">پرداخت اقساط تا یک تاریخ مشخص</option><option value="count">تعداد مشخصی قسط پرداخت شده</option></select></div>' +
+        '<div id="cm-paid-date-wrap" hidden><label class="field"><span>پرداخت‌شده تا تاریخ</span>' + dateField("cm-paid-date",today(),{max:today(),now:true}) + '</label></div>' +
+        '<div id="cm-paid-count-wrap" hidden><label class="field"><span>تعداد اقساط پرداخت‌شده</span><input id="cm-paid-count" type="number" min="0" max="360" value="0"></label></div>' +
+        '<p class="hint">اقساطی که قبلاً پرداخت‌شده علامت‌گذاری می‌شوند؛ برای آن‌ها تراکنش یا برداشت ساختگی از حساب ایجاد نمی‌شود.</p>';
     }
-    h += '<label class="field"><span>' + TH("commitments.installmentCount") + '</span><input id="cm-count" type="number" min="1" max="360" value="' + esc(String(x.parts||12)) + '" ' + (old?"disabled":"") + "></label>";
+    if(grouped) h += '<label class="field"><span>مبلغ این قسط</span><input id="cm-amount-edit" inputmode="decimal" value="' + esc(groupDigits(String(x.amount||""))) + '"></label>';
   }
-  if(type==="check") h += '<div class="row" style="gap:10px"><label class="field"><span>' + TH("commitments.checkNo") + '</span><input id="cm-checkno" maxlength="40" value="' + esc(x.checkNo||"") + '"></label><label class="field"><span>' + TH("commitments.bank") + '</span><input id="cm-bank" maxlength="40" value="' + esc(x.bank||"") + '"></label></div>';
+  if(type==="check") h += '<label class="field"><span>' + TH("commitments.dueDate") + "</span>" + dateField("cm-due",x.due) + "</label>" +
+    '<div class="row" style="gap:10px"><label class="field"><span>' + TH("commitments.checkNo") + '</span><input id="cm-checkno" maxlength="40" value="' + esc(x.checkNo||"") + '"></label><label class="field"><span>' + TH("commitments.bank") + '</span><input id="cm-bank" maxlength="40" value="' + esc(x.bank||"") + '"></label></div>';
   h += '<label class="field"><span>' + TH("common.note") + '</span><input id="cm-note" maxlength="240" value="' + esc(x.note||"") + '"></label><div class="gap"></div><button class="btn" data-act="commitment-save">' + ic("check") + TH(old?"common.save":"common.add") + "</button>";
   openSheet(T(old?"commitments.edit":type==="check"?"commitments.newCheck":"commitments.newInstallment"),h);
+  if(type==="installment"&&!grouped){
+    commitmentMethodFieldsSync();
+    const mode=$("#cm-paid-mode"), dateWrap=$("#cm-paid-date-wrap"), countWrap=$("#cm-paid-count-wrap");
+    if(mode){mode.addEventListener("change",()=>{dateWrap.hidden=mode.value!=="date";countWrap.hidden=mode.value!=="count";});}
+  }
 }
 function commitmentSave() {
   if(!F || F.kind!=="commitmentf") return;
-  const title=$("#cm-title").value.trim(), amount=evalAmt($("#cm-amount").value), due=$("#cm-due").dataset.v,
-    direction=$("#cm-direction").value, currency=$("#cm-currency").value, type=F.type, id=F.id,
-    person=$("#cm-person").value.trim(), note=$("#cm-note").value.trim();
+  const title=$("#cm-title").value.trim(), direction=$("#cm-direction").value, currency=$("#cm-currency").value,
+    type=F.type, id=F.id, person=$("#cm-person").value.trim(), note=$("#cm-note").value.trim(), old=id?commitment(id):null;
   if(!title) return snack(T("commitments.needTitle"));
-  if(!due) return snack(T("commitments.needDate"));
-  const old=id?commitment(id):null;
-  if(type==="installment" && !old){
-    const method=$("#cm-method").value, count=Math.max(1,Math.min(360,parseInt($("#cm-count").value,10)||1)),
-      principal=evalAmt($("#cm-principal").value), annualRate=Math.max(0,evalAmt($("#cm-rate").value)||0), stepAmount=evalAmt($("#cm-step").value),
-      plan=commitmentSchedulePlan(method,amount,principal,annualRate,count,stepAmount);
-    if(!plan) return snack("اطلاعات روش محاسبه کامل یا معتبر نیست.");
-    const groupId=newId(), common={kind:type,direction,title,person,currency,status:"open",note,scheduleMethod:method,principal:principal||0,annualRate,stepAmount:stepAmount||0};
-    const additions=plan.map((row,i)=>({...common,id:newId(),groupId,due:commitmentNextDue(due,i),part:i+1,parts:count,amount:row.amount,principalPart:row.principalPart,interestPart:row.interestPart,balanceAfter:row.balanceAfter}));
+  if(type==="installment"&&!old){
+    const method=$("#cm-method").value, firstDate=$("#cm-first-date").dataset.v||"", lastDate=$("#cm-last-date").dataset.v||"",
+      monthSpan=commitmentMonthsBetween(firstDate,lastDate), count=monthSpan+1;
+    if(!firstDate) return snack("تاریخ قسط اول را مشخص کن.");
+    if(!lastDate) return snack("تاریخ قسط آخر را مشخص کن.");
+    if(monthSpan<0) return snack("تاریخ قسط آخر نمی‌تواند قبل از قسط اول باشد.");
+    if(count<1||count>360) return snack("فاصلهٔ تاریخ‌ها باید بین ۱ تا ۳۶۰ قسط ماهانه باشد.");
+    if(commitmentNextDue(firstDate,count-1)!==lastDate) return snack("تاریخ قسط آخر با فاصلهٔ ماهانهٔ تاریخ اول هماهنگ نیست؛ تاریخ‌ها را بررسی کن.");
+    const amount=evalAmt($("#cm-amount").value), principal=evalAmt($("#cm-principal-"+(method==="annuity"?"annuity":method==="flat2400"?"flat": "equal")).value),
+      annualRate=evalAmt($("#cm-rate-"+(method==="annuity"?"annuity":method==="flat2400"?"flat":"equal")).value),
+      stepAmount=evalAmt($("#cm-step-"+(method==="stepUp"?"up":"down")).value);
+    let firstAmount=amount;
+    if(method==="annuity"||method==="flat2400"||method==="equalPrincipal") firstAmount=0;
+    const errors={
+      equal: !(firstAmount>0)?"مبلغ هر قسط را وارد کن.":"",
+      manual: !(firstAmount>0)?"مبلغ پیشنهادی قسط اول را وارد کن.":"",
+      stepDown: !(firstAmount>0)?"مبلغ قسط اول را وارد کن.":!(stepAmount>0)?"مبلغ کاهش سالانه را وارد کن.":"",
+      stepUp: !(firstAmount>0)?"مبلغ قسط اول را وارد کن.":!(stepAmount>0)?"مبلغ افزایش سالانه را وارد کن.":"",
+      annuity: !(principal>0)?"اصل تسهیلات را وارد کن.":annualRate==null||annualRate<0?"نرخ سالانه را به‌درستی وارد کن.":"",
+      flat2400: !(principal>0)?"اصل تسهیلات را وارد کن.":annualRate==null||annualRate<0?"نرخ سالانه را به‌درستی وارد کن.":"",
+      equalPrincipal: !(principal>0)?"اصل تسهیلات را وارد کن.":annualRate==null||annualRate<0?"نرخ سالانه را به‌درستی وارد کن.":""
+    };
+    if(errors[method]) return snack(errors[method]);
+    const plan=commitmentSchedulePlan(method,firstAmount,principal,annualRate,count,stepAmount);
+    if(!plan) return snack(method==="stepDown"?"با این مبلغ کاهش، مبلغ یکی از اقساط صفر یا منفی می‌شود؛ مبلغ‌ها را اصلاح کن.":"با اطلاعات واردشده برنامهٔ اقساط قابل محاسبه نیست؛ فیلدهای همین روش را بررسی کن.");
+    const mode=$("#cm-paid-mode").value, through=mode==="date"?($("#cm-paid-date").dataset.v||""):"";
+    let paidCount=0;
+    if(mode==="date"){
+      if(!through) return snack("تاریخ آخرین پرداخت را مشخص کن.");
+      paidCount=plan.filter((_,i)=>commitmentNextDue(firstDate,i)<=through).length;
+    } else if(mode==="count"){
+      paidCount=Number($("#cm-paid-count").value);
+      if(!Number.isInteger(paidCount)||paidCount<0||paidCount>count) return snack("تعداد اقساط پرداخت‌شده باید بین صفر تا تعداد کل اقساط باشد.");
+    }
+    const groupId=newId(), now=Date.now(), common={kind:type,direction,title,person,currency,note,scheduleMethod:method,principal:principal||0,annualRate:annualRate||0,stepAmount:stepAmount||0,firstDue:firstDate,lastDue:lastDate,paidCount};
+    const additions=plan.map((row,i)=>{
+      const due=commitmentNextDue(firstDate,i), paid=i<paidCount;
+      return {...common,id:newId(),groupId,due,part:i+1,parts:count,amount:row.amount,principalPart:row.principalPart,interestPart:row.interestPart,balanceAfter:row.balanceAfter,status:paid?"done":"open",
+        ...(paid?{settledDate:due,statusHistory:[{status:"done",date:due,ts:now}]}:{})};
+    });
     closeSheet(); withUndo(T("commitments.added"),()=>S.commitments.push(...additions)); return;
   }
+  const amount=evalAmt($("#cm-amount-edit")?$("#cm-amount-edit").value:$("#cm-amount").value),
+    due=type==="check"?$("#cm-due").dataset.v:old.due;
   if(!(amount>0)) return snack(T("commitments.needAmount"));
+  if(!due) return snack(T("commitments.needDate"));
   const common={kind:type,direction,title,person,amount,currency,due,status:"open",note};
   if(type==="check") Object.assign(common,{checkNo:$("#cm-checkno").value.trim(),bank:$("#cm-bank").value.trim()});
   const item=old?{...old,...common,id:old.id}:{...common,id:newId()};
