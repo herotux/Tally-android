@@ -29,6 +29,10 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   });
   ok(navLayout.count === 4 && navLayout.columns === 4 && navLayout.sameRow,
     "all four bottom-navigation items stay in one row");
+  const navLabels = await page.locator("#nav .in button").allTextContents();
+  ok(navLabels[3].trim() === "کارها", "bottom navigation labels the planner tab as کارها");
+  ok(await page.locator(".appbar h1").textContent() === "کارها و یادآورها",
+    "planner page heading explains tasks and reminders");
   const plannerLayout = await page.evaluate(() => ({
     summary: !!document.querySelector(".planner-summary"),
     tabs: document.querySelectorAll(".planner-tabs button").length,
