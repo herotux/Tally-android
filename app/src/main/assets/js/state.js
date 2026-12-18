@@ -17,7 +17,7 @@ function blank() {
        and drops what it doesn't know: saved again there, the file comes back without onTop, a purchase's charge as a
        plain expense in its category, a lend's transfer charge as a second draw, with Fees and every entry shown; every
        balance (and what is owed, apart from onTop) stays right. */
-    v: 12,
+    v: 13,
     settings: {
       /* the main currency, chosen when the notebook starts ("" until then); weeks start on Monday (0 = Sunday) and
          times show as 24-hour (ISO 8601) until changed in Settings → Region */
@@ -501,7 +501,7 @@ function migrate(o) {
       ...(isDay(x.settledDate) ? { settledDate: day(x.settledDate) } : {}),
       ...(str(x.txnId) ? { txnId: sid(x.txnId) } : {}),
     }));
-  uniq(s.commitments);
+  uniq(s.commitments); // v13: optional repayment-method and principal/interest breakdown fields are retained above.
   /* v11: private virtual savings envelopes. These are earmarks, never ledger transactions or account movements. */
   s.financialGoals = (Array.isArray(o.financialGoals) ? o.financialGoals : [])
     .filter(g => g && g.id && str(g.name).trim() && okNum(g.target) && +g.target > 0)
