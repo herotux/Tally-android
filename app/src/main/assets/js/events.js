@@ -168,6 +168,7 @@ document.addEventListener(
         break;
       case "planner-calendar-shift":
         PLANNER_CAL_MONTH = commitmentShiftMonth(PLANNER_CAL_MONTH, +v);
+        PLANNER_CAL_DAY = PLANNER_CAL_MONTH;
         render();
         break;
       case "planner-calendar-day":
