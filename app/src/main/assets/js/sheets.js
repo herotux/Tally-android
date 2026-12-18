@@ -394,7 +394,11 @@ function txSheet(id, type, catId, draft) {
       now: d ? d.now : !t,
     }) +
     "</div></div>" +
-    '<label class="field tx-tags-field"><span>هشتگ‌ها</span><input id="f-tags" maxlength="180" value="' + esc(tags.map(x => "#" + x).join(" ")) + '" placeholder="#خانه #سفر #خرید" list="tx-tag-suggestions"><datalist id="tx-tag-suggestions">' + [...new Set(S.txns.flatMap(x => x.tags || []))].slice(0, 80).map(x => '<option value="#' + esc(x) + '">').join("") + "</datalist><small>برای جدا کردن هشتگ‌ها از فاصله استفاده کن.</small></label>' +
+    '<label class="field tx-tags-field"><span>هشتگ‌ها</span><input id="f-tags" maxlength="180" value="' +
+    esc(tags.map(x => "#" + x).join(" ")) +
+    '" placeholder="#خانه #سفر #خرید" list="tx-tag-suggestions"><datalist id="tx-tag-suggestions">' +
+    [...new Set(S.txns.flatMap(x => x.tags || []))].slice(0, 80).map(x => '<option value="#' + esc(x) + '">').join("") +
+    "</datalist><small>برای جدا کردن هشتگ‌ها از فاصله استفاده کن.</small></label>" +
     FIXOPT_BOX;
   h +=
     '<div class="gap"></div><div class="gap"></div><button class="btn" data-act="tx-save">' +
