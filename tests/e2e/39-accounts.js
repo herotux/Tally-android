@@ -567,6 +567,33 @@ const ok = (c, m) => {
     await ctx.close();
   }
 
+  {
+    const { ctx, page } = await open();
+    const result = await page.evaluate(() => {
+      S = blank();
+      S.settings.cur = "USD";
+      S.accounts.push({ id:"color-account", name:"Color account", type:"bank", currency:"USD", opening:250, archived:false });
+      save();
+      accForm("color-account");
+      $("#f-card-color-enabled").checked = true;
+      $("#f-card-color-enabled").dispatchEvent(new Event("change"));
+      $("#f-card-color").value = "#fef3c7";
+      saveAccount();
+      V.screen = "assets";
+      render();
+      const card = document.querySelector('.account-carousel .account-card[data-v="color-account"]');
+      return {
+        saved: S.accounts[0].cardColor,
+        cssColor: card && card.style.getPropertyValue("--account-card-bg"),
+        ink: card && card.style.getPropertyValue("--account-card-ink"),
+        persisted: JSON.parse(localStorage.getItem("tally:v1")).accounts[0].cardColor
+      };
+    });
+    ok(result.saved === "#fef3c7" && result.persisted === "#fef3c7", "an account's custom card background color is saved persistently");
+    ok(result.cssColor === "#fef3c7" && result.ink === "#172033", "a light card background gets a readable dark foreground");
+    await ctx.close();
+  }
+
   ok(errors.length === 0, "no page errors " + JSON.stringify(errors));
   await browser.close();
   console.log(fails ? fails + " FAILED" : "ALL PASSED");
