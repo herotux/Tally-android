@@ -914,6 +914,7 @@ function trSheet(id, draft) {
       now: d ? d.now : !t,
     }) +
     "</div></div>" +
+    '<label class="field tx-tags-field"><span>هشتگ‌ها</span><input id="f-tags" maxlength="180" value="' + esc((d && d.tags || t && t.tags || []).map(x => "#" + x).join(" ")) + '" placeholder="#خانه #سفر #انتقال"></label>' +
     FIXOPT_BOX;
   h +=
     '<div class="gap"></div><div class="gap"></div><button class="btn" data-act="tr-save">' +
@@ -2170,7 +2171,8 @@ function saveTr() {
   }
   const id = F.id,
     nid = newId(),
-    x = { amount: amt, account: F.from, to: F.to, date: v.date, note: (v.note || "").trim() };
+    x = { amount: amt, account: F.from, to: F.to, date: v.date, note: (v.note || "").trim(),
+      tags: [...new Set(($("#f-tags")?.value || "").split(/[\s,،]+/).map(x => x.trim().replace(/^#+/, "")).filter(x => /^[\p{L}\p{N}_-]{1,32}$/u.test(x)))].slice(0, 12) };
   if (diff) x.toAmount = got;
   const mutate = trMutate(id, x, fee, nid, Date.now());
   if (!tryChange(mutate)) {
