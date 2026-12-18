@@ -278,145 +278,85 @@ function commitmentsView() {
     '</h1>' + topIcons(false) + '</header>' + goalsView();
   return commitmentDashboard();
 }
+function commitmentSchedulePlan(method, firstAmount, principal, annualRate, count, stepAmount) {
+  const n = Math.max(1, Math.min(360, Math.floor(+count || 1))),
+    first = rnd(+firstAmount || 0), p = rnd(+principal || 0), rate = Math.max(0, +annualRate || 0),
+    step = rnd(+stepAmount || 0), monthlyRate = rate / 1200;
+  if (method === "equal" || method === "manual") {
+    if (!(first > 0)) return null;
+    return Array.from({ length: n }, () => ({ amount: first, principalPart: 0, interestPart: 0, balanceAfter: 0 }));
+  }
+  if (method === "stepDown" || method === "stepUp") {
+    if (!(first > 0) || !(step > 0)) return null;
+    const rows = Array.from({ length: n }, (_, i) => ({ amount: rnd(first + (method === "stepDown" ? -1 : 1) * Math.floor(i / 12) * step), principalPart: 0, interestPart: 0, balanceAfter: 0 }));
+    return rows.every(x => x.amount > 0) ? rows : null;
+  }
+  if (!(p > 0)) return null;
+  let balance = p, payment = 0, flatInterest = 0;
+  if (method === "annuity") payment = monthlyRate ? p * monthlyRate / (1 - Math.pow(1 + monthlyRate, -n)) : p / n;
+  else if (method === "flat2400") { flatInterest = p * rate * (n + 1) / 2400; payment = (p + flatInterest) / n; }
+  else if (method !== "equalPrincipal") return null;
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const interest = method === "flat2400" ? flatInterest / n : balance * monthlyRate,
+      principalPart = i === n - 1 ? balance : method === "equalPrincipal" ? Math.min(balance, p / n) : Math.min(balance, payment - interest),
+      amount = i === n - 1 ? principalPart + interest : method === "equalPrincipal" ? principalPart + interest : payment;
+    balance = Math.max(0, rnd(balance - principalPart));
+    rows.push({ amount: rnd(amount), principalPart: rnd(principalPart), interestPart: rnd(interest), balanceAfter: balance });
+  }
+  return rows;
+}
+const commitmentMethodLabel = method => ({ equal:"اقساط مساوی", manual:"برنامه دستی", stepDown:"پلکانی کاهشی سالانه", stepUp:"پلکانی افزایشی سالانه", annuity:"اقساط مساوی بانکی (آنیوتی)", flat2400:"سود ساده (فرمول ۲۴۰۰)", equalPrincipal:"اصل مساوی با سود مانده بدهی" }[method] || "اقساط مساوی");
 function commitmentForm(kind, id) {
   const old = id ? commitment(id) : null;
   if (id && !old) return;
-  const type = old ? old.kind : kind;
-  const x = old || {
-    kind: type,
-    direction: "pay",
-    title: "",
-    person: "",
-    amount: "",
-    currency: S.settings.cur || currencies()[0] || "USD",
-    due: today(),
-    checkNo: "",
-    bank: "",
-    note: "",
-    part: 0,
-    parts: 0,
-  };
-  F = { kind: "commitmentf", id: id || "", type };
-  const curOptions = [...new Set([x.currency, ...currencies()])]
-    .map(
-      c =>
-        '<option value="' +
-        esc(c) +
-        '"' +
-        (c === x.currency ? " selected" : "") +
-        ">" +
-        esc(formCurrencyLabel(c)) +
-        "</option>"
-    )
-    .join("");
-  let h =
-    '<label class="field"><span>' +
-    TH("commitments.titleField") +
-    '</span><input id="cm-title" maxlength="60" value="' +
-    esc(x.title) +
-    '" placeholder="' +
-    TH(type === "check" ? "commitments.checkExample" : "commitments.installmentExample") +
-    '"></label>' +
-    '<label class="field"><span>' +
-    TH("commitments.direction") +
-    '</span><select id="cm-direction"><option value="pay"' +
-    (x.direction === "pay" ? " selected" : "") +
-    ">" +
-    TH("commitments.pay") +
-    '</option><option value="receive"' +
-    (x.direction === "receive" ? " selected" : "") +
-    ">" +
-    TH("commitments.receive") +
-    "</option></select></label>" +
-    '<label class="field"><span>' +
-    TH("commitments.person") +
-    '</span><input id="cm-person" maxlength="60" value="' +
-    esc(x.person) +
-    '" placeholder="' +
-    TH("commitments.personHint") +
-    '"></label>' +
-    '<div class="row" style="gap:10px"><label class="field"><span>' +
-    TH("common.amount") +
-    '</span><input id="cm-amount" inputmode="decimal" value="' +
-    esc(x.amount === "" ? "" : groupDigits(String(x.amount))) +
-    '"></label>' +
-    '<label class="field"><span>' +
-    TH("common.currency") +
-    '</span><select id="cm-currency"' + (old && old.groupId ? " disabled" : "") + '>' +
-    curOptions +
-    "</select></label></div>" +
-    '<label class="field"><span>' +
-    TH("commitments.dueDate") +
-    "</span>" +
-    dateField("cm-due", x.due) +
-    "</label>";
-  if (type === "installment")
-    h +=
-      '<label class="field"><span>' +
-      TH("commitments.installmentCount") +
-      '</span><input id="cm-count" type="number" min="1" max="360" value="' +
-      esc(String(x.parts || 12)) +
-      '" ' +
-      (old ? "disabled" : "") +
-      "></label>";
-  if (type === "check")
-    h +=
-      '<div class="row" style="gap:10px"><label class="field"><span>' +
-      TH("commitments.checkNo") +
-      '</span><input id="cm-checkno" maxlength="40" value="' +
-      esc(x.checkNo || "") +
-      '"></label>' +
-      '<label class="field"><span>' +
-      TH("commitments.bank") +
-      '</span><input id="cm-bank" maxlength="40" value="' +
-      esc(x.bank || "") +
-      '"></label></div>';
-  h +=
-    '<label class="field"><span>' +
-    TH("common.note") +
-    '</span><input id="cm-note" maxlength="240" value="' +
-    esc(x.note || "") +
-    '"></label>' +
-    '<div class="gap"></div><button class="btn" data-act="commitment-save">' +
-    ic("check") +
-    TH(old ? "common.save" : "common.add") +
-    "</button>";
-  openSheet(T(old ? "commitments.edit" : type === "check" ? "commitments.newCheck" : "commitments.newInstallment"), h);
+  const type = old ? old.kind : kind, grouped = !!(old && old.groupId),
+    x = old || { kind:type, direction:"pay", title:"", person:"", amount:"", currency:S.settings.cur || currencies()[0] || "USD", due:today(), checkNo:"", bank:"", note:"", part:0, parts:0 };
+  F = { kind:"commitmentf", id:id || "", type };
+  const curOptions = [...new Set([x.currency,...currencies()])].map(c => '<option value="' + esc(c) + '"' + (c===x.currency?" selected":"") + ">" + esc(formCurrencyLabel(c)) + "</option>").join("");
+  let h = '<label class="field"><span>' + TH("commitments.titleField") + '</span><input id="cm-title" maxlength="60" value="' + esc(x.title) + '" placeholder="' + TH(type==="check"?"commitments.checkExample":"commitments.installmentExample") + '"></label>' +
+    '<label class="field"><span>' + TH("commitments.direction") + '</span><select id="cm-direction"><option value="pay"' + (x.direction==="pay"?" selected":"") + ">" + TH("commitments.pay") + '</option><option value="receive"' + (x.direction==="receive"?" selected":"") + ">" + TH("commitments.receive") + "</option></select></label>" +
+    '<label class="field"><span>' + TH("commitments.person") + '</span><input id="cm-person" maxlength="60" value="' + esc(x.person) + '" placeholder="' + TH("commitments.personHint") + '"></label>' +
+    '<div class="row" style="gap:10px"><label class="field"><span>' + (type==="installment"?(grouped?"مبلغ این قسط":"مبلغ قسط ثابت یا قسط اول"):TH("common.amount")) + '</span><input id="cm-amount" inputmode="decimal" value="' + esc(x.amount===""?"":groupDigits(String(x.amount))) + '></label><label class="field"><span>' + TH("common.currency") + '</span><select id="cm-currency"' + (grouped?" disabled":"") + ">" + curOptions + "</select></label></div>" +
+    '<label class="field"><span>' + TH("commitments.dueDate") + "</span>" + dateField("cm-due",x.due) + "</label>";
+  if(type==="installment"){
+    if(!grouped){
+      const method=x.scheduleMethod||"equal";
+      h += '<label class="field"><span>روش محاسبه اقساط</span><select id="cm-method">' +
+        [["equal","اقساط مساوی با مبلغ ثابت"],["stepDown","پلکانی کاهشی سالانه"],["stepUp","پلکانی افزایشی سالانه"],["annuity","اقساط مساوی بانکی (آنیوتی)"],["flat2400","سود ساده (فرمول ۲۴۰۰)"],["equalPrincipal","اصل مساوی با سود مانده بدهی"],["manual","برنامه دستی؛ مبلغ هر قسط را بعداً ویرایش می‌کنم"]].map(([v,l])=>'<option value="' + v + '"' + (method===v?" selected":"") + ">" + l + "</option>").join("") + "</select></label>" +
+        '<label class="field"><span>اصل تسهیلات (برای روش‌های مبتنی بر سود)</span><input id="cm-principal" inputmode="decimal" value="' + (x.principal?esc(groupDigits(String(x.principal))):"") + '" placeholder="اختیاری برای اقساط مساوی و پلکانی"></label>' +
+        '<label class="field"><span>نرخ سالانه (درصد)</span><input id="cm-rate" inputmode="decimal" value="' + (x.annualRate!=null?esc(String(x.annualRate)):"") + '" placeholder="مثلاً ۱۸"></label>' +
+        '<label class="field"><span>تغییر مبلغ قسط در هر سال (برای روش پلکانی)</span><input id="cm-step" inputmode="decimal" value="' + (x.stepAmount?esc(groupDigits(String(x.stepAmount))):"") + '" placeholder="مثلاً ۸٬۵۷۱٬۶۴۰"></label>' +
+        '<p class="hint">در روش پلکانی، مبلغ قسط در هر ۱۲ ماه ثابت می‌ماند و از سال بعد به‌اندازه مبلغ بالا تغییر می‌کند. در روش دستی، پس از ساخت برنامه می‌توان مبلغ هر قسط را جداگانه ویرایش کرد.</p>';
+    }
+    h += '<label class="field"><span>' + TH("commitments.installmentCount") + '</span><input id="cm-count" type="number" min="1" max="360" value="' + esc(String(x.parts||12)) + '" ' + (old?"disabled":"") + "></label>";
+  }
+  if(type==="check") h += '<div class="row" style="gap:10px"><label class="field"><span>' + TH("commitments.checkNo") + '</span><input id="cm-checkno" maxlength="40" value="' + esc(x.checkNo||"") + '"></label><label class="field"><span>' + TH("commitments.bank") + '</span><input id="cm-bank" maxlength="40" value="' + esc(x.bank||"") + '"></label></div>';
+  h += '<label class="field"><span>' + TH("common.note") + '</span><input id="cm-note" maxlength="240" value="' + esc(x.note||"") + '"></label><div class="gap"></div><button class="btn" data-act="commitment-save">' + ic("check") + TH(old?"common.save":"common.add") + "</button>";
+  openSheet(T(old?"commitments.edit":type==="check"?"commitments.newCheck":"commitments.newInstallment"),h);
 }
 function commitmentSave() {
-  if (!F || F.kind !== "commitmentf") return;
-  const title = $("#cm-title").value.trim(),
-    amount = evalAmt($("#cm-amount").value),
-    due = $("#cm-due").dataset.v;
-  const direction = $("#cm-direction").value,
-    currency = $("#cm-currency").value;
-  if (!title) return snack(T("commitments.needTitle"));
-  if (!(amount > 0)) return snack(T("commitments.needAmount"));
-  if (!due) return snack(T("commitments.needDate"));
-  const type = F.type,
-    id = F.id,
-    person = $("#cm-person").value.trim(),
-    note = $("#cm-note").value.trim();
-  const common = { kind: type, direction, title, person, amount, currency, due, status: "open", note };
-  if (type === "check")
-    Object.assign(common, { checkNo: $("#cm-checkno").value.trim(), bank: $("#cm-bank").value.trim() });
-  let additions = [];
-  if (!id && type === "installment") {
-    const count = Math.max(1, Math.min(360, parseInt($("#cm-count").value, 10) || 1)),
-      groupId = newId();
-    for (let i = 0; i < count; i++)
-      additions.push({ ...common, id: newId(), groupId, due: commitmentNextDue(due, i), part: i + 1, parts: count });
-  } else
-    additions = [
-      { ...common, id: id || newId(), ...(id && commitment(id).groupId ? { groupId: commitment(id).groupId } : {}) },
-    ];
-  closeSheet();
-  withUndo(T(id ? "common.saved" : "commitments.added"), () => {
-    if (id) {
-      const at = S.commitments.findIndex(c => c.id === id);
-      if (at >= 0) S.commitments[at] = additions[0];
-    } else S.commitments.push(...additions);
-  });
+  if(!F || F.kind!=="commitmentf") return;
+  const title=$("#cm-title").value.trim(), amount=evalAmt($("#cm-amount").value), due=$("#cm-due").dataset.v,
+    direction=$("#cm-direction").value, currency=$("#cm-currency").value, type=F.type, id=F.id,
+    person=$("#cm-person").value.trim(), note=$("#cm-note").value.trim();
+  if(!title) return snack(T("commitments.needTitle"));
+  if(!due) return snack(T("commitments.needDate"));
+  const old=id?commitment(id):null;
+  if(type==="installment" && !old){
+    const method=$("#cm-method").value, count=Math.max(1,Math.min(360,parseInt($("#cm-count").value,10)||1)),
+      principal=evalAmt($("#cm-principal").value), annualRate=Math.max(0,Number($("#cm-rate").value)||0), stepAmount=evalAmt($("#cm-step").value),
+      plan=commitmentSchedulePlan(method,amount,principal,annualRate,count,stepAmount);
+    if(!plan) return snack("اطلاعات روش محاسبه کامل یا معتبر نیست.");
+    const groupId=newId(), common={kind:type,direction,title,person,currency,status:"open",note,scheduleMethod:method,principal:principal||0,annualRate,stepAmount:stepAmount||0};
+    const additions=plan.map((row,i)=>({...common,id:newId(),groupId,due:commitmentNextDue(due,i),part:i+1,parts:count,amount:row.amount,principalPart:row.principalPart,interestPart:row.interestPart,balanceAfter:row.balanceAfter}));
+    closeSheet(); withUndo(T("commitments.added"),()=>S.commitments.push(...additions)); return;
+  }
+  if(!(amount>0)) return snack(T("commitments.needAmount"));
+  const common={kind:type,direction,title,person,amount,currency,due,status:"open",note};
+  if(type==="check") Object.assign(common,{checkNo:$("#cm-checkno").value.trim(),bank:$("#cm-bank").value.trim()});
+  const item=old?{...old,...common,id:old.id}:{...common,id:newId()};
+  closeSheet(); withUndo(T(id?"common.saved":"commitments.added"),()=>{if(old){const at=S.commitments.findIndex(c=>c.id===id);if(at>=0)S.commitments[at]=item;}else S.commitments.push(item);});
 }
 function commitmentOpen(id) {
   const x = commitment(id);
@@ -438,6 +378,7 @@ function commitmentOpen(id) {
     '</div><div class="t">' +
     esc(commitmentStatusText(x)) +
     "</div></div>";
+  if (x.scheduleMethod) h += '<p class="hint">' + esc(commitmentMethodLabel(x.scheduleMethod)) + (x.principal ? " · اصل تسهیلات: " + esc(money(x.principal,x.currency)) : "") + (x.interestPart ? " · سهم سود این قسط: " + esc(money(x.interestPart,x.currency)) : "") + "</p>";
   if (x.note) h += '<p class="hint">' + esc(x.note) + "</p>";
   if (x.statusHistory && x.statusHistory.length) {
     const labels = { open: "در انتظار", done: "تسویه‌شده", returned: "برگشتی", cancelled: "لغوشده" };
@@ -446,6 +387,7 @@ function commitmentOpen(id) {
         '<div class="commit-history-row"><span>'+esc(labels[item.status] || item.status)+'</span><small>'+esc(dayLabel(item.date))+'</small></div>'
       ).join("") + '</div>';
   }
+  if (x.kind === "installment") h += '<button class="btn tonal" data-act="commitment-task" data-v="' + esc(x.id) + '">' + ic("bell") + "افزودن کار یا یادآور برای این قسط</button>";
   if (x.status === "open")
     h +=
       '<button class="btn" data-act="commitment-settle" data-v="' +
