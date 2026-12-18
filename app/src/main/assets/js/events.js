@@ -694,6 +694,9 @@ document.addEventListener(
       case "hx-ok":
         useHex();
         break;
+      case "commitment-bank-logo":
+        if (F && F.kind === "commitmentf") { F.bankLogoId = v || ""; setPressed("commitment-bank-logo", F.bankLogoId); prevUpd(); }
+        break;
       case "f-bank-logo":
         F.bankLogoId = v || "";
         F.bankLogoManual = !!v;
@@ -726,6 +729,7 @@ document.addEventListener(
         break;
       case "f-icon":
         iconPicker(F.i, F.col, r => {
+          if (F && F.kind === "commitmentf") F.bankLogoId = "";
           if (r.i) {
             F.i = r.i;
             F.e = "";
