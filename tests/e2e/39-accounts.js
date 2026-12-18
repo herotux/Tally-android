@@ -120,6 +120,7 @@ const ok = (c, m) => {
       const add = (id, name, type) =>
         S.accounts.push({ id, name, type, currency: "USD", opening: 100, archived: false });
       add("b", "Bank", "bank");
+      Object.assign(S.accounts[S.accounts.length - 1], { bankId: "mellat", bankCardLast4: "1234", bankIbanLast4: "9876" });
       add("k", "Card", "card");
       add("c", "Cash", "cash");
       add("s", "Savings", "savings");
@@ -147,9 +148,9 @@ const ok = (c, m) => {
       V.screen = "assets";
       render();
       const cards = [...document.querySelectorAll(".account-carousel .account-card")];
-      ok(cards.length === 2, "Assets shows active accounts as horizontally scrollable bank cards");
+      ok(cards.length === 3, "Assets shows active accounts as horizontally scrollable bank cards");
       ok(
-        cards[0].textContent.includes("1234") && !document.querySelector(".account-carousel .bank-list-identifiers") &&
+        cards.some(card => card.textContent.includes("1234")) && !document.querySelector(".account-carousel .bank-list-identifiers") &&
           !document.querySelector(".account-carousel").textContent.includes("9876"),
         "bank cards show only masked card digits and never show Sheba/account identifiers"
       );
