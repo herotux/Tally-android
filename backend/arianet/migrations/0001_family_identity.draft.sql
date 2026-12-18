@@ -308,6 +308,12 @@ create policy family_members_read_for_members on public.family_memberships
 create policy family_invites_read_for_owner on public.family_invitations
   for select to authenticated using (public.family_is_owner(family_id));
 
+-- The REST role needs SELECT grants in addition to passing RLS policies.
+grant select on public.family_module_entitlements to authenticated;
+grant select on public.families to authenticated;
+grant select on public.family_memberships to authenticated;
+grant select on public.family_invitations to authenticated;
+
 -- All mutations go through the checked SECURITY DEFINER RPCs. No client table-write policies.
 revoke insert, update, delete on public.family_module_entitlements from anon, authenticated;
 revoke insert, update, delete on public.families from anon, authenticated;
