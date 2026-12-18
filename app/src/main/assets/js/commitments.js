@@ -76,6 +76,8 @@ function commitmentTypeText(x) {
   if (x.kind === "check") return x.direction === "pay" ? T("commitments.issuedCheck") : T("commitments.receivedCheck");
   return x.direction === "pay" ? T("commitments.payInstallment") : T("commitments.receiveInstallment");
 }
+function commitmentEmblem(x) { const bank=x.bankLogoId && BANK_BY_ID[x.bankLogoId]; return { i:x.icon || "event", e:x.iconEmoji || "", c:x.iconColor || "#0288d1", logo:bank && bank.logo || "" }; }
+function commitmentBankLogoPicker() { const banks=IRANIAN_BANKS.filter(b=>b.logo); return '<div class="lbl">لوگوی بانک وام</div><div class="bank-logo-picker commitment-bank-logo-picker"><button type="button" class="bank-logo-option' + (!F.bankLogoId ? " selected" : "") + '" data-act="commitment-bank-logo" data-v="" aria-pressed="' + (!F.bankLogoId) + '">بدون لوگو</button>' + banks.map(b=>'<button type="button" class="bank-logo-option' + (F.bankLogoId===b.id ? " selected" : "") + '" data-act="commitment-bank-logo" data-v="' + esc(b.id) + '" aria-label="' + esc(b.name) + '" aria-pressed="' + (F.bankLogoId===b.id) + '" ><img src="banks/' + esc(b.logo) + '" alt=""><span>' + esc(b.name.replace(/^بانک /,"")) + '</span></button>').join("") + "</div>"; }
 function commitmentRow(x) {
   const part = x.part && x.parts ? T("commitments.part", { part: x.part, parts: x.parts }) : "";
   const meta = [commitmentTypeText(x), x.person, part, dayLabel(x.due)].filter(Boolean).join(" · ");
@@ -84,9 +86,7 @@ function commitmentRow(x) {
     '<button class="tx stk" data-act="commitment-open" data-v="' +
     esc(x.id) +
     '">' +
-    '<span class="em">' +
-    (x.kind === "check" ? "▤" : "◷") +
-    "</span>" +
+    (x.kind === "installment" ? emblem(commitmentEmblem(x), "em") : '<span class="em">▤</span>') +
     '<span class="mid"><div class="d" dir="auto">' +
     esc(x.title) +
     '</div><div class="s">' +
@@ -327,7 +327,7 @@ function commitmentForm(kind, id) {
   if (id && !old) return;
   const type = old ? old.kind : kind, grouped = !!(old && old.groupId),
     x = old || { kind:type, direction:"pay", title:"", person:"", amount:"", currency:S.settings.cur || currencies()[0] || "USD", due:today(), checkNo:"", bank:"", note:"", part:0, parts:0 };
-  F = { kind:"commitmentf", id:id || "", type };
+  F = { kind:"commitmentf", id:id || "", type, i:x.icon || "event", e:x.iconEmoji || "", col:x.iconColor || "#0288d1", bankLogoId:x.bankLogoId || "", iSet:!!(x.icon || x.iconEmoji), cSet:!!x.iconColor };
   const curOptions = [...new Set([x.currency,...currencies()])].map(c => '<option value="' + esc(c) + '"' + (c===x.currency?" selected":"") + ">" + esc(formCurrencyLabel(c)) + "</option>").join("");
   let h = '<label class="field"><span>' + TH("commitments.titleField") + '</span><input id="cm-title" maxlength="60" value="' + esc(x.title) + '" placeholder="' + TH(type==="check"?"commitments.checkExample":"commitments.installmentExample") + '"></label>' +
     '<label class="field"><span>' + TH("commitments.direction") + '</span><select id="cm-direction"><option value="pay"' + (x.direction==="pay"?" selected":"") + ">" + TH("commitments.pay") + '</option><option value="receive"' + (x.direction==="receive"?" selected":"") + ">" + TH("commitments.receive") + "</option></select></label>" +
@@ -337,7 +337,7 @@ function commitmentForm(kind, id) {
     if(!grouped){
       const method=x.scheduleMethod||"equal", first=x.due||today(), count=Math.max(1,x.parts||12),
         last=x.lastDue||commitmentNextDue(first,count-1);
-      h += '<label class="field"><span>روش محاسبه اقساط</span><select id="cm-method">' +
+      h += '<div class="lbl">نشان و لوگوی وام</div>' + emblemEditor({i:F.i,e:F.e,c:F.col,logo:(BANK_BY_ID[F.bankLogoId]||{}).logo}) + commitmentBankLogoPicker() + '<label class="field"><span>روش محاسبه اقساط</span><select id="cm-method">' +
         [["equal","اقساط مساوی با مبلغ ثابت"],["stepDown","پلکانی کاهشی سالانه"],["stepUp","پلکانی افزایشی سالانه"],["annuity","اقساط مساوی بانکی (آنیوتی)"],["flat2400","سود ساده (فرمول ۲۴۰۰)"],["equalPrincipal","اصل مساوی با سود مانده بدهی"],["manual","برنامه دستی؛ مبلغ هر قسط را بعداً ویرایش می‌کنم"]].map(([v,l])=>'<option value="' + v + '"' + (method===v?" selected":"") + ">" + l + "</option>").join("") + "</select></label>" +
         '<div class="row" style="gap:10px"><label class="field"><span>تاریخ سررسید قسط اول</span>' + dateField("cm-first-date",first) + '</label><label class="field"><span>تاریخ سررسید قسط آخر</span>' + dateField("cm-last-date",last) + '</label></div>' +
         '<p class="hint" id="cm-count-hint">تعداد اقساط از فاصلهٔ تاریخ اول تا آخر، ماهانه محاسبه می‌شود.</p>' +
@@ -407,7 +407,7 @@ function commitmentSave() {
       paidCount=Number($("#cm-paid-count").value);
       if(!Number.isInteger(paidCount)||paidCount<0||paidCount>count) return snack("تعداد اقساط پرداخت‌شده باید بین صفر تا تعداد کل اقساط باشد.");
     }
-    const groupId=newId(), now=Date.now(), common={kind:type,direction,title,person,currency,note,scheduleMethod:method,principal:principal||0,annualRate:annualRate||0,stepAmount:stepAmount||0,firstDue:firstDate,lastDue:lastDate,paidCount};
+    const groupId=newId(), now=Date.now(), common={kind:type,direction,title,person,currency,note,scheduleMethod:method,principal:principal||0,annualRate:annualRate||0,stepAmount:stepAmount||0,firstDue:firstDate,lastDue:lastDate,paidCount,icon:F.i||"event",iconEmoji:F.e||"",iconColor:F.cSet?F.col:"",bankLogoId:F.bankLogoId||""};
     const additions=plan.map((row,i)=>{
       const due=commitmentNextDue(firstDate,i), paid=i<paidCount;
       return {...common,id:newId(),groupId,due,part:i+1,parts:count,amount:row.amount,principalPart:row.principalPart,interestPart:row.interestPart,balanceAfter:row.balanceAfter,status:paid?"done":"open",
@@ -437,7 +437,7 @@ function commitmentOpen(id) {
     .filter(Boolean)
     .join(" · ");
   let h =
-    '<div class="hero"><div class="t">' +
+    '<div class="hero">' + (x.kind === "installment" ? '<div class="commitment-hero-emblem">' + emblem(commitmentEmblem(x), "em") + "</div>" : "") + '<div class="t">' +
     esc(meta) +
     '</div><div class="v">' +
     figHTML(money(x.amount, x.currency)) +
