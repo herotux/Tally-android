@@ -533,7 +533,7 @@ function loanOpen(id, focusPay, redraw) {
       '%"></span></div>';
   if (!hidden(own)) {
     const dueState = i.nextDue && i.nextDue < today() ? " · عقب‌افتاده" : i.nextDue ? " · سررسید بعدی " + dayLabel(i.nextDue) : "";
-    h += '<div class="loan-breakdown"><div><small>مبلغ اولیه</small><b>' + figHTML(money(i.total, i.cur)) + '</b></div><div><small>پرداخت‌شده</small><b class="received">' + figHTML(money(i.paid, i.cur)) + '</b></div><div><small>مانده</small><b>' + figHTML(money(i.left, i.cur)) + '</b></div><div><small>تعداد پرداخت‌ها</small><b>' + i.pays.length + '</b></div><div><small>تعداد دریافت‌ها</small><b>' + i.draws.length + '</b></div><div><small>وضعیت سررسید</small><b>' + esc(dueState || "بدون سررسید") + '</b></div></div>';
+    h += '<div class="loan-breakdown"><div><small>مبلغ اولیه</small><b>' + figHTML(money(i.total, i.cur)) + '</b></div><div><small>پرداخت‌شده</small><b class="received">' + figHTML(money(i.paid, i.cur)) + '</b></div><div><small>مانده</small><b>' + figHTML(money(i.left, i.cur)) + '</b></div><div><small>' + (lend ? "دفعات دریافت" : "دفعات بازپرداخت") + '</small><b>' + i.pays.length + '</b></div><div><small>' + (lend ? "دفعات پرداخت وام" : "دفعات دریافت وام") + '</small><b>' + i.draws.length + '</b></div><div><small>وضعیت سررسید</small><b>' + esc(dueState || "بدون سررسید") + '</b></div></div>';
   }
   if (i.open) {
     // the draw whose due date the card changes: the one due next, else the newest still (or ever) out
