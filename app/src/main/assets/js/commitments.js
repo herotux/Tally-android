@@ -351,7 +351,6 @@ function commitmentForm(kind, id) {
         '<div id="cm-paid-count-wrap" hidden><label class="field"><span>تعداد اقساط پرداخت‌شده</span><input id="cm-paid-count" type="number" min="0" max="360" value="0"></label></div>' +
         '<p class="hint">اقساطی که قبلاً پرداخت‌شده علامت‌گذاری می‌شوند؛ برای آن‌ها تراکنش یا برداشت ساختگی از حساب ایجاد نمی‌شود.</p>';
     }
-    if(grouped) h += '<label class="field"><span>مبلغ این قسط</span><input id="cm-amount-edit" inputmode="decimal" value="' + esc(groupDigits(String(x.amount||""))) + '"></label>';
   }
   if(type==="check") h += '<label class="field"><span>' + TH("commitments.dueDate") + "</span>" + dateField("cm-due",x.due) + "</label>" +
     '<div class="row" style="gap:10px"><label class="field"><span>' + TH("commitments.checkNo") + '</span><input id="cm-checkno" maxlength="40" value="' + esc(x.checkNo||"") + '"></label><label class="field"><span>' + TH("commitments.bank") + '</span><input id="cm-bank" maxlength="40" value="' + esc(x.bank||"") + '"></label></div>';
@@ -376,9 +375,11 @@ function commitmentSave() {
     if(monthSpan<0) return snack("تاریخ قسط آخر نمی‌تواند قبل از قسط اول باشد.");
     if(count<1||count>360) return snack("فاصلهٔ تاریخ‌ها باید بین ۱ تا ۳۶۰ قسط ماهانه باشد.");
     if(commitmentNextDue(firstDate,count-1)!==lastDate) return snack("تاریخ قسط آخر با فاصلهٔ ماهانهٔ تاریخ اول هماهنگ نیست؛ تاریخ‌ها را بررسی کن.");
-    const amount=evalAmt($("#cm-amount").value), principal=evalAmt($("#cm-principal-"+(method==="annuity"?"annuity":method==="flat2400"?"flat": "equal")).value),
-      annualRate=evalAmt($("#cm-rate-"+(method==="annuity"?"annuity":method==="flat2400"?"flat":"equal")).value),
-      stepAmount=evalAmt($("#cm-step-"+(method==="stepUp"?"up":"down")).value);
+    const readAmount=id=>{const el=$("#"+id);return el?evalAmt(el.value):0;},
+      amount=readAmount("cm-amount"),
+      principal=readAmount("cm-principal-"+(method==="annuity"?"annuity":method==="flat2400"?"flat":"equal")),
+      annualRate=readAmount("cm-rate-"+(method==="annuity"?"annuity":method==="flat2400"?"flat":"equal")),
+      stepAmount=readAmount("cm-step-"+(method==="stepUp"?"up":"down"));
     let firstAmount=amount;
     if(method==="annuity"||method==="flat2400"||method==="equalPrincipal") firstAmount=0;
     const errors={
@@ -410,7 +411,7 @@ function commitmentSave() {
     });
     closeSheet(); withUndo(T("commitments.added"),()=>S.commitments.push(...additions)); return;
   }
-  const amount=evalAmt($("#cm-amount-edit")?$("#cm-amount-edit").value:$("#cm-amount").value),
+  const amount=evalAmt($("#cm-amount").value),
     due=type==="check"?$("#cm-due").dataset.v:old.due;
   if(!(amount>0)) return snack(T("commitments.needAmount"));
   if(!due) return snack(T("commitments.needDate"));
