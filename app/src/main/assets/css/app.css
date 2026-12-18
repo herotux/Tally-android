@@ -5718,3 +5718,81 @@ body.rail .nav .in {
 @media (max-width: 360px) {
   .commitment-detail-primary { grid-template-columns: 1fr; }
 }
+
+
+/* Final responsive polish for reports, planner and financial overview. */
+.report-grid { align-items:stretch; }
+.report-card { display:flex; flex-direction:column; justify-content:flex-start; min-height:112px; }
+.report-card .s { line-height:1.45; }
+.report-card.primary { grid-column:2; }
+.report-section { min-width:0; }
+.report-single-day {
+  display:grid; gap:12px; padding:14px; margin:8px 0 18px;
+  border:1px solid var(--outline-variant); border-radius:18px;
+  background:var(--surface-high);
+}
+.report-single-day-date { color:var(--on-surface-variant); font-size:.8rem; }
+.report-single-day-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.report-single-metric { display:grid; gap:8px; min-width:0; }
+.report-single-metric>div:first-child { display:grid; grid-template-columns:8px minmax(0,1fr); gap:4px 7px; align-items:center; }
+.report-single-metric>div:first-child i { width:8px; height:8px; border-radius:50%; background:var(--spent); }
+.report-single-metric.income>div:first-child i { background:var(--received); }
+.report-single-metric span { color:var(--on-surface-variant); font-size:.78rem; }
+.report-single-metric b { grid-column:1/-1; font-size:.92rem; overflow-wrap:anywhere; }
+.report-single-metric .track { height:7px; overflow:hidden; border-radius:8px; background:var(--surface-highest); }
+.report-single-metric .track i { display:block; height:100%; border-radius:inherit; background:var(--spent); }
+.report-single-metric.income .track i { background:var(--received); }
+.report-single-category {
+  display:flex; align-items:center; gap:10px; padding:13px;
+  border:1px solid var(--outline-variant); border-radius:15px; background:var(--surface-high);
+}
+.report-single-category .dot { width:10px; height:10px; flex:none; border-radius:50%; background:var(--spent); }
+.report-single-category>div { display:grid; gap:3px; min-width:0; flex:1; }
+.report-single-category small { color:var(--on-surface-variant); font-size:.76rem; }
+.report-single-category strong { font-size:.9rem; white-space:nowrap; }
+.report-donut-wrap { min-width:0; }
+.report-donut { width:min(100%,170px); aspect-ratio:1; justify-self:center; }
+.report-donut-key { min-width:0; }
+.report-donut-key>div { min-width:0; }
+.report-donut-key>div span { overflow-wrap:anywhere; }
+.report-chart svg { display:block; width:100%; height:auto; min-height:130px; }
+.report-chart .income-dot { fill:var(--received); }
+.report-chart .expense-dot { fill:var(--spent); }
+
+/* Tabs remain a single RTL scroll row; no tab is clipped or forced into a second line. */
+.planner-tabs {
+  display:flex; flex-wrap:nowrap; direction:rtl; width:100%; max-width:100%;
+  overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain;
+  -webkit-overflow-scrolling:touch; scroll-padding-inline:12px;
+  padding-inline:10px; margin-inline:-10px;
+}
+.planner-tabs button { flex:0 0 auto; min-width:max-content; }
+.planner-summary { padding:13px 15px; margin-bottom:12px; }
+.planner-summary-stats { margin-top:10px; padding-top:9px; }
+.planner-section { margin-top:14px; }
+.planner-section-head { margin-bottom:6px; }
+.planner-empty-card {
+  grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:3px 10px;
+  padding:10px 12px; border-radius:13px;
+}
+.planner-empty-card b { font-size:.84rem; }
+.planner-empty-card>span { grid-column:1/-1; font-size:.76rem; line-height:1.4; }
+.planner-empty-card .btn { grid-column:1/-1; justify-self:start; margin-top:3px; min-height:36px; }
+.planner-actions { margin:7px 0 12px; }
+.planner-task { min-width:0; }
+.planner-task-main { min-width:0; }
+.planner-task-main b,.planner-task-main small { overflow-wrap:anywhere; }
+.planner-habit { min-width:0; }
+.finance-overview { padding:14px; }
+.finance-kpis { gap:8px; }
+.finance-kpi { min-height:74px; padding:10px; }
+.finance-shortcuts { gap:8px; }
+.finance-shortcuts .plan-category { min-width:0; }
+.finance-section { margin-top:17px; }
+.finance-footnote { line-height:1.6; }
+@media (max-width:380px) {
+  .report-single-day-metrics { grid-template-columns:1fr; }
+  .report-card { padding:11px; }
+  .report-card .v { font-size:1.08rem; }
+  .planner-tabs button { padding-inline:12px; }
+}
