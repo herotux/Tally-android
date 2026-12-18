@@ -728,7 +728,6 @@ function accountCard(a, b) {
       '<span class="account-card-head">' +
         emblem(emb, "account-card-emblem") +
         '<span class="account-card-bank" dir="auto">' + esc(bankName) + '</span>' +
-        '<span class="account-card-menu" aria-hidden="true">···</span>' +
       '</span>' +
       '<span class="account-card-name" dir="auto">' + esc(a.name) + '</span>' +
       '<span class="account-card-foot">' +
