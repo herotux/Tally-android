@@ -5350,6 +5350,9 @@ html[lang="fa"] .lbl {
 .planner-hero>div { display:grid; gap:3px; padding:13px; border:1px solid var(--outline-variant); border-radius:15px; background:var(--surface); }
 .planner-hero small,.planner-task-main small,.planner-habit small { color:var(--on-surface-variant); font-size:.78rem; }
 .planner-hero b { font-size:1.25rem; font-variant-numeric:tabular-nums; }
+.planner-check { display:grid; place-items:center; }
+.planner-habit-icon { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:12px; color:var(--primary); background:var(--primary-container); }
+.planner-habit-head { align-items:center; }
 .planner-calendar { background:var(--surface-container-low); border:1px solid var(--outline-variant); border-radius:20px; padding:14px; margin:14px 0; }
 .planner-calendar-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
 .planner-cal-week,.planner-cal-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; text-align:center; }
