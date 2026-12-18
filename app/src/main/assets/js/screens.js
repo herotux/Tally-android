@@ -195,7 +195,7 @@ function drawScreen() {
         ["home", "home"],
         ["assets", "wallet"],
         ["commitments", "event", "commitments.title"],
-        ["planner", "check", "برنامه"],
+        ["planner", "check", "کارها"],
       ]
         .map(
           ([k, i, label]) =>
