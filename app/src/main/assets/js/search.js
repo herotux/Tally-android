@@ -226,7 +226,7 @@ function hl(raw) {
 }
 /* what an entry can be found by: its payee, note, category, accounts and the loan's person */
 function srTexts(t) {
-  const out = [t.payee, t.note, (acc(t.account) || {}).name, t.to && (acc(t.to) || {}).name];
+  const out = [t.payee, t.note, ...(t.tags || []).map(x => "#" + x), (acc(t.account) || {}).name, t.to && (acc(t.to) || {}).name];
   if (t.cat) out.push(catName(cat(t.cat)));
   if (t.type === "loan" && loan(t.loan)) out.push(loanWho(loan(t.loan)));
   return out.filter(Boolean);
