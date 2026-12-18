@@ -56,7 +56,7 @@ create unique index if not exists family_one_pending_invitation
 create or replace function public.family_is_member(p_family_id uuid)
 returns boolean
 language sql stable security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
   select exists (
     select 1 from public.family_memberships m
@@ -69,7 +69,7 @@ $$;
 create or replace function public.family_is_owner(p_family_id uuid)
 returns boolean
 language sql stable security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
   select exists (
     select 1 from public.family_memberships m
@@ -83,7 +83,7 @@ $$;
 create or replace function public.family_has_active_entitlement(p_user_id uuid)
 returns boolean
 language sql stable security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
   select exists (
     select 1 from public.family_module_entitlements e
@@ -97,7 +97,7 @@ $$;
 create or replace function public.family_enforce_two_members()
 returns trigger
 language plpgsql security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_creator uuid;
@@ -141,7 +141,7 @@ for each row execute function public.family_enforce_two_members();
 create or replace function public.family_create(p_name text)
 returns uuid
 language plpgsql security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_user uuid := auth.uid();
@@ -176,7 +176,7 @@ $$;
 create or replace function public.family_create_invitation(p_family_id uuid, p_ttl_hours integer default 48)
 returns uuid
 language plpgsql security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_user uuid := auth.uid();
@@ -214,7 +214,7 @@ $$;
 create or replace function public.family_accept_invitation(p_invite_token uuid)
 returns uuid
 language plpgsql security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_user uuid := auth.uid();
@@ -274,7 +274,7 @@ $$;
 create or replace function public.family_revoke_invitation(p_family_id uuid)
 returns boolean
 language plpgsql security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 begin
   if auth.uid() is null then raise exception 'authentication_required'; end if;
