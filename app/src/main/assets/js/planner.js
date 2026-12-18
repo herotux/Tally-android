@@ -138,7 +138,7 @@ function plannerEventSave() {
   PLANNER_FORM=null;closeSheet();commit();if(remind)askNotify();snack(old?"رویداد ویرایش شد":"رویداد ثبت شد");
 }
 function plannerEventToggle(id) { const x=plannerEvent(id);if(!x)return;x.status=x.status==="done"?"open":"done";x.updatedAt=Date.now();commit(); }
-function plannerEventDelete(id) { askDialog("حذف رویداد؟","فقط رویداد و یادآوری آن حذف می‌شود؛ اطلاعات مالی تغییر نمی‌کند.","حذف",()=>{S.events=S.events.filter(x=>x.id!==id);closeSheet();commit();},{cancel:T("common.cancel")}); }
+function plannerEventDelete(id) { const x=plannerEvent(id); if(!x)return; askDialog("حذف رویداد؟","فقط رویداد و یادآوری آن حذف می‌شود؛ اطلاعات مالی تغییر نمی‌کند. پس از حذف امکان بازگردانی کوتاه‌مدت وجود دارد.","حذف",()=>{closeSheet();withUndo("رویداد حذف شد",()=>{S.events=S.events.filter(e=>e.id!==id);});},{cancel:T("common.cancel"),danger:true}); }
 
 function plannerForm(id, seed) {
   const old=id?plannerTask(id):null;
@@ -189,9 +189,9 @@ function plannerToggle(id) {
 }
 function plannerDelete(id) {
   const x=plannerTask(id); if(!x)return;
-  askDialog("حذف کار؟","این کار از برنامه حذف می‌شود. اطلاعات مالی مرتبط دست‌نخورده می‌ماند.","حذف",()=>{
-    S.tasks=S.tasks.filter(t=>t.id!==id); closeSheet(); commit(); snack("کار حذف شد");
-  },{cancel:T("common.cancel")});
+  askDialog("حذف کار؟","این کار از برنامه حذف می‌شود. اطلاعات مالی مرتبط دست‌نخورده می‌ماند و پس از حذف می‌توانی آن را بازگردانی کنی.","حذف",()=>{
+    closeSheet(); withUndo("کار حذف شد",()=>{S.tasks=S.tasks.filter(t=>t.id!==id);});
+  },{cancel:T("common.cancel"),danger:true});
 }
 function habitForm(id) {
   const old=id?plannerHabit(id):null; if(id&&!old)return;
@@ -216,7 +216,7 @@ function habitCheck(id,day) {
   h.updatedAt=Date.now(); commit();
 }
 function habitPause(id) { const h=plannerHabit(id);if(!h)return;h.status=h.status==="paused"?"active":"paused";h.updatedAt=Date.now();commit(); }
-function habitDelete(id) { askDialog("حذف عادت؟","سابقهٔ ثبت این عادت نیز حذف می‌شود.","حذف",()=>{S.habits=S.habits.filter(h=>h.id!==id);closeSheet();commit();},{cancel:T("common.cancel")}); }
+function habitDelete(id) { const h=plannerHabit(id); if(!h)return; askDialog("حذف عادت؟","با حذف عادت، همهٔ روزهای ثبت‌شدهٔ آن هم پاک می‌شود. پس از حذف می‌توانی عادت و سابقه‌اش را بازگردانی.","حذف",()=>{closeSheet();withUndo("عادت و سابقهٔ آن حذف شد",()=>{S.habits=S.habits.filter(x=>x.id!==id);});},{cancel:T("common.cancel"),danger:true}); }
 function goalWoopForm(id) {
   const g=(S.financialGoals||[]).find(x=>x.id===id);if(!g)return;
   PLANNER_FORM={woopId:id};
