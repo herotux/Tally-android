@@ -72,13 +72,13 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     var showBalance by remember { mutableStateOf(true) }
     Column(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("چوب‌خط", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("نمای کلی وضعیت مالی", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("نمای کلی وضعیت مالی", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, border = CardDefaults.outlinedCardBorder()) {
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -91,7 +91,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = CardDefaults.outlinedCardBorder(), elevation = CardDefaults.cardElevation(0.dp)
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("موجودی حساب‌ها", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                     IconButton(onClick = { showBalance = !showBalance }, modifier = Modifier.size(32.dp)) {
@@ -115,14 +115,14 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             MetricCard("درآمد این ماه", income, unit, true, Modifier.weight(1f))
             MetricCard("هزینه این ماه", expense, unit, false, Modifier.weight(1f))
         }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionTitle("روند هفتگی", "هزینه‌های ثبت‌شده در ۷ روز اخیر")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("روند هفتگی", "هزینه‌های ۷ روز اخیر")
             Card(
                 Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = CardDefaults.outlinedCardBorder(), elevation = CardDefaults.cardElevation(0.dp)
             ) {
-                WeeklyChart(weekTx, Modifier.padding(18.dp))
+                WeeklyChart(weekTx, Modifier.padding(14.dp))
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -135,7 +135,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = CardDefaults.outlinedCardBorder(), elevation = CardDefaults.cardElevation(0.dp)
                 ) {
-                    Column(Modifier.padding(horizontal = 16.dp)) {
+                    Column(Modifier.padding(horizontal = 14.dp)) {
                         currencyAccounts.take(4).forEachIndexed { index, account ->
                             AccountRow(account, unit, showBalance)
                             if (index < minOf(currencyAccounts.size, 4) - 1) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = .55f))
@@ -173,7 +173,7 @@ private fun MetricCard(title: String, amount: Long, unit: String, positive: Bool
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = CardDefaults.outlinedCardBorder(), elevation = CardDefaults.cardElevation(0.dp)
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(if (positive) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward, null,
                     tint = if (positive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp))
@@ -200,7 +200,7 @@ private fun EmptyPanel(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)),
         elevation = CardDefaults.cardElevation(0.dp)
     ) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.size(42.dp)) {
                 Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
@@ -214,7 +214,7 @@ private fun EmptyPanel(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
 
 @Composable
 private fun AccountRow(account: AccountEntity, unit: String, visible: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(42.dp)) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.AccountBalanceWallet, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
@@ -276,21 +276,29 @@ private fun WeeklyChart(transactions: List<TransactionEntity>, modifier: Modifie
     val track = MaterialTheme.colorScheme.surfaceVariant
     val maxAmount = max(1L, totals.maxOrNull() ?: 0L)
     val labels = dayData.map { it.second }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(100.dp)) {
-            val gap = 12.dp.toPx()
-            val barWidth = (size.width - gap * 6) / 7
-            totals.forEachIndexed { index, amount ->
-                val height = (size.height * .88f * amount.toFloat() / maxAmount.toFloat()).coerceAtLeast(4.dp.toPx())
-                val x = index * (barWidth + gap)
-                drawRoundRect(track, Offset(x, 0f), Size(barWidth, size.height), CornerRadius(8.dp.toPx()))
-                drawRoundRect(primary, Offset(x, size.height - height), Size(barWidth, height), CornerRadius(8.dp.toPx()))
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (totals.all { it == 0L }) {
+            Text(
+                "هنوز هزینه‌ای برای نمایش ثبت نشده است.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        } else {
+            Canvas(Modifier.fillMaxWidth().height(68.dp)) {
+                val gap = 10.dp.toPx()
+                val barWidth = (size.width - gap * 6) / 7
+                totals.forEachIndexed { index, amount ->
+                    val height = (size.height * .9f * amount.toFloat() / maxAmount.toFloat()).coerceAtLeast(4.dp.toPx())
+                    val x = index * (barWidth + gap)
+                    drawRoundRect(track, Offset(x, 0f), Size(barWidth, size.height), CornerRadius(7.dp.toPx()))
+                    drawRoundRect(primary, Offset(x, size.height - height), Size(barWidth, height), CornerRadius(7.dp.toPx()))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                labels.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            labels.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        if (totals.all { it == 0L }) Text("در این هفته هزینه‌ای ثبت نشده است.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
