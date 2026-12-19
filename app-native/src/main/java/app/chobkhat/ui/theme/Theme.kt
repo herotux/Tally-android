@@ -2,6 +2,9 @@ package app.chobkhat.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -22,7 +25,7 @@ private val LightScheme = lightColorScheme(
     error = ChobColors.Expense
 )
 
-private val DarkScheme = darkColorScheme(
+private val ChobShapes = Shapes(\n    extraSmall = RoundedCornerShape(8.dp),\n    small = RoundedCornerShape(12.dp),\n    medium = RoundedCornerShape(16.dp),\n    large = RoundedCornerShape(20.dp),\n    extraLarge = RoundedCornerShape(24.dp)\n)\n\nprivate val DarkScheme = darkColorScheme(
     primary = ChobColors.BrandDark,
     onPrimary = ChobColors.DarkBackground,
     primaryContainer = ColorTokens.DarkBrandContainer,
@@ -46,6 +49,7 @@ fun ChobKhatTheme(
     MaterialTheme(
         colorScheme = if (darkTheme) DarkScheme else LightScheme,
         typography = ChobTypography,
+        shapes = ChobShapes,
         content = content
     )
 }
