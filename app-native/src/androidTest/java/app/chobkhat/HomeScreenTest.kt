@@ -15,9 +15,11 @@ class HomeScreenTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun homeScreenShowsCoreFinancialSections() {
+    fun homeScreenShowsLiveFinancialSections() {
         compose.onNodeWithText("چوب‌خط").assertIsDisplayed()
-        compose.onNodeWithText("دارایی خالص").assertIsDisplayed()
+        compose.onNodeWithText("موجودی حساب‌ها").assertIsDisplayed()
+        compose.onNodeWithText("درآمد این ماه").assertIsDisplayed()
+        compose.onNodeWithText("هزینه این ماه").assertIsDisplayed()
         compose.onNodeWithText("حساب‌های من").assertIsDisplayed()
         compose.onNodeWithText("تراکنش‌های اخیر").assertIsDisplayed()
     }
