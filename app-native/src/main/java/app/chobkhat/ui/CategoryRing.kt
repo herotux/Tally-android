@@ -130,7 +130,7 @@ fun CategoryRing(
 
             Canvas(Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val innerRadius = 81.dp.toPx()
+                val innerRadius = 68.dp.toPx()
                 val outerRadius = (radius - tileWidth / 2f - 5f).dp.toPx()
                 ringLinks.forEach { (index, segmentAngle) ->
                     val tileAngle = -90f + index * 360f / ringCategories.size + ringRotation
@@ -284,8 +284,13 @@ private fun selectRingRotation(
     itemCount: Int,
     radius: Float
 ): Float {
-    if (links.size < 2) return 0f
-    val innerRadius = 81.0
+    if (links.isEmpty()) return 0f
+    if (links.size == 1) {
+        val (index, segmentAngle) = links.first()
+        val categoryAngle = -90f + index * 360f / itemCount
+        return ((segmentAngle - categoryAngle + 360f) % 360f)
+    }
+    val innerRadius = 68.0
     val outerRadius = (radius - 36f).toDouble()
 
     fun point(angle: Float, distance: Double): Pair<Double, Double> {
