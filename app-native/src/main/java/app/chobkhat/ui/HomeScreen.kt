@@ -1,7 +1,8 @@
 package app.chobkhat.ui
 
 import androidx.compose.foundation.Canvas
-import android.icu.util.PersianCalendar
+import android.icu.util.Calendar as IcuCalendar
+import android.icu.util.ULocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -44,11 +45,18 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         accounts.firstOrNull { it.currencyCode == "IRR" }?.currencyCode ?: accounts.firstOrNull()?.currencyCode ?: "IRR"
     }
     val now = remember { System.currentTimeMillis() }
-    val monthStart = remember(now) { PersianCalendar().apply {
-        timeInMillis = now; set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    val monthStart = remember(now) { IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
+        timeInMillis = now
+        set(IcuCalendar.DAY_OF_MONTH, 1)
+        set(IcuCalendar.HOUR_OF_DAY, 0)
+        set(IcuCalendar.MINUTE, 0)
+        set(IcuCalendar.SECOND, 0)
+        set(IcuCalendar.MILLISECOND, 0)
     }.timeInMillis }
-    val monthEnd = remember(monthStart) { PersianCalendar().apply { timeInMillis = monthStart; add(Calendar.MONTH, 1) }.timeInMillis }
+    val monthEnd = remember(monthStart) { IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
+        timeInMillis = monthStart
+        add(IcuCalendar.MONTH, 1)
+    }.timeInMillis }
     val weekStart = remember(now) { Calendar.getInstance().apply {
         timeInMillis = now; add(Calendar.DAY_OF_YEAR, -6); set(Calendar.HOUR_OF_DAY, 0)
         set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
