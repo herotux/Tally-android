@@ -112,10 +112,10 @@ fun QuickActionsOverlay(
         // Four actions occupy a compact arc around the FAB. Positions are measured
         // from the FAB anchor, not from arbitrary points on the screen.
         val orbit = listOf(
-            Triple(18.dp, (-154).dp, 0),
-            Triple(112.dp, (-112).dp, 1),
-            Triple(154.dp, (-18).dp, 2),
-            Triple(108.dp, (-88).dp, 3)
+            Triple(0.dp, (-138).dp, 0),
+            Triple(57.dp, (-129).dp, 1),
+            Triple(105.dp, (-73).dp, 2),
+            Triple(122.dp, (-8).dp, 3)
         )
         orbit.forEach { (x, y, index) ->
             AnimatedVisibility(
@@ -237,28 +237,32 @@ fun QuickActionsOverlay(
 private fun QuickActionPill(action: QuickAction, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(116.dp).height(56.dp)
+        modifier = Modifier.width(72.dp).height(78.dp)
             .semantics { contentDescription = action.title },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shadowElevation = 7.dp,
         tonalElevation = 3.dp
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Column(
+            modifier = Modifier.fillMaxSize().padding(vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Text(action.title, style = MaterialTheme.typography.labelLarge)
             Surface(shape = CircleShape, color = action.tint.copy(alpha = 0.17f)) {
                 Icon(
                     action.icon,
                     contentDescription = null,
                     tint = action.tint,
-                    modifier = Modifier.padding(8.dp).size(21.dp)
+                    modifier = Modifier.padding(7.dp).size(23.dp)
                 )
             }
+            Text(
+                action.title,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1
+            )
         }
     }
 }
