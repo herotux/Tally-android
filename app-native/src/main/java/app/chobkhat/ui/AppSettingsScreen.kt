@@ -1,0 +1,75 @@
+package app.chobkhat.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.CurrencyExchange
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun AppSettingsScreen(onBack: () -> Unit, onChartSettingsClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "بازگشت")
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("تنظیمات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("شخصی‌سازی و مدیریت برنامه", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
+            "تنظیمات نمودار", "نحوه نمایش مبلغ در مرکز نمودار خانه", onClick = onChartSettingsClick)
+        SettingsEntry({ Icon(Icons.Outlined.Palette, contentDescription = null) },
+            "ظاهر برنامه", "رنگ‌بندی و شیوه نمایش", enabled = false)
+        SettingsEntry({ Icon(Icons.Outlined.Category, contentDescription = null) },
+            "مدیریت دسته‌ها", "ساخت، ویرایش و مرتب‌سازی دسته‌ها", enabled = false)
+        SettingsEntry({ Icon(Icons.Outlined.CurrencyExchange, contentDescription = null) },
+            "واحد پول و نمایش اعداد", "تنظیم واحد پول و شیوه نمایش مبلغ‌ها", enabled = false)
+        SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
+            "پشتیبان‌گیری", "تهیه نسخه پشتیبان و بازیابی اطلاعات", enabled = false)
+    }
+}
+
+@Composable
+private fun SettingsEntry(icon: @Composable () -> Unit, title: String, description: String,
+    enabled: Boolean = true, onClick: () -> Unit = {}) {
+    Surface(modifier = Modifier.fillMaxWidth().then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                androidx.compose.foundation.layout.Box(Modifier.padding(10.dp)) { icon() }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (!enabled) Text("به‌زودی", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
