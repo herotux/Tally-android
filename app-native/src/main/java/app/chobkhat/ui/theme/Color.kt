@@ -6,7 +6,9 @@ import androidx.compose.ui.graphics.Color
 object ChobColors {
     val BrandLight = Color(0xFF087F5B)
     val BrandDark = Color(0xFF43B889)
-    val BrandInteractive = Color(0xFF07966B)\n    val LightBrandContainer = Color(0xFFE8F5EF)\n    val DarkBrandContainer = Color(0xFF123D32)
+    val BrandInteractive = Color(0xFF07966B)
+    val LightBrandContainer = Color(0xFFE8F5EF)
+    val DarkBrandContainer = Color(0xFF123D32)
     val LightBackground = Color(0xFFF6F7F6)
     val LightSurface = Color(0xFFFFFFFF)
     val LightSurfaceAlt = Color(0xFFF0F2F0)
