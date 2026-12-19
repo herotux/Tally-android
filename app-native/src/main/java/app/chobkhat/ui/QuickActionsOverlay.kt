@@ -115,7 +115,7 @@ fun QuickActionsOverlay(
             Triple(18.dp, (-154).dp, 0),
             Triple(112.dp, (-112).dp, 1),
             Triple(154.dp, (-18).dp, 2),
-            Triple(108.dp, 72.dp, 3)
+            Triple(108.dp, (-88).dp, 3)
         )
         orbit.forEach { (x, y, index) ->
             AnimatedVisibility(
@@ -176,7 +176,7 @@ fun QuickActionsOverlay(
                     if (kotlin.math.abs(angle) <= 51f) {
                         val radians = angle * PI.toFloat() / 180f
                         val x = -70f + radiusDp * cos(radians) - 74f
-                        val y = with(density) { centerY.toPx() / density.density } +
+                        val y = centerY.value +
                             radiusDp * sin(radians) - 28f
                         AnimatedVisibility(
                             visible = true,
