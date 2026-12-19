@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,6 +37,7 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,9 +47,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalLayoutDirection
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
@@ -75,7 +75,7 @@ private val quickExpenseCategories = listOf(
     QuickCategory("تفریح", Icons.Outlined.Movie, Color(0xFFFFC857)),
     QuickCategory("قبوض", Icons.Outlined.ReceiptLong, Color(0xFF45B8AC)),
     QuickCategory("خرید", Icons.Outlined.ShoppingBag, Color(0xFF70B7F5)),
-    QuickCategory("سایر", Icons.Outlined.Add, Color(0xFFB0B7C3))
+    QuickCategory("سایر", Icons.Outlined.MoreHoriz, Color(0xFFB0B7C3))
 )
 
 private val quickActions = listOf(
@@ -89,6 +89,10 @@ private val quickActions = listOf(
     QuickAction("سایر", "more", Icons.Outlined.MoreHoriz, Color(0xFFB0B7C3))
 )
 
+private fun normalizeDegrees(value: Float): Float {
+    return ((value + 540f) % 360f) - 180f
+}
+
 @Composable
 fun QuickActionsOverlay(
     onExpenseCategorySelected: (String) -> Unit,
@@ -100,38 +104,43 @@ fun QuickActionsOverlay(
     val wheelRotation = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val wheelRadius = with(density) { 230.dp.toPx() }
-    val itemStep = 22f
-    val maxRotation = ((quickExpenseCategories.size - 1) * itemStep / 2f)
 
-    // Keep the overlay's geometry physical (right means screen-right) even in the RTL app.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    CompositionLocalProvider {
         BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            val width = maxWidth
+            val height = maxHeight
+
+            // The FAB and its orbit share one exact center. The 90dp inset keeps
+            // every 48dp action fully inside the available area on compact phones.
+            val fabCenterX = (width - 90.dp).coerceAtLeast(90.dp)
+            val fabCenterY = (height - 90.dp).coerceAtLeast(90.dp)
+            val fabSize = 56.dp
+            val actionSize = 48.dp
+            val orbitRadius = 64.dp
+
             if (menuExpanded || categoriesExpanded) {
                 Box(
-                    Modifier.fillMaxSize().clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        categoriesExpanded = false
-                        menuExpanded = false
-                    }
+                    Modifier.fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.10f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            menuExpanded = false
+                            categoriesExpanded = false
+                        }
                 )
             }
 
-            // Eight icon-only actions orbit the FAB with even spacing. The anchor is
-            // inset enough to keep the full orbit inside the available content area.
-            val orbitRadius = 76.dp
-            val orbitAngles = listOf(142f, 173f, 204f, 235f, 266f, 297f, 328f, 359f)
+            // Eight actions are distributed at equal 45-degree intervals around
+            // the unchanged FAB center, rather than positioned from a second anchor.
             quickActions.forEachIndexed { index, action ->
-                val radians = orbitAngles[index] * PI.toFloat() / 180f
-                val x = orbitRadius * cos(radians)
-                val y = orbitRadius * sin(radians)
+                val angle = (-90f + index * 45f) * PI.toFloat() / 180f
+                val left = fabCenterX + orbitRadius * cos(angle) - actionSize / 2
+                val top = fabCenterY + orbitRadius * sin(angle) - actionSize / 2
                 AnimatedVisibility(
                     visible = menuExpanded && !categoriesExpanded,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .absoluteOffset(x = x - 124.dp, y = y - 124.dp),
+                    modifier = Modifier.offset(x = left, y = top),
                     enter = scaleIn(spring(dampingRatio = 0.62f, stiffness = 420f)) + fadeIn(),
                     exit = scaleOut(spring()) + fadeOut()
                 ) {
@@ -148,31 +157,36 @@ fun QuickActionsOverlay(
             }
 
             if (categoriesExpanded) {
-                val centerIndex = (quickExpenseCategories.size - 1) / 2f
-                val radiusDp = 230f
-                val centerY = maxHeight / 2
+                // A wheel with eight equally spaced items on a full circular track.
+                // Only the left-facing arc is rendered; dragging rotates the track,
+                // bringing the next categories into view without clipping the screen.
+                val wheelRadiusY = (height * 0.39f).coerceIn(150.dp, 250.dp)
+                val wheelRadiusPx = with(density) { wheelRadiusY.toPx() }
+                val centerY = height / 2
+                val itemStep = 45f
+                val visibleArc = 76f
+                val pillWidth = 144.dp
+                val pillHeight = 54.dp
+
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .width(220.dp)
+                        .align(Alignment.CenterEnd)
+                        .width(230.dp)
                         .fillMaxHeight()
-                        .pointerInput(maxRotation) {
+                        .pointerInput(wheelRadiusPx) {
                             detectDragGestures(
                                 onDrag = { change, dragAmount ->
                                     change.consume()
-                                    val degrees = dragAmount.y / wheelRadius * (180f / PI.toFloat())
+                                    val degrees = (dragAmount.y / wheelRadiusPx) * 90f
                                     scope.launch {
-                                        wheelRotation.snapTo(
-                                            (wheelRotation.value + degrees * 1.15f)
-                                                .coerceIn(-maxRotation, maxRotation)
-                                        )
+                                        wheelRotation.snapTo(wheelRotation.value + degrees)
                                     }
                                 },
                                 onDragEnd = {
                                     scope.launch {
                                         val target = (wheelRotation.value / itemStep).roundToInt() * itemStep
                                         wheelRotation.animateTo(
-                                            target.coerceIn(-maxRotation, maxRotation),
+                                            target,
                                             spring(dampingRatio = 0.72f, stiffness = 280f)
                                         )
                                     }
@@ -181,15 +195,17 @@ fun QuickActionsOverlay(
                         }
                 ) {
                     quickExpenseCategories.forEachIndexed { index, category ->
-                        val angle = (index - centerIndex) * itemStep + wheelRotation.value
-                        if (kotlin.math.abs(angle) <= 51f) {
-                            val radians = angle * PI.toFloat() / 180f
-                            val x = -70f + radiusDp * cos(radians) - 74f
-                            val y = centerY.value + radiusDp * sin(radians) - 28f
+                        val rawAngle = 180f + index * itemStep + wheelRotation.value
+                        val delta = normalizeDegrees(rawAngle - 180f)
+                        if (kotlin.math.abs(delta) <= visibleArc) {
+                            val radians = delta * PI.toFloat() / 180f
+                            val centerX = width - 84.dp - (1f - cos(radians)) * 54.dp
+                            val itemCenterY = centerY + wheelRadiusY * sin(radians)
+                            val left = (centerX - pillWidth / 2).coerceIn(4.dp, (width - pillWidth - 4.dp).coerceAtLeast(4.dp))
+                            val top = (itemCenterY - pillHeight / 2).coerceIn(4.dp, (height - pillHeight - 4.dp).coerceAtLeast(4.dp))
                             AnimatedVisibility(
                                 visible = true,
-                                modifier = Modifier.align(Alignment.TopEnd)
-                                    .absoluteOffset(x = x.dp, y = y.dp),
+                                modifier = Modifier.offset(x = left, y = top),
                                 enter = scaleIn(spring(dampingRatio = 0.68f, stiffness = 360f)) + fadeIn(),
                                 exit = scaleOut(spring()) + fadeOut()
                             ) {
@@ -202,14 +218,15 @@ fun QuickActionsOverlay(
                             }
                         }
                     }
+
                     Surface(
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                         tonalElevation = 4.dp
                     ) {
-                        androidx.compose.material3.Text(
-                            "برای دیدن دسته‌های دیگر، بالا و پایین بکش",
+                        Text(
+                            "برای چرخاندن گردونه، بالا و پایین بکش",
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -228,7 +245,10 @@ fun QuickActionsOverlay(
                         else -> menuExpanded = !menuExpanded
                     }
                 },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 124.dp, bottom = 124.dp),
+                modifier = Modifier.offset(
+                    x = fabCenterX - fabSize / 2,
+                    y = fabCenterY - fabSize / 2
+                ).size(fabSize),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 5.dp)
@@ -246,23 +266,20 @@ fun QuickActionsOverlay(
 private fun QuickActionIcon(action: QuickAction, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(48.dp)
-            .semantics { contentDescription = action.title },
+        modifier = Modifier.size(48.dp).semantics { contentDescription = action.title },
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
+        color = action.tint.copy(alpha = 0.17f),
         contentColor = action.tint,
-        shadowElevation = 8.dp,
-        tonalElevation = 3.dp
+        shadowElevation = 5.dp,
+        tonalElevation = 2.dp
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Surface(shape = CircleShape, color = action.tint.copy(alpha = 0.16f)) {
-                Icon(
-                    action.icon,
-                    contentDescription = action.title,
-                    tint = action.tint,
-                    modifier = Modifier.padding(9.dp).size(22.dp)
-                )
-            }
+            Icon(
+                action.icon,
+                contentDescription = action.title,
+                tint = action.tint,
+                modifier = Modifier.size(25.dp)
+            )
         }
     }
 }
@@ -271,28 +288,32 @@ private fun QuickActionIcon(action: QuickAction, onClick: () -> Unit) {
 private fun CategoryPill(category: QuickCategory, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(148.dp).height(56.dp)
+        modifier = Modifier.width(144.dp).height(54.dp)
             .semantics { contentDescription = category.title },
-        shape = RoundedCornerShape(19.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shadowElevation = 7.dp,
         tonalElevation = 3.dp
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            androidx.compose.material3.Text(category.title, style = MaterialTheme.typography.labelLarge)
             Surface(shape = CircleShape, color = category.tint.copy(alpha = 0.17f)) {
                 Icon(
                     category.icon,
                     contentDescription = null,
                     tint = category.tint,
-                    modifier = Modifier.padding(8.dp).size(22.dp)
+                    modifier = Modifier.padding(8.dp).size(21.dp)
                 )
             }
+            Text(
+                text = category.title,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1
+            )
         }
     }
 }
