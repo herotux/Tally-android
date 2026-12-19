@@ -1,8 +1,9 @@
 package app.chobkhat.ui
 
-import androidx.compose.foundation.Canvas
+import android.icu.text.SimpleDateFormat
 import android.icu.util.Calendar as IcuCalendar
 import android.icu.util.ULocale
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,9 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.chobkhat.core.format.formatAmount
@@ -33,6 +37,7 @@ import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
 import java.util.Calendar
+import java.util.Date
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -42,171 +47,432 @@ fun HomeScreen(modifier: Modifier = Modifier) {
     val db = remember(context) { DatabaseProvider.get(context) }
     val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
     val currency = remember(accounts) {
-        accounts.firstOrNull { it.currencyCode == "IRR" }?.currencyCode ?: accounts.firstOrNull()?.currencyCode ?: "IRR"
+        accounts.firstOrNull { it.currencyCode == "IRR" }?.currencyCode
+            ?: accounts.firstOrNull()?.currencyCode ?: "IRR"
     }
     val now = remember { System.currentTimeMillis() }
-    val monthStart = remember(now) { IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
-        timeInMillis = now
-        set(IcuCalendar.DAY_OF_MONTH, 1)
-        set(IcuCalendar.HOUR_OF_DAY, 0)
-        set(IcuCalendar.MINUTE, 0)
-        set(IcuCalendar.SECOND, 0)
-        set(IcuCalendar.MILLISECOND, 0)
-    }.timeInMillis }
-    val monthEnd = remember(monthStart) { IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
-        timeInMillis = monthStart
-        add(IcuCalendar.MONTH, 1)
-    }.timeInMillis }
-    val weekStart = remember(now) { Calendar.getInstance().apply {
-        timeInMillis = now; add(Calendar.DAY_OF_YEAR, -6); set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }.timeInMillis }
-    val monthTx by db.transactions().observeBetweenForCurrency(currency, monthStart, monthEnd).collectAsState(initial = emptyList())
-    val weekTx by db.transactions().observeBetweenForCurrency(currency, weekStart, now + 1).collectAsState(initial = emptyList())
-    val recent by db.transactions().observeRecentForCurrency(currency, 6).collectAsState(initial = emptyList())
+    val monthCalendar = remember(now) {
+        IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
+            timeInMillis = now
+            set(IcuCalendar.DAY_OF_MONTH, 1)
+            set(IcuCalendar.HOUR_OF_DAY, 0)
+            set(IcuCalendar.MINUTE, 0)
+            set(IcuCalendar.SECOND, 0)
+            set(IcuCalendar.MILLISECOND, 0)
+        }
+    }
+    val monthStart = remember(monthCalendar) { monthCalendar.timeInMillis }
+    val monthEnd = remember(monthStart) {
+        IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
+            timeInMillis = monthStart
+            add(IcuCalendar.MONTH, 1)
+        }.timeInMillis
+    }
+    val monthLabel = remember(now) {
+        SimpleDateFormat("MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(now))
+    }
+    val weekStart = remember(now) {
+        Calendar.getInstance().apply {
+            timeInMillis = now
+            add(Calendar.DAY_OF_YEAR, -6)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val monthTx by db.transactions()
+        .observeBetweenForCurrency(currency, monthStart, monthEnd)
+        .collectAsState(initial = emptyList())
+    val weekTx by db.transactions()
+        .observeBetweenForCurrency(currency, weekStart, now + 1)
+        .collectAsState(initial = emptyList())
+    val recent by db.transactions()
+        .observeRecentForCurrency(currency, 5)
+        .collectAsState(initial = emptyList())
+
     val currencyAccounts = accounts.filter { it.currencyCode == currency }
     val balance = currencyAccounts.sumOf { it.balanceMinor }
     val income = monthTx.filter { it.isIncome() }.sumOf { abs(it.amountMinor) }
     val expense = monthTx.filter { it.isExpense() }.sumOf { abs(it.amountMinor) }
-    val unit = when (currency) { "IRR" -> "ریال"; "IRT" -> "تومان"; else -> currency }
+    val weekExpense = weekTx.filter { it.isExpense() }.sumOf { abs(it.amountMinor) }
+    val unit = when (currency) {
+        "IRR" -> "ریال"
+        "IRT" -> "تومان"
+        else -> currency
+    }
     var showBalance by remember { mutableStateOf(true) }
+
     Column(
-        modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("چوب‌خط", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("نمای کلی وضعیت مالی", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, border = CardDefaults.outlinedCardBorder()) {
-                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = "حساب‌ها", tint = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
-        Card(
-            Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = CardDefaults.outlinedCardBorder(), elevation = CardDefaults.cardElevation(0.dp)
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("موجودی حساب‌ها", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { showBalance = !showBalance }, modifier = Modifier.size(32.dp)) {
-                        Icon(if (showBalance) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                            contentDescription = if (showBalance) "پنهان کردن موجودی" else "نمایش موجودی")
-                    }
-                }
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (showBalance) formatAmount(balance) else "••••••••",
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 31.sp), fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 5.dp))
-                }
-                Text(
-                    if (currencyAccounts.isEmpty()) "برای شروع، یک حساب اضافه کن."
-                    else "بر پایهٔ ${currencyAccounts.size} حساب",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard("درآمد این ماه", income, unit, true, Modifier.weight(1f))
-            MetricCard("هزینه این ماه", expense, unit, false, Modifier.weight(1f))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionTitle("روند هفتگی", "هزینه‌های ۷ روز اخیر")
-            Card(
-                Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = CardDefaults.outlinedCardBorder(), elevation = CardDefaults.cardElevation(0.dp)
-            ) {
-                WeeklyChart(weekTx, Modifier.padding(14.dp))
-            }
-        }
+        HomeHeader(monthLabel)
+
+        BalanceCard(
+            balance = balance,
+            unit = unit,
+            accountCount = currencyAccounts.size,
+            visible = showBalance,
+            onToggleVisibility = { showBalance = !showBalance }
+        )
+
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionTitle("حساب‌های من", "${currencyAccounts.size} حساب")
+            SectionHeading("خلاصه این ماه", monthLabel)
+            MonthlyFlowCard(income, expense, unit)
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionHeading("روند هزینه‌ها", "هفت روز گذشته")
+            WeeklySpendingCard(weekTx, weekExpense, unit)
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionHeading("حساب‌های من", "${currencyAccounts.size} حساب")
             if (currencyAccounts.isEmpty()) {
-                EmptyPanel(Icons.Outlined.AccountBalanceWallet, "هنوز حسابی ثبت نشده", "بعد از افزودن حساب، موجودی آن را اینجا می‌بینی.")
+                EmptyPanel(
+                    Icons.Outlined.AccountBalanceWallet,
+                    "هنوز حسابی ثبت نشده",
+                    "با افزودن حساب، موجودی آن را در این بخش می‌بینی."
+                )
             } else {
-                Card(
-                    Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = CardDefaults.outlinedCardBorder(), elevation = CardDefaults.cardElevation(0.dp)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
-                    Column(Modifier.padding(horizontal = 14.dp)) {
-                        currencyAccounts.take(4).forEachIndexed { index, account ->
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        currencyAccounts.take(3).forEachIndexed { index, account ->
                             AccountRow(account, unit, showBalance)
-                            if (index < minOf(currencyAccounts.size, 4) - 1) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = .55f))
+                            if (index < minOf(currencyAccounts.size, 3) - 1) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            }
                         }
                     }
                 }
             }
         }
+
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionTitle("تراکنش‌های اخیر", if (recent.isEmpty()) "هنوز تراکنشی ثبت نشده" else "آخرین فعالیت‌ها")
+            SectionHeading("تراکنش‌های اخیر", "آخرین فعالیت‌های مالی")
             if (recent.isEmpty()) {
-                EmptyPanel(Icons.Outlined.ReceiptLong, "هنوز چیزی ثبت نکرده‌ای", "با ثبت اولین درآمد یا هزینه، این بخش به‌روز می‌شود.")
+                EmptyPanel(
+                    Icons.Outlined.ReceiptLong,
+                    "هنوز تراکنشی ثبت نشده",
+                    "پس از ثبت اولین درآمد یا هزینه، فعالیت‌ها اینجا نمایش داده می‌شوند."
+                )
             } else {
-                Card(
-                    Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = CardDefaults.outlinedCardBorder(), elevation = CardDefaults.cardElevation(0.dp)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         recent.forEachIndexed { index, tx ->
                             TransactionRow(tx, unit)
-                            if (index < recent.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = .55f))
+                            if (index < recent.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            }
                         }
                     }
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun MetricCard(title: String, amount: Long, unit: String, positive: Boolean, modifier: Modifier) {
-    Card(
-        modifier, shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = CardDefaults.outlinedCardBorder(), elevation = CardDefaults.cardElevation(0.dp)
+private fun HomeHeader(monthLabel: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(if (positive) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward, null,
-                    tint = if (positive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp))
-                Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "خانه",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "نمای کلی وضعیت مالی",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    monthLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
             }
-            Text(formatAmount(amount), fontWeight = FontWeight.SemiBold, fontSize = 18.sp, maxLines = 1)
-            Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun SectionTitle(title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun BalanceCard(
+    balance: Long,
+    unit: String,
+    accountCount: Int,
+    visible: Boolean,
+    onToggleVisibility: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Outlined.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "موجودی کل حساب‌ها",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                IconButton(onClick = onToggleVisibility, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        if (visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                        contentDescription = if (visible) "پنهان کردن موجودی" else "نمایش موجودی",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    if (visible) formatAmount(balance) else "••••••••",
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.displayMedium.copy(fontSize = 30.sp),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    unit,
+                    modifier = Modifier.padding(bottom = 5.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Text(
+                if (accountCount == 0) "برای شروع، یک حساب اضافه کن."
+                else "مجموع موجودی ${accountCount} حساب فعال",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
 @Composable
-private fun EmptyPanel(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, body: String) {
-    Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)),
-        elevation = CardDefaults.cardElevation(0.dp)
+private fun MonthlyFlowCard(income: Long, expense: Long, unit: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
-        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.size(36.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Row(
+            modifier = Modifier.padding(vertical = 16.dp, horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FlowMetric(
+                title = "درآمد",
+                amount = income,
+                unit = unit,
+                positive = true,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .height(48.dp)
+                    .background(MaterialTheme.colorScheme.outline)
+            )
+            FlowMetric(
+                title = "هزینه",
+                amount = expense,
+                unit = unit,
+                positive = false,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FlowMetric(
+    title: String,
+    amount: Long,
+    unit: String,
+    positive: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val semanticColor = if (positive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    Column(
+        modifier = modifier.padding(horizontal = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Surface(shape = CircleShape, color = semanticColor.copy(alpha = .10f)) {
+                Icon(
+                    if (positive) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward,
+                    contentDescription = null,
+                    tint = semanticColor,
+                    modifier = Modifier.padding(6.dp).size(16.dp)
+                )
+            }
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            formatAmount(amount),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            unit,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, subtitle: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun WeeklySpendingCard(transactions: List<TransactionEntity>, total: Long, unit: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(
+                    formatAmount(total),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    unit,
+                    modifier = Modifier.padding(bottom = 3.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "جمع هزینه‌ها",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            WeeklyChart(transactions)
+        }
+    }
+}
+
+@Composable
+private fun EmptyPanel(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    body: String
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -214,14 +480,38 @@ private fun EmptyPanel(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
 
 @Composable
 private fun AccountRow(account: AccountEntity, unit: String, visible: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(42.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.AccountBalanceWallet, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            shape = RoundedCornerShape(11.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.size(42.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Outlined.AccountBalanceWallet,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
-        Text(account.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (visible) formatAmount(account.balanceMinor) else "••••••", fontWeight = FontWeight.SemiBold)
+        Text(
+            account.name,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                if (visible) formatAmount(account.balanceMinor) else "••••••",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
             Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -231,31 +521,67 @@ private fun AccountRow(account: AccountEntity, unit: String, visible: Boolean) {
 private fun TransactionRow(tx: TransactionEntity, unit: String) {
     val income = tx.isIncome()
     val expense = tx.isExpense()
-    val color = when { income -> MaterialTheme.colorScheme.primary; expense -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSurface }
-    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(40.dp)) {
+    val semanticColor = when {
+        income -> MaterialTheme.colorScheme.primary
+        expense -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            shape = RoundedCornerShape(11.dp),
+            color = semanticColor.copy(alpha = .10f),
+            modifier = Modifier.size(42.dp)
+        ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(if (income) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward, null, tint = color)
+                Icon(
+                    if (income) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward,
+                    contentDescription = null,
+                    tint = semanticColor
+                )
             }
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(tx.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (income) "دریافت" else if (expense) "پرداخت" else "تراکنش", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                tx.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                if (income) "دریافت" else if (expense) "پرداخت" else "تراکنش",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text((if (income) "+ " else if (expense) "− " else "") + formatAmount(abs(tx.amountMinor)), color = color, fontWeight = FontWeight.SemiBold)
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                (if (income) "+ " else if (expense) "− " else "") + formatAmount(abs(tx.amountMinor)),
+                color = semanticColor,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
             Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun WeeklyChart(transactions: List<TransactionEntity>, modifier: Modifier = Modifier) {
+private fun WeeklyChart(transactions: List<TransactionEntity>) {
     val dayData = (6 downTo 0).map { offset ->
         val day = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_YEAR, -offset); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_YEAR, -offset)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
         }
         val start = day.timeInMillis
         val label = when (day.get(Calendar.DAY_OF_WEEK)) {
@@ -268,35 +594,43 @@ private fun WeeklyChart(transactions: List<TransactionEntity>, modifier: Modifie
             else -> "ج"
         }
         day.add(Calendar.DAY_OF_YEAR, 1)
-        val amount = transactions.filter { it.isExpense() && it.occurredAtEpochMillis >= start && it.occurredAtEpochMillis < day.timeInMillis }.sumOf { abs(it.amountMinor) }
+        val amount = transactions
+            .filter { it.isExpense() && it.occurredAtEpochMillis >= start && it.occurredAtEpochMillis < day.timeInMillis }
+            .sumOf { abs(it.amountMinor) }
         amount to label
     }
-    val totals = dayData.map { it.first }
-    val primary = MaterialTheme.colorScheme.primary
+    val values = dayData.map { it.first }
+    val maxAmount = max(1L, values.maxOrNull() ?: 0L)
+    val brand = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceVariant
-    val maxAmount = max(1L, totals.maxOrNull() ?: 0L)
-    val labels = dayData.map { it.second }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (totals.all { it == 0L }) {
-            Text(
-                "هنوز هزینه‌ای برای نمایش ثبت نشده است.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-        } else {
-            Canvas(Modifier.fillMaxWidth().height(68.dp)) {
-                val gap = 10.dp.toPx()
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(76.dp)) {
+                val gap = 9.dp.toPx()
                 val barWidth = (size.width - gap * 6) / 7
-                totals.forEachIndexed { index, amount ->
-                    val height = (size.height * .9f * amount.toFloat() / maxAmount.toFloat()).coerceAtLeast(4.dp.toPx())
+                values.forEachIndexed { index, amount ->
                     val x = index * (barWidth + gap)
-                    drawRoundRect(track, Offset(x, 0f), Size(barWidth, size.height), CornerRadius(7.dp.toPx()))
-                    drawRoundRect(primary, Offset(x, size.height - height), Size(barWidth, height), CornerRadius(7.dp.toPx()))
+                    val barHeight = if (amount == 0L) 3.dp.toPx()
+                    else (size.height * .92f * amount.toFloat() / maxAmount.toFloat()).coerceAtLeast(5.dp.toPx())
+                    drawRoundRect(
+                        color = track,
+                        topLeft = Offset(x, 0f),
+                        size = Size(barWidth, size.height),
+                        cornerRadius = CornerRadius(5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = brand,
+                        topLeft = Offset(x, size.height - barHeight),
+                        size = Size(barWidth, barHeight),
+                        cornerRadius = CornerRadius(5.dp.toPx())
+                    )
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                labels.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                dayData.forEach { (_, label) ->
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = muted)
+                }
             }
         }
     }
@@ -306,6 +640,7 @@ private fun TransactionEntity.isIncome(): Boolean {
     val value = kind.lowercase()
     return value == "income" || value.contains("درآمد") || value.contains("دریافت")
 }
+
 private fun TransactionEntity.isExpense(): Boolean {
     val value = kind.lowercase()
     return value == "expense" || value.contains("هزینه") || value.contains("پرداخت")
