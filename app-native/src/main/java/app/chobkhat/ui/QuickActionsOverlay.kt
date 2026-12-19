@@ -1,12 +1,14 @@
 package app.chobkhat.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -36,10 +38,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private data class QuickCategory(
     val title: String,
@@ -55,8 +63,8 @@ private data class QuickAction(
 )
 
 private val quickExpenseCategories = listOf(
-    QuickCategory("خوراک", Icons.Outlined.Restaurant, Color(0xFFFF9F43)),
-    QuickCategory("خانه", Icons.Outlined.Home, Color(0xFF6C9EFF)),
+    QuickCategory("خوراک", Icons.Outlined.Restaurant, Color(0xFFFFA33D)),
+    QuickCategory("خانه", Icons.Outlined.Home, Color(0xFF72A7FF)),
     QuickCategory("حمل‌ونقل", Icons.Outlined.DirectionsBus, Color(0xFFB58BFF)),
     QuickCategory("سلامت", Icons.Outlined.LocalHospital, Color(0xFFFF7185)),
     QuickCategory("تفریح", Icons.Outlined.Movie, Color(0xFFFFC857)),
@@ -66,16 +74,12 @@ private val quickExpenseCategories = listOf(
 )
 
 private val quickActions = listOf(
-    QuickAction("هزینه", "expense", Icons.Outlined.AttachMoney, Color(0xFFFF9F43)),
+    QuickAction("هزینه", "expense", Icons.Outlined.AttachMoney, Color(0xFFFFA33D)),
     QuickAction("درآمد", "income", Icons.Outlined.TrendingUp, Color(0xFF45B8AC)),
-    QuickAction("انتقال", "transfer", Icons.Outlined.SwapHoriz, Color(0xFF6C9EFF)),
+    QuickAction("انتقال", "transfer", Icons.Outlined.SwapHoriz, Color(0xFF72A7FF)),
     QuickAction("یادآور", "reminder", Icons.Outlined.Notifications, Color(0xFFB58BFF))
 )
 
-/**
- * The operation menu opens around the FAB. Expense categories form a tall,
- * right-edge arc and keep their Persian labels visible.
- */
 @Composable
 fun QuickActionsOverlay(
     onExpenseCategorySelected: (String) -> Unit,
@@ -84,87 +88,136 @@ fun QuickActionsOverlay(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var categoriesExpanded by remember { mutableStateOf(false) }
+    val wheelRotation = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val wheelRadius = with(density) { 230.dp.toPx() }
+    val itemStep = 22f
+    val maxRotation = ((quickExpenseCategories.size - 1) * itemStep / 2f)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val categoryTop = 18.dp
-        val categoryBottom = (maxHeight - 92.dp).coerceAtLeast(categoryTop)
-        val categorySpan = (categoryBottom - categoryTop) / (quickExpenseCategories.size - 1)
-
+        // Tap outside closes the active layer without changing the dashboard.
         if (menuExpanded || categoriesExpanded) {
             Box(
-                Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        categoriesExpanded = false
-                        menuExpanded = false
-                    }
+                Modifier.fillMaxSize().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    categoriesExpanded = false
+                    menuExpanded = false
+                }
             )
         }
 
-        // A compact fan centred on the actual plus button, not scattered over the page.
-        val actionOffsets = listOf(
-            DpOffset((-132).dp, (-78).dp),
-            DpOffset((-240).dp, (-140).dp),
-            DpOffset((-132).dp, (-202).dp),
-            DpOffset((-8).dp, (-140).dp)
+        // Four actions occupy a compact arc around the FAB. Positions are measured
+        // from the FAB anchor, not from arbitrary points on the screen.
+        val orbit = listOf(
+            Triple(18.dp, (-154).dp, 0),
+            Triple(112.dp, (-112).dp, 1),
+            Triple(154.dp, (-18).dp, 2),
+            Triple(108.dp, 72.dp, 3)
         )
-        quickActions.forEachIndexed { index, action ->
+        orbit.forEach { (x, y, index) ->
             AnimatedVisibility(
                 visible = menuExpanded && !categoriesExpanded,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = actionOffsets[index].x, y = actionOffsets[index].y),
-                enter = scaleIn(animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f)) + fadeIn(),
-                exit = scaleOut(animationSpec = spring()) + fadeOut()
+                modifier = Modifier.align(Alignment.BottomEnd).absoluteOffset(x = x, y = y),
+                enter = scaleIn(spring(dampingRatio = 0.62f, stiffness = 420f)) + fadeIn(),
+                exit = scaleOut(spring()) + fadeOut()
             ) {
-                QuickActionPill(action) {
-                    if (action.key == "expense") {
+                QuickActionPill(quickActions[index]) {
+                    if (quickActions[index].key == "expense") {
+                        menuExpanded = false
                         categoriesExpanded = true
                     } else {
                         menuExpanded = false
-                        onOtherAction(action.key)
+                        onOtherAction(quickActions[index].key)
                     }
                 }
             }
         }
 
-        // Eight categories travel down the right edge in a broad, left-opening arc.
-        quickExpenseCategories.forEachIndexed { index, category ->
-            val arcInset = when (index) {
-                0, 7 -> 10.dp
-                1, 6 -> 24.dp
-                2, 5 -> 42.dp
-                else -> 54.dp
-            }
-            AnimatedVisibility(
-                visible = categoriesExpanded,
+        // A real, draggable wheel: only the central arc is visible at once.
+        // Drag vertically to rotate unseen categories into view.
+        if (categoriesExpanded) {
+            val centerIndex = (quickExpenseCategories.size - 1) / 2f
+            val radiusDp = 230f
+            val centerY = maxHeight / 2
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = -arcInset, y = categoryTop + categorySpan * index),
-                enter = scaleIn(
-                    animationSpec = spring(dampingRatio = 0.62f, stiffness = 380f),
-                    initialScale = 0.72f
-                ) + fadeIn(),
-                exit = scaleOut(animationSpec = spring()) + fadeOut()
+                    .width(220.dp)
+                    .fillMaxHeight()
+                    .pointerInput(maxRotation) {
+                        detectDragGestures(
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                val degrees = dragAmount.y / wheelRadius * (180f / PI.toFloat())
+                                scope.launch {
+                                    wheelRotation.snapTo(
+                                        (wheelRotation.value + degrees * 1.15f)
+                                            .coerceIn(-maxRotation, maxRotation)
+                                    )
+                                }
+                            },
+                            onDragEnd = {
+                                scope.launch {
+                                    val target = (wheelRotation.value / itemStep).roundToInt() * itemStep
+                                    wheelRotation.animateTo(
+                                        target.coerceIn(-maxRotation, maxRotation),
+                                        spring(dampingRatio = 0.72f, stiffness = 280f)
+                                    )
+                                }
+                            }
+                        )
+                    }
             ) {
-                CategoryPill(category) {
-                    categoriesExpanded = false
-                    menuExpanded = false
-                    onExpenseCategorySelected(category.title)
+                quickExpenseCategories.forEachIndexed { index, category ->
+                    val angle = (index - centerIndex) * itemStep + wheelRotation.value
+                    if (kotlin.math.abs(angle) <= 51f) {
+                        val radians = angle * PI.toFloat() / 180f
+                        val x = -70f + radiusDp * cos(radians) - 74f
+                        val y = with(density) { centerY.toPx() / density.density } +
+                            radiusDp * sin(radians) - 28f
+                        AnimatedVisibility(
+                            visible = true,
+                            modifier = Modifier.align(Alignment.TopEnd)
+                                .absoluteOffset(x = x.dp, y = y.dp),
+                            enter = scaleIn(spring(dampingRatio = 0.68f, stiffness = 360f)) + fadeIn(),
+                            exit = scaleOut(spring()) + fadeOut()
+                        ) {
+                            CategoryPill(category) {
+                                categoriesExpanded = false
+                                menuExpanded = false
+                                scope.launch { wheelRotation.snapTo(0f) }
+                                onExpenseCategorySelected(category.title)
+                            }
+                        }
+                    }
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    tonalElevation = 4.dp
+                ) {
+                    Text(
+                        "برای دیدن دسته‌های دیگر، بالا و پایین بکش",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
 
         FloatingActionButton(
             onClick = {
-                if (categoriesExpanded) {
-                    categoriesExpanded = false
-                    menuExpanded = true
-                } else {
-                    menuExpanded = !menuExpanded
+                when {
+                    categoriesExpanded -> {
+                        categoriesExpanded = false
+                        menuExpanded = true
+                    }
+                    else -> menuExpanded = !menuExpanded
                 }
             },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
@@ -184,13 +237,13 @@ fun QuickActionsOverlay(
 private fun QuickActionPill(action: QuickAction, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(116.dp).height(52.dp)
+        modifier = Modifier.width(116.dp).height(56.dp)
             .semantics { contentDescription = action.title },
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 5.dp,
-        tonalElevation = 2.dp
+        shadowElevation = 7.dp,
+        tonalElevation = 3.dp
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
@@ -198,12 +251,12 @@ private fun QuickActionPill(action: QuickAction, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(action.title, style = MaterialTheme.typography.labelLarge)
-            Surface(shape = CircleShape, color = action.tint.copy(alpha = 0.15f)) {
+            Surface(shape = CircleShape, color = action.tint.copy(alpha = 0.17f)) {
                 Icon(
                     action.icon,
                     contentDescription = null,
                     tint = action.tint,
-                    modifier = Modifier.padding(7.dp).size(20.dp)
+                    modifier = Modifier.padding(8.dp).size(21.dp)
                 )
             }
         }
@@ -214,26 +267,26 @@ private fun QuickActionPill(action: QuickAction, onClick: () -> Unit) {
 private fun CategoryPill(category: QuickCategory, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(148.dp).height(50.dp)
+        modifier = Modifier.width(148.dp).height(56.dp)
             .semantics { contentDescription = category.title },
-        shape = RoundedCornerShape(17.dp),
+        shape = RoundedCornerShape(19.dp),
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 5.dp,
-        tonalElevation = 2.dp
+        shadowElevation = 7.dp,
+        tonalElevation = 3.dp
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(category.title, style = MaterialTheme.typography.labelLarge)
-            Surface(shape = CircleShape, color = category.tint.copy(alpha = 0.16f)) {
+            Surface(shape = CircleShape, color = category.tint.copy(alpha = 0.17f)) {
                 Icon(
                     category.icon,
                     contentDescription = null,
                     tint = category.tint,
-                    modifier = Modifier.padding(7.dp).size(21.dp)
+                    modifier = Modifier.padding(8.dp).size(22.dp)
                 )
             }
         }
