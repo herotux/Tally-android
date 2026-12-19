@@ -15,7 +15,11 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.Checkroom
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.Movie
@@ -48,16 +52,18 @@ private data class QuickCategory(
 )
 
 private val quickExpenseCategories = listOf(
-    QuickCategory("food", "خوراک", Icons.Outlined.Restaurant),
-    QuickCategory("shopping", "خرید", Icons.Outlined.ShoppingCart),
-    QuickCategory("transport", "حمل‌ونقل", Icons.Outlined.DirectionsCar),
-    QuickCategory("home", "خانه", Icons.Outlined.Home),
-    QuickCategory("health", "سلامت", Icons.Outlined.LocalHospital),
+    QuickCategory("groceries", "خواربار", Icons.Outlined.ShoppingCart),
+    QuickCategory("food", "رستوران", Icons.Outlined.Restaurant),
+    QuickCategory("transport", "حمل‌ونقل", Icons.Outlined.DirectionsBus),
+    QuickCategory("housing", "اجاره", Icons.Outlined.Home),
     QuickCategory("bills", "قبوض", Icons.Outlined.ReceiptLong),
-    QuickCategory("entertainment", "تفریح", Icons.Outlined.Movie),
-    QuickCategory("clothing", "پوشاک", Icons.Outlined.Checkroom)
+    QuickCategory("shopping", "خرید", Icons.Outlined.ShoppingBag),
+    QuickCategory("education", "آموزش", Icons.Outlined.School),
+    QuickCategory("health", "سلامت", Icons.Outlined.LocalHospital),
+    QuickCategory("fun", "تفریح", Icons.Outlined.Movie),
+    QuickCategory("family", "خانواده", Icons.Outlined.CardGiftcard),
+    QuickCategory("other", "سایر", Icons.Outlined.Category)
 )
-
 /**
  * Floating quick actions. The category fan is intentionally separate from the
  * operation fan: choosing Expense replaces the first fan with category shortcuts.
@@ -115,14 +121,17 @@ fun QuickActionsOverlay(
         }
 
         val categoryOffsets = listOf(
-            DpOffset((-68).dp, (-82).dp),
-            DpOffset((-132).dp, (-40).dp),
-            DpOffset((-190).dp, (-60).dp),
-            DpOffset((-220).dp, (-126).dp),
-            DpOffset((-210).dp, (-198).dp),
-            DpOffset((-166).dp, (-264).dp),
-            DpOffset((-92).dp, (-310).dp),
-            DpOffset((-18).dp, (-320).dp)
+            DpOffset((-72).dp, (-76).dp),
+            DpOffset((-130).dp, (-38).dp),
+            DpOffset((-190).dp, (-40).dp),
+            DpOffset((-244).dp, (-82).dp),
+            DpOffset((-250).dp, (-146).dp),
+            DpOffset((-240).dp, (-210).dp),
+            DpOffset((-200).dp, (-270).dp),
+            DpOffset((-145).dp, (-316).dp),
+            DpOffset((-82).dp, (-340).dp),
+            DpOffset((-18).dp, (-320).dp),
+            DpOffset((-8).dp, (-235).dp)
         )
         quickExpenseCategories.forEachIndexed { index, category ->
             AnimatedVisibility(
