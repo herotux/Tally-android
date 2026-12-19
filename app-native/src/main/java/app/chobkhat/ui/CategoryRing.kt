@@ -230,7 +230,7 @@ fun CategoryRing(
             }
         }
         Text(
-            "برای ثبت سریع، یکی از دسته‌ها را لمس کن",
+            "برای ثبت سریع، دسته را لمس کن؛ برای تغییر جمع‌بندی، مرکز نمودار را لمس کن",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
