@@ -1,5 +1,6 @@
 package app.chobkhat.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -72,9 +73,16 @@ fun ChartSettingsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("پیش‌نمایش مرکز نمودار", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("پیش‌نمایش مرکز نمودار · برای تغییر لمس کن", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Surface(
-                    modifier = Modifier.size(112.dp),
+                    modifier = Modifier.size(112.dp).clickable {
+                        onModeSelected(when (selectedMode) {
+                            "out" -> "in"
+                            "in" -> "both"
+                            "both" -> "none"
+                            else -> "out"
+                        })
+                    },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 2.dp
