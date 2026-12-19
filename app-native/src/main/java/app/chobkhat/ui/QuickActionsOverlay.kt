@@ -6,67 +6,74 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AttachMoney
-import androidx.compose.material.icons.outlined.Checkroom
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DirectionsBus
-import androidx.compose.material.icons.outlined.ShoppingBag
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Restaurant
-import androidx.compose.material.icons.outlined.ShoppingCart
+import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
 private data class QuickCategory(
-    val id: String,
     val title: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val tint: Color
+)
+
+private data class QuickAction(
+    val title: String,
+    val key: String,
+    val icon: ImageVector,
+    val tint: Color
 )
 
 private val quickExpenseCategories = listOf(
-    QuickCategory("groceries", "خواربار", Icons.Outlined.ShoppingCart),
-    QuickCategory("food", "رستوران", Icons.Outlined.Restaurant),
-    QuickCategory("transport", "حمل‌ونقل", Icons.Outlined.DirectionsBus),
-    QuickCategory("housing", "اجاره", Icons.Outlined.Home),
-    QuickCategory("bills", "قبوض", Icons.Outlined.ReceiptLong),
-    QuickCategory("shopping", "خرید", Icons.Outlined.ShoppingBag),
-    QuickCategory("education", "آموزش", Icons.Outlined.School),
-    QuickCategory("health", "سلامت", Icons.Outlined.LocalHospital),
-    QuickCategory("fun", "تفریح", Icons.Outlined.Movie),
-    QuickCategory("family", "خانواده", Icons.Outlined.CardGiftcard),
-    QuickCategory("other", "سایر", Icons.Outlined.Category)
+    QuickCategory("خوراک", Icons.Outlined.Restaurant, Color(0xFFFF9F43)),
+    QuickCategory("خانه", Icons.Outlined.Home, Color(0xFF6C9EFF)),
+    QuickCategory("حمل‌ونقل", Icons.Outlined.DirectionsBus, Color(0xFFB58BFF)),
+    QuickCategory("سلامت", Icons.Outlined.LocalHospital, Color(0xFFFF7185)),
+    QuickCategory("تفریح", Icons.Outlined.Movie, Color(0xFFFFC857)),
+    QuickCategory("قبوض", Icons.Outlined.ReceiptLong, Color(0xFF45B8AC)),
+    QuickCategory("خرید", Icons.Outlined.ShoppingBag, Color(0xFF70B7F5)),
+    QuickCategory("سایر", Icons.Outlined.Add, Color(0xFFB0B7C3))
 )
+
+private val quickActions = listOf(
+    QuickAction("هزینه", "expense", Icons.Outlined.AttachMoney, Color(0xFFFF9F43)),
+    QuickAction("درآمد", "income", Icons.Outlined.TrendingUp, Color(0xFF45B8AC)),
+    QuickAction("انتقال", "transfer", Icons.Outlined.SwapHoriz, Color(0xFF6C9EFF)),
+    QuickAction("یادآور", "reminder", Icons.Outlined.Notifications, Color(0xFFB58BFF))
+)
+
 /**
- * Floating quick actions. The category fan is intentionally separate from the
- * operation fan: choosing Expense replaces the first fan with category shortcuts.
+ * The operation menu opens around the FAB. Expense categories form a tall,
+ * right-edge arc and keep their Persian labels visible.
  */
 @Composable
 fun QuickActionsOverlay(
@@ -77,73 +84,72 @@ fun QuickActionsOverlay(
     var menuExpanded by remember { mutableStateOf(false) }
     var categoriesExpanded by remember { mutableStateOf(false) }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val categoryTop = 18.dp
+        val categoryBottom = (maxHeight - 92.dp).coerceAtLeast(categoryTop)
+        val categorySpan = (categoryBottom - categoryTop) / (quickExpenseCategories.size - 1)
+
         if (menuExpanded || categoriesExpanded) {
             Box(
-                Modifier.fillMaxSize().clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) {
-                    categoriesExpanded = false
-                    menuExpanded = false
-                }
+                Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        categoriesExpanded = false
+                        menuExpanded = false
+                    }
             )
         }
-        val operationActions = listOf(
-            Triple("هزینه", Icons.Outlined.AttachMoney, "expense"),
-            Triple("درآمد", Icons.Outlined.TrendingUp, "income"),
-            Triple("انتقال", Icons.Outlined.SwapHoriz, "transfer"),
-            Triple("یادآور", Icons.Outlined.Notifications, "reminder")
+
+        // A compact fan centred on the actual plus button, not scattered over the page.
+        val actionOffsets = listOf(
+            DpOffset((-118).dp, (-64).dp),
+            DpOffset((-118).dp, (-132).dp),
+            DpOffset((-8).dp, (-196).dp),
+            DpOffset((-8).dp, (-64).dp)
         )
-        val operationOffsets = listOf(
-            DpOffset((-76).dp, (-84).dp),
-            DpOffset((-154).dp, (-28).dp),
-            DpOffset((-88).dp, (-166).dp),
-            DpOffset((-174).dp, (-126).dp)
-        )
-        operationActions.forEachIndexed { index, action ->
+        quickActions.forEachIndexed { index, action ->
             AnimatedVisibility(
                 visible = menuExpanded && !categoriesExpanded,
-                modifier = Modifier.align(Alignment.BottomEnd).offset(x = operationOffsets[index].x, y = operationOffsets[index].y),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = actionOffsets[index].x, y = actionOffsets[index].y),
                 enter = scaleIn(animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f)) + fadeIn(),
                 exit = scaleOut(animationSpec = spring()) + fadeOut()
             ) {
-                QuickIconButton(action.second, action.first) {
-                    if (action.third == "expense") {
+                QuickActionPill(action) {
+                    if (action.key == "expense") {
                         categoriesExpanded = true
                     } else {
                         menuExpanded = false
-                        onOtherAction(action.third)
+                        onOtherAction(action.key)
                     }
                 }
             }
         }
 
-        val categoryOffsets = listOf(
-            DpOffset((-72).dp, (-76).dp),
-            DpOffset((-130).dp, (-38).dp),
-            DpOffset((-190).dp, (-40).dp),
-            DpOffset((-244).dp, (-82).dp),
-            DpOffset((-250).dp, (-146).dp),
-            DpOffset((-240).dp, (-210).dp),
-            DpOffset((-200).dp, (-270).dp),
-            DpOffset((-145).dp, (-316).dp),
-            DpOffset((-82).dp, (-340).dp),
-            DpOffset((-18).dp, (-320).dp),
-            DpOffset((-8).dp, (-235).dp)
-        )
+        // Eight categories travel down the right edge in a broad, left-opening arc.
         quickExpenseCategories.forEachIndexed { index, category ->
+            val arcInset = when (index) {
+                0, 7 -> 10.dp
+                1, 6 -> 24.dp
+                2, 5 -> 42.dp
+                else -> 54.dp
+            }
             AnimatedVisibility(
                 visible = categoriesExpanded,
-                modifier = Modifier.align(Alignment.BottomEnd).offset(x = categoryOffsets[index].x, y = categoryOffsets[index].y),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = -arcInset, y = categoryTop + categorySpan * index),
                 enter = scaleIn(
-                    animationSpec = spring(dampingRatio = 0.58f, stiffness = 360f),
-                    initialScale = 0.35f
+                    animationSpec = spring(dampingRatio = 0.62f, stiffness = 380f),
+                    initialScale = 0.72f
                 ) + fadeIn(),
                 exit = scaleOut(animationSpec = spring()) + fadeOut()
             ) {
-                QuickIconButton(category.icon, category.title) {
+                CategoryPill(category) {
                     categoriesExpanded = false
                     menuExpanded = false
                     onExpenseCategorySelected(category.title)
@@ -163,37 +169,72 @@ fun QuickActionsOverlay(
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp)
+            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 5.dp)
         ) {
             Icon(
                 if (menuExpanded || categoriesExpanded) Icons.Outlined.Close else Icons.Outlined.Add,
                 contentDescription = if (menuExpanded || categoriesExpanded) "بستن میان‌برها" else "عملیات سریع"
             )
         }
-
-    }
     }
 }
 
 @Composable
-private fun QuickIconButton(
-    icon: ImageVector,
-    description: String,
-    onClick: () -> Unit
-) {
+private fun QuickActionPill(action: QuickAction, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier
-            .size(52.dp)
-            .semantics { contentDescription = description },
-        shape = CircleShape,
+        modifier = Modifier.width(124.dp).height(52.dp)
+            .semantics { contentDescription = action.title },
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.primary,
-        shadowElevation = 3.dp,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 5.dp,
         tonalElevation = 2.dp
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(23.dp))
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(action.title, style = MaterialTheme.typography.labelLarge)
+            Surface(shape = CircleShape, color = action.tint.copy(alpha = 0.15f)) {
+                Icon(
+                    action.icon,
+                    contentDescription = null,
+                    tint = action.tint,
+                    modifier = Modifier.padding(7.dp).size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryPill(category: QuickCategory, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.width(148.dp).height(50.dp)
+            .semantics { contentDescription = category.title },
+        shape = RoundedCornerShape(17.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 5.dp,
+        tonalElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(category.title, style = MaterialTheme.typography.labelLarge)
+            Surface(shape = CircleShape, color = category.tint.copy(alpha = 0.16f)) {
+                Icon(
+                    category.icon,
+                    contentDescription = null,
+                    tint = category.tint,
+                    modifier = Modifier.padding(7.dp).size(21.dp)
+                )
+            }
         }
     }
 }
