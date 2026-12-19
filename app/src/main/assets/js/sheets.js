@@ -31,13 +31,13 @@ function setArchived(id, on) {
 }
 function assetForm(id) {
   if (!id && !S.settings.cur) return pickMainCur(() => assetForm());
-  const x = id
+  const asset = id
     ? S.assets.find(a => a.id === id)
     : { name: "", e: "", i: "diamond", c: "#a646c9", value: "", currency: S.settings.cur };
-  if (!x) return;
+  if (!asset) return;
   /* balances hidden: an asset's value starts empty, and kept as it is unless one is typed (saveAsset) */
   const keep = !!id && hidden("asset:" + id);
-  F = { kind: "assetf", id, cur: x.currency, i: x.i || "", e: x.e || "", col: x.c || "#a646c9", keep };
+  F = { kind: "assetf", id, cur: asset.currency, i: asset.i || "", e: asset.e || "", col: asset.c || "#a646c9", keep };
   let h =
     emblemEditor({ i: F.i, e: F.e, c: F.col, logo: (BANK_BY_ID[F.bankLogoId] || {}).logo }) +
     '<label class="field"><span>'+
@@ -88,8 +88,8 @@ function saveAsset() {
   closeSheet();
   /* "Gold added" for a new one, "Saved" for a change, with Undo: a new value typed over the old one can be taken back */
   withUndo(T(id ? "common.saved" : "asset.added", { name }), () => {
-    const x = id && S.assets.find(a => a.id === id);
-    if (x) Object.assign(x, data);
+    const existingAsset = id && S.assets.find(a => a.id === id);
+    if (existingAsset) Object.assign(existingAsset, data);
     else S.assets.push(Object.assign({ id: newId() }, data));
   });
 }
@@ -1305,10 +1305,10 @@ function saveFix() {
     xid = newId(),
     ts = Date.now(),
     mutate = () => {
-      const x = { id: xid, ts, type: "adjust", amount: d, account: id, date: today(), note: "" },
-        f = S.txns.find(t => fixFolds(t) && t.account === id && t.date === x.date);
-      if (f) fixFold(f, x, S.txns);
-      else S.txns.push(x);
+      const adjustment = { id: xid, ts, type: "adjust", amount: d, account: id, date: today(), note: "" },
+        f = S.txns.find(t => fixFolds(t) && t.account === id && t.date === adjustment.date);
+      if (f) fixFold(f, adjustment, S.txns);
+      else S.txns.push(adjustment);
     };
   /* a card's says what it owes now, or what it holds in credit (hidden balances: neither, the way it went would show) */
   const msg =
@@ -1388,7 +1388,7 @@ function accForm(id, then, type) {
   let h =
     emblemEditor({ i: F.i, e: F.e, c: F.col, logo: (BANK_BY_ID[F.bankLogoId] || {}).logo }) +
     ((a.type === "bank" || a.type === "card") ? bankLogoPicker() : "") +
-    '<div class="account-card-color-field"><div class="lbl">رنگ پس‌زمینهٔ کارت حساب</div><button type="button" class="fieldbtn account-card-color-toggle" data-act="acc-card-color-toggle" aria-pressed="' + F.cardColorSet + '"><span>' + (F.cardColorSet ? "استفاده از رنگ اختصاصی" : "استفاده از رنگ پیش‌فرض") + '</span>' + ic(F.cardColorSet ? "check" : "palette") + '</button><div class="account-card-color-swatches" id="f-card-color-swatches"' + (F.cardColorSet ? "" : " hidden") + '>' + dotList(F.cardColor).map(x => '<button type="button" class="dot account-card-color-dot" data-act="acc-card-color" data-v="' + x + '" style="background-color:' + x + '" aria-label="' + esc(colName(x)) + '" aria-pressed="' + (x === F.cardColor) + '"></button>').join("") + '</div><p class="hint">رنگ انتخابی فقط پس‌زمینهٔ کارت را تغییر می‌دهد و مستقل از رنگ نشان حساب است.</p></div>' +
+    '<div class="account-card-color-field"><div class="lbl">رنگ پس‌زمینهٔ کارت حساب</div><button type="button" class="fieldbtn account-card-color-toggle" data-act="acc-card-color-toggle" aria-pressed="' + F.cardColorSet + '"><span>' + (F.cardColorSet ? "استفاده از رنگ اختصاصی" : "استفاده از رنگ پیش‌فرض") + '</span>' + ic(F.cardColorSet ? "check" : "tune") + '</button><div class="account-card-color-swatches" id="f-card-color-swatches"' + (F.cardColorSet ? "" : " hidden") + '>' + dotList(F.cardColor).map(x => '<button type="button" class="dot account-card-color-dot" data-act="acc-card-color" data-v="' + x + '" style="background-color:' + x + '" aria-label="' + esc(colName(x)) + '" aria-pressed="' + (x === F.cardColor) + '"></button>').join("") + '</div><p class="hint">رنگ انتخابی فقط پس‌زمینهٔ کارت را تغییر می‌دهد و مستقل از رنگ نشان حساب است.</p></div>' +
     '<label class="field"><span>' +
     TH("common.name") +
     '</span><input id="f-name" value="' +
