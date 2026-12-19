@@ -99,7 +99,7 @@ fun CategoryRing(
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .height(306.dp)
         ) {
             val centerX = maxWidth.value / 2f
