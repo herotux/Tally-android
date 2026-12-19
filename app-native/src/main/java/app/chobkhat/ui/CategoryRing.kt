@@ -267,7 +267,7 @@ fun CategoryRing(
                 modifier = Modifier
                     .size(chartSize - 32.dp)
                     .align(Alignment.Center)
-                    .semantics { contentDescription = "تغییر نمایش مبلغ مرکزی نمودار" },
+                    .semantics { contentDescription = "بازکردن خلاصه مالی نمودار" },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 2.dp
@@ -294,7 +294,7 @@ fun CategoryRing(
             }
         }
         Text(
-            "برای ثبت سریع، دسته را لمس کن؛ برای تغییر جمع‌بندی، مرکز نمودار را لمس کن",
+            "برای ثبت سریع، دسته را لمس کن؛ برای دیدن گزارش بازه‌های زمانی، مرکز نمودار را لمس کن",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
