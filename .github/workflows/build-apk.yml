@@ -6,6 +6,10 @@ on:
     branches-ignore:
       - builds
       - previews
+    # Native-only changes are validated and packaged by native-android.yml.
+    paths-ignore:
+      - "app-native/**"
+      - ".github/workflows/native-android.yml"
     tags:
       - "v*"
   workflow_dispatch:
