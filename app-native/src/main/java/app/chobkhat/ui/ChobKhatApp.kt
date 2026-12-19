@@ -112,7 +112,7 @@ fun ChobKhatApp() {
                     )
                 } else {
                     when (selected) {
-                        0 -> HomeScreen(Modifier.fillMaxSize())
+                        0 -> HomeScreen(Modifier.fillMaxSize()) { category -> selectedExpenseCategory = category }
                         else -> FeaturePlaceholder(
                             title = destinations[selected].title,
                             modifier = Modifier.fillMaxSize()
@@ -120,31 +120,7 @@ fun ChobKhatApp() {
                     }
                 }
 
-                if (selectedExpenseCategory == null) {
-                    QuickActionsOverlay(
-                        onExpenseCategorySelected = { category ->
-                            selectedExpenseCategory = category
-                        },
-                        onOtherAction = { action ->
-                            val label = when (action) {
-                                "income" -> "درآمد"
-                                "transfer" -> "انتقال"
-                                "reminder" -> "یادآور"
-                                "goal" -> "هدف"
-                                "task" -> "کار"
-                                "summary" -> "خلاصه"
-                                "more" -> "سایر افزودنی‌ها"
-                                else -> "عملیات"
-                            }
-                            scope.launch {
-                                snackbarHostState.showSnackbar("ثبت $label در گام بعدی فعال می‌شود.")
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        }
+            }     }
     }
 }
 
