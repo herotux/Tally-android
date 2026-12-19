@@ -121,7 +121,7 @@ fun QuickActionsOverlay(
 
             // Eight icon-only actions orbit the FAB with even spacing. The anchor is
             // inset enough to keep the full orbit inside the available content area.
-            val orbitRadius = 116.dp
+            val orbitRadius = 76.dp
             val orbitAngles = listOf(142f, 173f, 204f, 235f, 266f, 297f, 328f, 359f)
             quickActions.forEachIndexed { index, action ->
                 val radians = orbitAngles[index] * PI.toFloat() / 180f
@@ -131,7 +131,7 @@ fun QuickActionsOverlay(
                     visible = menuExpanded && !categoriesExpanded,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .absoluteOffset(x = x, y = y),
+                        .absoluteOffset(x = x - 124.dp, y = y - 124.dp),
                     enter = scaleIn(spring(dampingRatio = 0.62f, stiffness = 420f)) + fadeIn(),
                     exit = scaleOut(spring()) + fadeOut()
                 ) {
@@ -228,7 +228,7 @@ fun QuickActionsOverlay(
                         else -> menuExpanded = !menuExpanded
                     }
                 },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 72.dp, bottom = 72.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 124.dp, bottom = 124.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 5.dp)
@@ -246,7 +246,7 @@ fun QuickActionsOverlay(
 private fun QuickActionIcon(action: QuickAction, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(56.dp)
+        modifier = Modifier.size(48.dp)
             .semantics { contentDescription = action.title },
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
@@ -260,7 +260,7 @@ private fun QuickActionIcon(action: QuickAction, onClick: () -> Unit) {
                     action.icon,
                     contentDescription = action.title,
                     tint = action.tint,
-                    modifier = Modifier.padding(11.dp).size(25.dp)
+                    modifier = Modifier.padding(9.dp).size(22.dp)
                 )
             }
         }
