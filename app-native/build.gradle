@@ -8,12 +8,13 @@ android {
     namespace 'app.chobkhat'
     compileSdk 35
     defaultConfig {
-        applicationId 'app.chobkhat'
+        applicationId 'app.tally.expenses'
         minSdk 24
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 20000
+        versionName '2.0.0'
     }
+    buildTypes { debug { applicationIdSuffix '.native' } }
     buildFeatures { compose true }
     composeOptions { kotlinCompilerExtensionVersion '1.5.14' }
     compileOptions {
