@@ -591,6 +591,17 @@ const ok = (c, m) => {
     });
     ok(result.saved === "#fef3c7" && result.persisted === "#fef3c7", "an account's custom card background color is saved persistently");
     ok(result.cssColor === "#fef3c7" && result.ink === "#172033", "a light card background gets a readable dark foreground");
+    await page.reload();
+    const afterRestart = await page.evaluate(() => {
+      const account = S.accounts.find(a => a.id === "color-account");
+      const card = document.querySelector('.account-carousel .account-card[data-v="color-account"]');
+      return {
+        savedColor: account && account.cardColor,
+        renderedColor: card && card.style.getPropertyValue("--account-card-bg"),
+      };
+    });
+    ok(afterRestart.savedColor === "#fef3c7", "custom account card color survives reload and state migration");
+    ok(afterRestart.renderedColor === "#fef3c7", "custom account card color is rendered after restart");
     await ctx.close();
   }
 
