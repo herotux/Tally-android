@@ -151,7 +151,7 @@ fun CategorySummarySheet(
                     SegmentedButton(
                         selected = period == item,
                         onClick = { period = item; offset = 0; expandedCategory = null },
-                        shape = SegmentedButtonDefaults.itemShape(index, SummaryPeriod.entries.size)
+                        shape = SegmentedButtonDefaults.itemShape(index, SummaryPeriod.values().size)
                     ) { Text(item.title, fontSize = 11.sp) }
                 }
             }
