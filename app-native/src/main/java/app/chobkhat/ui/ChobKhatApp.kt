@@ -61,3 +61,16 @@ fun ChobKhatApp() {
         }
     }
 }
+
+@Composable
+private fun FeaturePlaceholder(title: String, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        androidx.compose.material3.Text(
+            text = title,
+            style = androidx.compose.material3.MaterialTheme.typography.headlineSmall
+        )
+    }
+}
