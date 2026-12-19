@@ -20,7 +20,7 @@ tasks.register('generateVazirmatnFonts') {
             'vazirmatn_bold': 'vazirmatn_bold.b64'
         ].each { resourceName, assetName ->
             def encoded = file("src/main/font-assets/${assetName}").getText('UTF-8').trim()
-            new File(fontDir, "${resourceName}.ttf").bytes = java.util.Base64.getDecoder().decode(encoded)
+            new File(fontDir, "${resourceName}.ttf").bytes = java.util.Base64.getMimeDecoder().decode(encoded)
         }
     }
 }
