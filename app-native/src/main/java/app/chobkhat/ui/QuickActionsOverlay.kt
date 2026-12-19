@@ -105,7 +105,7 @@ fun QuickActionsOverlay(
         operationActions.forEachIndexed { index, action ->
             AnimatedVisibility(
                 visible = menuExpanded && !categoriesExpanded,
-                modifier = Modifier.align(Alignment.BottomEnd).offset(operationOffsets[index]),
+                modifier = Modifier.align(Alignment.BottomEnd).offset(x = operationOffsets[index].x, y = operationOffsets[index].y),
                 enter = scaleIn(animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f)) + fadeIn(),
                 exit = scaleOut(animationSpec = spring()) + fadeOut()
             ) {
@@ -136,7 +136,7 @@ fun QuickActionsOverlay(
         quickExpenseCategories.forEachIndexed { index, category ->
             AnimatedVisibility(
                 visible = categoriesExpanded,
-                modifier = Modifier.align(Alignment.BottomEnd).offset(categoryOffsets[index]),
+                modifier = Modifier.align(Alignment.BottomEnd).offset(x = categoryOffsets[index].x, y = categoryOffsets[index].y),
                 enter = scaleIn(
                     animationSpec = spring(dampingRatio = 0.58f, stiffness = 360f),
                     initialScale = 0.35f
