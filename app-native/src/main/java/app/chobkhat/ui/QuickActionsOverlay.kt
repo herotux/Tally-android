@@ -33,6 +33,8 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -69,6 +71,7 @@ fun QuickActionsOverlay(
     var menuExpanded by remember { mutableStateOf(false) }
     var categoriesExpanded by remember { mutableStateOf(false) }
 
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Box(modifier = modifier.fillMaxSize()) {
         if (menuExpanded || categoriesExpanded) {
             Box(
@@ -159,6 +162,7 @@ fun QuickActionsOverlay(
             )
         }
 
+    }
     }
 }
 
