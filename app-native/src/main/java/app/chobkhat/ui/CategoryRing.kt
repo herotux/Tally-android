@@ -223,7 +223,7 @@ fun CategoryRing(
                         verticalArrangement = Arrangement.Top
                     ) {
                         Surface(
-                            modifier = Modifier.size(46.dp),
+                            modifier = Modifier.size(50.dp),
                             shape = CircleShape,
                             color = category.color,
                             contentColor = iconTint,
