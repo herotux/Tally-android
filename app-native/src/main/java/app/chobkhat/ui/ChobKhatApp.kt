@@ -11,7 +11,6 @@ import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -29,23 +28,20 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-private data class MainDestination(
-    val title: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
-)
+private data class MainDestination(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 private val destinations = listOf(
     MainDestination("خانه", Icons.Outlined.Home),
     MainDestination("تراکنش‌ها", Icons.Outlined.SwapHoriz),
     MainDestination("حساب‌ها", Icons.Outlined.AccountBalanceWallet),
     MainDestination("برنامه", Icons.Outlined.Flag),
-    MainDestination("گزارش‌ها", Icons.Outlined.Analytics),
-    MainDestination("تنظیمات", Icons.Outlined.Settings)
+    MainDestination("گزارش‌ها", Icons.Outlined.Analytics)
 )
 
 @Composable
 fun ChobKhatApp() {
     var selected by remember { mutableIntStateOf(0) }
+    var settingsPage by remember { mutableIntStateOf(0) }
     var selectedExpenseCategory by remember { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("chobkhat_preferences", android.content.Context.MODE_PRIVATE) }
@@ -60,52 +56,32 @@ fun ChobKhatApp() {
             containerColor = scheme.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                Surface(
-                    color = scheme.surface,
-                    border = BorderStroke(1.dp, scheme.outline),
-                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
-                ) {
-                    NavigationBar(
-                        containerColor = scheme.surface,
-                        contentColor = scheme.onSurface,
-                        tonalElevation = 0.dp
-                    ) {
-                        destinations.forEachIndexed { index, destination ->
-                            NavigationBarItem(
-                                selected = selected == index,
-                                onClick = {
-                                    selected = index
-                                    selectedExpenseCategory = null
-                                },
-                                icon = {
-                                    Icon(
-                                        destination.icon,
-                                        contentDescription = destination.title
+                if (settingsPage == 0 && selectedExpenseCategory == null) {
+                    Surface(color = scheme.surface, border = BorderStroke(1.dp, scheme.outline),
+                        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)) {
+                        NavigationBar(containerColor = scheme.surface, contentColor = scheme.onSurface, tonalElevation = 0.dp) {
+                            destinations.forEachIndexed { index, destination ->
+                                NavigationBarItem(
+                                    selected = selected == index,
+                                    onClick = { selected = index; selectedExpenseCategory = null },
+                                    icon = { Icon(destination.icon, contentDescription = destination.title) },
+                                    label = { Text(destination.title, style = MaterialTheme.typography.labelSmall) },
+                                    alwaysShowLabel = true,
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = scheme.primary, selectedTextColor = scheme.primary,
+                                        indicatorColor = scheme.primaryContainer, unselectedIconColor = scheme.onSurfaceVariant,
+                                        unselectedTextColor = scheme.onSurfaceVariant
                                     )
-                                },
-                                label = {
-                                    Text(
-                                        destination.title,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                alwaysShowLabel = true,
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = scheme.primary,
-                                    selectedTextColor = scheme.primary,
-                                    indicatorColor = scheme.primaryContainer,
-                                    unselectedIconColor = scheme.onSurfaceVariant,
-                                    unselectedTextColor = scheme.onSurfaceVariant
                                 )
-                            )
+                            }
                         }
                     }
                 }
             }
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                if (selectedExpenseCategory != null) {
-                    CreateExpenseScreen(
+                when {
+                    selectedExpenseCategory != null -> CreateExpenseScreen(
                         category = selectedExpenseCategory!!,
                         onBack = { selectedExpenseCategory = null },
                         onSaved = {
@@ -115,26 +91,27 @@ fun ChobKhatApp() {
                         },
                         modifier = Modifier.fillMaxSize()
                     )
-                } else {
-                    when (selected) {
-                        0 -> HomeScreen(
-                            modifier = Modifier.fillMaxSize(),
-                            centerMode = chartCenterMode,
-                            onExpenseCategorySelected = { category -> selectedExpenseCategory = category }
-                        )
-                        5 -> ChartSettingsScreen(
-                            selectedMode = chartCenterMode,
-                            onModeSelected = { mode ->
-                                chartCenterMode = mode
-                                preferences.edit().putString("chart_center_mode", mode).apply()
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        else -> FeaturePlaceholder(
-                            title = destinations[selected].title,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    settingsPage == 1 -> AppSettingsScreen(
+                        onBack = { settingsPage = 0 },
+                        onChartSettingsClick = { settingsPage = 2 },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    settingsPage == 2 -> ChartSettingsScreen(
+                        selectedMode = chartCenterMode,
+                        onModeSelected = { mode ->
+                            chartCenterMode = mode
+                            preferences.edit().putString("chart_center_mode", mode).apply()
+                        },
+                        onBack = { settingsPage = 1 },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    selected == 0 -> HomeScreen(
+                        modifier = Modifier.fillMaxSize(),
+                        centerMode = chartCenterMode,
+                        onExpenseCategorySelected = { selectedExpenseCategory = it },
+                        onSettingsClick = { settingsPage = 1 }
+                    )
+                    else -> FeaturePlaceholder(destinations[selected].title, Modifier.fillMaxSize())
                 }
             }
         }
@@ -143,13 +120,7 @@ fun ChobKhatApp() {
 
 @Composable
 private fun FeaturePlaceholder(title: String, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.layout.Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = androidx.compose.ui.Alignment.Center
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall
-        )
+    Box(modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Text(title, style = MaterialTheme.typography.headlineSmall)
     }
 }
