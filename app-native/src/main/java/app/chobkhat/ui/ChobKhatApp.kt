@@ -1,6 +1,7 @@
 package app.chobkhat.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,6 +17,8 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -23,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 private data class MainDestination(
     val title: String,
@@ -40,11 +44,16 @@ private val destinations = listOf(
 @Composable
 fun ChobKhatApp() {
     var selected by remember { mutableIntStateOf(0) }
+    var selectedExpenseCategory by remember { mutableStateOf<String?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = scheme.background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 Surface(
                     color = scheme.surface,
@@ -59,7 +68,10 @@ fun ChobKhatApp() {
                         destinations.forEachIndexed { index, destination ->
                             NavigationBarItem(
                                 selected = selected == index,
-                                onClick = { selected = index },
+                                onClick = {
+                                    selected = index
+                                    selectedExpenseCategory = null
+                                },
                                 icon = {
                                     Icon(
                                         destination.icon,
@@ -86,12 +98,46 @@ fun ChobKhatApp() {
                 }
             }
         ) { padding ->
-            when (selected) {
-                0 -> HomeScreen(Modifier.padding(padding))
-                else -> FeaturePlaceholder(
-                    title = destinations[selected].title,
-                    modifier = Modifier.padding(padding)
-                )
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                if (selectedExpenseCategory != null) {
+                    CreateExpenseScreen(
+                        category = selectedExpenseCategory!!,
+                        onBack = { selectedExpenseCategory = null },
+                        onSaved = {
+                            selectedExpenseCategory = null
+                            selected = 0
+                            scope.launch { snackbarHostState.showSnackbar("هزینه ثبت شد.") }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    when (selected) {
+                        0 -> HomeScreen(Modifier.fillMaxSize())
+                        else -> FeaturePlaceholder(
+                            title = destinations[selected].title,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+
+                if (selectedExpenseCategory == null) {
+                    QuickActionsOverlay(
+                        onExpenseCategorySelected = { category ->
+                            selectedExpenseCategory = category
+                        },
+                        onOtherAction = { action ->
+                            val label = when (action) {
+                                "income" -> "درآمد"
+                                "transfer" -> "انتقال"
+                                else -> "یادآور"
+                            }
+                            scope.launch {
+                                snackbarHostState.showSnackbar("ثبت $label در گام بعدی فعال می‌شود.")
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }
