@@ -97,6 +97,19 @@ fun CategoryRing(
         }
     }
     val visibleTotal = categoryAmounts.values.sum()
+    val ringLinks = remember(categoryAmounts, visibleTotal) {
+        buildList {
+            var startAngle = -90f
+            ringCategories.forEachIndexed { index, category ->
+                val amount = categoryAmounts[category.title] ?: 0L
+                val sweep = if (visibleTotal > 0L) {
+                    amount.toDouble() / visibleTotal.toDouble() * 360.0
+                } else 0.0
+                if (amount > 0L && sweep > 0.0) add(index to (startAngle + sweep.toFloat() / 2f))
+                startAngle += sweep.toFloat()
+            }
+        }
+    }
     val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -111,6 +124,35 @@ fun CategoryRing(
             val tileWidth = 62f
             val tileHeight = 58f
             val chartSize = 146.dp
+            val ringRotation = remember(ringLinks, radius) {
+                selectRingRotation(ringLinks, ringCategories.size, radius)
+            }
+
+            Canvas(Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val innerRadius = 81.dp.toPx()
+                val outerRadius = (radius - tileWidth / 2f - 5f).dp.toPx()
+                ringLinks.forEach { (index, segmentAngle) ->
+                    val tileAngle = -90f + index * 360f / ringCategories.size + ringRotation
+                    val segmentRadians = segmentAngle * PI / 180.0
+                    val tileRadians = tileAngle * PI / 180.0
+                    val start = Offset(
+                        center.x + cos(segmentRadians).toFloat() * innerRadius,
+                        center.y + sin(segmentRadians).toFloat() * innerRadius
+                    )
+                    val end = Offset(
+                        center.x + cos(tileRadians).toFloat() * outerRadius,
+                        center.y + sin(tileRadians).toFloat() * outerRadius
+                    )
+                    drawLine(
+                        color = ringCategories[index].color.copy(alpha = 0.58f),
+                        start = start,
+                        end = end,
+                        strokeWidth = 1.2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
 
             Canvas(
                 modifier = Modifier
@@ -154,7 +196,7 @@ fun CategoryRing(
             }
 
             ringCategories.forEachIndexed { index, category ->
-                val angle = (-90.0 + index * 360.0 / ringCategories.size) * PI / 180.0
+                val angle = (-90.0 + index * 360.0 / ringCategories.size + ringRotation) * PI / 180.0
                 val x = centerX + radius * cos(angle).toFloat() - tileWidth / 2f
                 val y = centerY + radius * sin(angle).toFloat() - tileHeight / 2f
                 Surface(
@@ -235,6 +277,70 @@ fun CategoryRing(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+private fun selectRingRotation(
+    links: List<Pair<Int, Float>>,
+    itemCount: Int,
+    radius: Float
+): Float {
+    if (links.size < 2) return 0f
+    val innerRadius = 81.0
+    val outerRadius = (radius - 36f).toDouble()
+
+    fun point(angle: Float, distance: Double): Pair<Double, Double> {
+        val radians = angle * PI / 180.0
+        return cos(radians) * distance to sin(radians) * distance
+    }
+    fun intersects(
+        a: Pair<Double, Double>,
+        b: Pair<Double, Double>,
+        c: Pair<Double, Double>,
+        d: Pair<Double, Double>
+    ): Boolean {
+        fun cross(p: Pair<Double, Double>, q: Pair<Double, Double>, r: Pair<Double, Double>) =
+            (q.first - p.first) * (r.second - p.second) -
+                (q.second - p.second) * (r.first - p.first)
+        val abC = cross(a, b, c)
+        val abD = cross(a, b, d)
+        val cdA = cross(c, d, a)
+        val cdB = cross(c, d, b)
+        return abC * abD < 0.0 && cdA * cdB < 0.0
+    }
+    fun angleDistance(first: Float, second: Float): Float {
+        val difference = ((first - second + 540f) % 360f) - 180f
+        return kotlin.math.abs(difference)
+    }
+
+    var bestRotation = 0f
+    var bestCost = Double.POSITIVE_INFINITY
+    for (rotation in 0 until 360) {
+        val segments = links.map { (index, segmentAngle) ->
+            val tileAngle = -90f + index * 360f / itemCount + rotation
+            Triple(
+                point(segmentAngle, innerRadius),
+                point(tileAngle, outerRadius),
+                angleDistance(segmentAngle, tileAngle)
+            )
+        }
+        var cost = segments.sumOf { it.third.toDouble() * it.third.toDouble() }
+        for (first in segments.indices) {
+            for (second in first + 1 until segments.size) {
+                if (intersects(
+                        segments[first].first,
+                        segments[first].second,
+                        segments[second].first,
+                        segments[second].second
+                    )
+                ) cost += 10000.0
+            }
+        }
+        if (cost < bestCost) {
+            bestCost = cost
+            bestRotation = rotation.toFloat()
+        }
+    }
+    return bestRotation
 }
 
 @Composable
