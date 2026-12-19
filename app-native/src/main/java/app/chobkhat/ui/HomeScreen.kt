@@ -42,7 +42,10 @@ import kotlin.math.abs
 import kotlin.math.max
 
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
+fun HomeScreen(
+    modifier: Modifier = Modifier,
+    onExpenseCategorySelected: (String) -> Unit = {}
+) {
     val context = LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
     val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
@@ -102,6 +105,20 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         else -> currency
     }
     var showBalance by remember { mutableStateOf(true) }
+    var centerMode by remember { mutableStateOf("out") }
+    val expenseAmounts = remember(monthTx) {
+        monthTx.filter { it.isExpense() }
+            .groupBy { it.title }
+            .mapValues { (_, items) -> items.sumOf { abs(it.amountMinor) } }
+    }
+    val nextCenterMode = {
+        centerMode = when (centerMode) {
+            "out" -> "in"
+            "in" -> "both"
+            "both" -> "none"
+            else -> "out"
+        }
+    }
 
     Column(
         modifier = modifier
@@ -120,6 +137,20 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             visible = showBalance,
             onToggleVisibility = { showBalance = !showBalance }
         )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionHeading("هزینه‌ها بر اساس دسته", "این ماه")
+            CategoryRing(
+                expenseAmounts = expenseAmounts,
+                incomeTotal = income,
+                expenseTotal = expense,
+                currencyUnit = unit,
+                centerMode = centerMode,
+                onCenterModeChange = nextCenterMode,
+                onCategorySelected = onExpenseCategorySelected,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionHeading("خلاصه این ماه", monthLabel)
