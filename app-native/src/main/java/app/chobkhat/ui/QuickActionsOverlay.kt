@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -35,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
 private data class QuickCategory(
@@ -76,17 +75,15 @@ fun QuickActionsOverlay(
             Triple("یادآور", Icons.Outlined.Notifications, "reminder")
         )
         val operationOffsets = listOf(
-            IntOffset((-76).dp.roundToPx(), (-84).dp.roundToPx()),
-            IntOffset((-154).dp.roundToPx(), (-28).dp.roundToPx()),
-            IntOffset((-88).dp.roundToPx(), (-166).dp.roundToPx()),
-            IntOffset((-174).dp.roundToPx(), (-126).dp.roundToPx())
+            DpOffset((-76).dp, (-84).dp),
+            DpOffset((-154).dp, (-28).dp),
+            DpOffset((-88).dp, (-166).dp),
+            DpOffset((-174).dp, (-126).dp)
         )
         operationActions.forEachIndexed { index, action ->
             AnimatedVisibility(
                 visible = menuExpanded && !categoriesExpanded,
-                modifier = Modifier.align(Alignment.BottomEnd).offset {
-                    operationOffsets[index]
-                },
+                modifier = Modifier.align(Alignment.BottomEnd).offset(operationOffsets[index]),
                 enter = scaleIn(animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f)) + fadeIn(),
                 exit = scaleOut(animationSpec = spring()) + fadeOut()
             ) {
@@ -102,21 +99,19 @@ fun QuickActionsOverlay(
         }
 
         val categoryOffsets = listOf(
-            IntOffset((-72).dp.roundToPx(), (-82).dp.roundToPx()),
-            IntOffset((-150).dp.roundToPx(), (-42).dp.roundToPx()),
-            IntOffset((-198).dp.roundToPx(), (-112).dp.roundToPx()),
-            IntOffset((-188).dp.roundToPx(), (-194).dp.roundToPx()),
-            IntOffset((-126).dp.roundToPx(), (-258).dp.roundToPx()),
-            IntOffset((-48).dp.roundToPx(), (-302).dp.roundToPx()),
-            IntOffset((36).dp.roundToPx(), (-260).dp.roundToPx()),
-            IntOffset((54).dp.roundToPx(), (-174).dp.roundToPx())
+            DpOffset((-68).dp, (-82).dp),
+            DpOffset((-132).dp, (-40).dp),
+            DpOffset((-190).dp, (-60).dp),
+            DpOffset((-220).dp, (-126).dp),
+            DpOffset((-210).dp, (-198).dp),
+            DpOffset((-166).dp, (-264).dp),
+            DpOffset((-92).dp, (-310).dp),
+            DpOffset((-18).dp, (-320).dp)
         )
         quickExpenseCategories.forEachIndexed { index, category ->
             AnimatedVisibility(
                 visible = categoriesExpanded,
-                modifier = Modifier.align(Alignment.BottomEnd).offset {
-                    categoryOffsets[index]
-                },
+                modifier = Modifier.align(Alignment.BottomEnd).offset(categoryOffsets[index]),
                 enter = scaleIn(
                     animationSpec = spring(dampingRatio = 0.58f, stiffness = 360f),
                     initialScale = 0.35f
@@ -151,16 +146,8 @@ fun QuickActionsOverlay(
             )
         }
 
-        if (menuExpanded || categoriesExpanded) {
-            Surface(
-                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Box(Modifier.size(1.dp))
-            }
-        }
     }
+} }
 }
 
 @Composable
