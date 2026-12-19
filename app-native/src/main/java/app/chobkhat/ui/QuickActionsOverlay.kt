@@ -90,7 +90,7 @@ private val quickActions = listOf(
 )
 
 private fun normalizeDegrees(value: Float): Float {
-    return ((value + 540f) % 360f) - 180f
+    return (((value % 360f) + 540f) % 360f) - 180f
 }
 
 @Composable
@@ -170,9 +170,7 @@ fun QuickActionsOverlay(
 
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .width(230.dp)
-                        .fillMaxHeight()
+                        .fillMaxSize()
                         .pointerInput(wheelRadiusPx) {
                             detectDragGestures(
                                 onDrag = { change, dragAmount ->
@@ -199,7 +197,7 @@ fun QuickActionsOverlay(
                         val delta = normalizeDegrees(rawAngle - 180f)
                         if (kotlin.math.abs(delta) <= visibleArc) {
                             val radians = delta * PI.toFloat() / 180f
-                            val centerX = width - 84.dp - (1f - cos(radians)) * 54.dp
+                            val centerX = width - 84.dp - 54.dp * (1f - cos(radians))
                             val itemCenterY = centerY + wheelRadiusY * sin(radians)
                             val left = (centerX - pillWidth / 2).coerceIn(4.dp, (width - pillWidth - 4.dp).coerceAtLeast(4.dp))
                             val top = (itemCenterY - pillHeight / 2).coerceIn(4.dp, (height - pillHeight - 4.dp).coerceAtLeast(4.dp))
