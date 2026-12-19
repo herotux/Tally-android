@@ -130,19 +130,9 @@ function applyTheme() {
   let mode = pref === "system" ? (SYS && typeof SYS.dark === "boolean" ? (SYS.dark ? "dark" : "light") : "") : pref;
   if (mode) root.dataset.theme = mode;
   else delete root.dataset.theme;
-  const pals =
-    SYS && ["a1", "a2", "a3", "n1", "n2"].every(k => Array.isArray(SYS[k]) && SYS[k].length === TONES.length);
-  $("#dyn").textContent = pals
-    ? ":root{" +
-      cssVars(roles(SYS, false)) +
-      "}" +
-      '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){' +
-      cssVars(roles(SYS, true)) +
-      "}}" +
-      ':root[data-theme="dark"]{' +
-      cssVars(roles(SYS, true)) +
-      "}"
-    : "";
+  // Brand and surface tokens are owned by css/colors.css; Android wallpaper colours must not
+  // override the app-wide ChobKhat palette. Keep only the system light/dark preference.
+  $("#dyn").textContent = "";
   const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   const bg = getComputedStyle(root).getPropertyValue("--surface").trim();
   try {
