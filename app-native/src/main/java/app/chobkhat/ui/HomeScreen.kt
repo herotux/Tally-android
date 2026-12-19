@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -105,7 +106,7 @@ fun HomeScreen(
         else -> currency
     }
     var showBalance by remember { mutableStateOf(true) }
-    var centerMode by remember { mutableStateOf("out") }
+    var centerMode by rememberSaveable { mutableStateOf("out") }
     val expenseAmounts = remember(monthTx) {
         monthTx.filter { it.isExpense() }
             .groupBy { it.title }
