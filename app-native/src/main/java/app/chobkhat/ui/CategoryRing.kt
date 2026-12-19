@@ -53,14 +53,15 @@ import kotlin.math.sin
 private data class RingCategory(
     val title: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val color: Color
+    val color: Color,
+    val aliases: List<String> = emptyList()
 )
 
 private val ringCategories = listOf(
     RingCategory("مواد غذایی", Icons.Outlined.ShoppingBasket, Color(0xFFE6A23C)),
-    RingCategory("غذا و رستوران", Icons.Outlined.Restaurant, Color(0xFFE87955)),
+    RingCategory("غذا و رستوران", Icons.Outlined.Restaurant, Color(0xFFE87955), listOf("خوراک")),
     RingCategory("حمل‌ونقل", Icons.Outlined.DirectionsBus, Color(0xFF5799D5)),
-    RingCategory("اجاره و خانه", Icons.Outlined.Home, Color(0xFF8A83CE)),
+    RingCategory("اجاره و خانه", Icons.Outlined.Home, Color(0xFF8A83CE), listOf("خانه")),
     RingCategory("قبوض", Icons.Outlined.ReceiptLong, Color(0xFF43A99B)),
     RingCategory("خرید", Icons.Outlined.ShoppingBag, Color(0xFFCF78A5)),
     RingCategory("آموزش", Icons.Outlined.School, Color(0xFF7197C9)),
@@ -82,14 +83,15 @@ fun CategoryRing(
     onCategorySelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val knownTitles = remember { ringCategories.map { it.title }.toSet() }
+    val knownTitles = remember { ringCategories.flatMap { listOf(it.title) + it.aliases }.toSet() }
     val categoryAmounts = remember(expenseAmounts) {
         ringCategories.associate { category ->
+            val matchedAmount = (listOf(category.title) + category.aliases)
+                .sumOf { expenseAmounts[it] ?: 0L }
             val amount = if (category.title == "سایر") {
-                (expenseAmounts[category.title] ?: 0L) +
-                    expenseAmounts.filterKeys { it !in knownTitles }.values.sum()
+                matchedAmount + expenseAmounts.filterKeys { it !in knownTitles }.values.sum()
             } else {
-                expenseAmounts[category.title] ?: 0L
+                matchedAmount
             }
             category.title to amount
         }
