@@ -46,7 +46,7 @@ private fun summaryRange(period: SummaryPeriod, offset: Int, now: Long): Summary
         when (period) {
             SummaryPeriod.DAY -> add(Calendar.DAY_OF_MONTH, offset)
             SummaryPeriod.WEEK -> {
-                val backToSaturday = (get(Calendar.DAY_OF_WEEK) + 1) % 7
+                val backToSaturday = get(Calendar.DAY_OF_WEEK) % 7
                 add(Calendar.DAY_OF_MONTH, -backToSaturday + offset * 7)
             }
             SummaryPeriod.MONTH -> {
@@ -144,7 +144,7 @@ fun CategorySummarySheet(
                 }
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SummaryPeriod.entries.forEachIndexed { index, item ->
+                SummaryPeriod.values().forEachIndexed { index, item ->
                     SegmentedButton(
                         selected = period == item,
                         onClick = { period = item; offset = 0; expandedCategory = null },
@@ -189,6 +189,8 @@ fun CategorySummarySheet(
                     Text("هزینه‌ها بر اساس دسته", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     if (byCategory.isEmpty()) {
                         Text("در این بازه هزینه‌ای ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 18.dp))
+                    } else if (period == SummaryPeriod.YEAR) {
+                        YearlySpendingChart(expenses, range.start, Modifier.fillMaxWidth().height(190.dp))
                     } else {
                         CategoryPieChart(byCategory, Modifier.fillMaxWidth().height(190.dp))
                     }
@@ -262,4 +264,59 @@ private fun TransactionEntity.isIncomeReport(): Boolean {
 private fun TransactionEntity.isExpenseReport(): Boolean {
     val value = kind.lowercase()
     return value == "expense" || value.contains("هزینه") || value.contains("پرداخت")
+}
+
+
+@Composable
+private fun YearlySpendingChart(
+    transactions: List<TransactionEntity>,
+    yearStart: Long,
+    modifier: Modifier = Modifier
+) {
+    val locale = ULocale("fa_IR@calendar=persian")
+    val months = remember(transactions, yearStart) {
+        val calendar = Calendar.getInstance(locale).apply { timeInMillis = yearStart }
+        (0 until 12).map {
+            val start = calendar.timeInMillis
+            val label = SimpleDateFormat("LLL", locale).format(java.util.Date(start))
+            calendar.add(Calendar.MONTH, 1)
+            val end = calendar.timeInMillis
+            val amount = transactions.filter { tx ->
+                tx.occurredAtEpochMillis >= start && tx.occurredAtEpochMillis < end
+            }.sumOf { abs(it.amountMinor) }
+            Triple(label, amount, start)
+        }
+    }
+    val maxAmount = (months.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
+    val barColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(Modifier.fillMaxWidth().weight(1f)) {
+            val gap = 5.dp.toPx()
+            val barWidth = (size.width - gap * 11) / 12
+            months.forEachIndexed { index, month ->
+                val x = index * (barWidth + gap)
+                val height = if (month.second == 0L) 3.dp.toPx()
+                else (size.height * month.second.toFloat() / maxAmount.toFloat()).coerceAtLeast(4.dp.toPx())
+                drawRoundRect(
+                    color = trackColor,
+                    topLeft = Offset(x, 0f),
+                    size = androidx.compose.ui.geometry.Size(barWidth, size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+                )
+                drawRoundRect(
+                    color = barColor,
+                    topLeft = Offset(x, size.height - height),
+                    size = androidx.compose.ui.geometry.Size(barWidth, height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            months.forEach { month ->
+                Text(month.first, style = MaterialTheme.typography.labelSmall, color = labelColor, maxLines = 1, fontSize = 9.sp)
+            }
+        }
+    }
 }
