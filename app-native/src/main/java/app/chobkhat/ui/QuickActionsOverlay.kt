@@ -106,10 +106,10 @@ fun QuickActionsOverlay(
 
         // A compact fan centred on the actual plus button, not scattered over the page.
         val actionOffsets = listOf(
-            DpOffset((-118).dp, (-64).dp),
-            DpOffset((-118).dp, (-132).dp),
-            DpOffset((-8).dp, (-196).dp),
-            DpOffset((-8).dp, (-64).dp)
+            DpOffset((-132).dp, (-78).dp),
+            DpOffset((-240).dp, (-140).dp),
+            DpOffset((-132).dp, (-202).dp),
+            DpOffset((-8).dp, (-140).dp)
         )
         quickActions.forEachIndexed { index, action ->
             AnimatedVisibility(
@@ -184,7 +184,7 @@ fun QuickActionsOverlay(
 private fun QuickActionPill(action: QuickAction, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(124.dp).height(52.dp)
+        modifier = Modifier.width(116.dp).height(52.dp)
             .semantics { contentDescription = action.title },
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
