@@ -1,7 +1,6 @@
 package app.chobkhat.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,9 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -120,9 +119,9 @@ fun CategoryRing(
         ) {
             val centerX = maxWidth.value / 2f
             val centerY = maxHeight.value / 2f
-            val radius = (minOf(centerX, centerY) - 34f).coerceAtLeast(92f)
-            val tileWidth = 62f
-            val tileHeight = 58f
+            val radius = (minOf(centerX - 38f, centerY - 38f)).coerceAtLeast(82f)
+            val tileWidth = 72f
+            val tileHeight = 72f
             val chartSize = 146.dp
             val ringRotation = remember(ringLinks, radius) {
                 selectRingRotation(ringLinks, ringCategories.size, radius)
@@ -199,42 +198,65 @@ fun CategoryRing(
                 val angle = (-90.0 + index * 360.0 / ringCategories.size + ringRotation) * PI / 180.0
                 val x = centerX + radius * cos(angle).toFloat() - tileWidth / 2f
                 val y = centerY + radius * sin(angle).toFloat() - tileHeight / 2f
+                val amount = categoryAmounts[category.title] ?: 0L
+                val share = if (visibleTotal > 0L && amount > 0L) {
+                    (amount.toDouble() * 100.0 / visibleTotal).toInt().coerceAtLeast(1)
+                } else 0
+                val iconTint = if (category.color.luminance() < 0.48f) Color.White else Color(0xFF202124)
+
                 Surface(
                     onClick = { onCategorySelected(category.title) },
                     modifier = Modifier
                         .offset(x = x.dp, y = y.dp)
                         .size(width = tileWidth.dp, height = tileHeight.dp)
-                        .shadow(2.dp, RoundedCornerShape(14.dp))
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                        .semantics { contentDescription = "ثبت هزینه در دسته انتخاب‌شده" },
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp
+                        .semantics {
+                            contentDescription = "ثبت هزینه در دسته ${category.title}، سهم ${share} درصد"
+                        },
+                    color = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shadowElevation = 0.dp,
+                    tonalElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.Top
                     ) {
-                        Icon(
-                            category.icon,
-                            contentDescription = null,
-                            tint = category.color,
-                            modifier = Modifier.size(19.dp)
-                        )
+                        Surface(
+                            modifier = Modifier.size(46.dp),
+                            shape = CircleShape,
+                            color = category.color,
+                            contentColor = iconTint,
+                            shadowElevation = 1.dp,
+                            tonalElevation = 0.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    category.icon,
+                                    contentDescription = null,
+                                    tint = iconTint,
+                                    modifier = Modifier.size(23.dp)
+                                )
+                            }
+                        }
                         Text(
                             category.title,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 9.sp,
                             lineHeight = 11.sp,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip
+                        )
+                        Text(
+                            if (share > 0) "$share٪" else "—",
+                            color = category.color,
+                            fontSize = 9.sp,
+                            lineHeight = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
                         )
                     }
                 }
