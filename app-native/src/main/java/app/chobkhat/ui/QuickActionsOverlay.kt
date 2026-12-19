@@ -7,6 +7,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -68,6 +70,17 @@ fun QuickActionsOverlay(
     var categoriesExpanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
+        if (menuExpanded || categoriesExpanded) {
+            Box(
+                Modifier.fillMaxSize().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    categoriesExpanded = false
+                    menuExpanded = false
+                }
+            )
+        }
         val operationActions = listOf(
             Triple("هزینه", Icons.Outlined.AttachMoney, "expense"),
             Triple("درآمد", Icons.Outlined.TrendingUp, "income"),
@@ -147,7 +160,6 @@ fun QuickActionsOverlay(
         }
 
     }
-} }
 }
 
 @Composable
