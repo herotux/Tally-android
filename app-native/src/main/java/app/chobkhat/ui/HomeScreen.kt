@@ -46,7 +46,6 @@ import kotlin.math.max
 fun HomeScreen(
     modifier: Modifier = Modifier,
     centerMode: String = "out",
-    onSummaryOpen: () -> Unit = {},
     onExpenseCategorySelected: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -140,7 +139,7 @@ fun HomeScreen(
                 expenseTotal = expense,
                 currencyUnit = unit,
                 centerMode = centerMode,
-                onCenterModeChange = onSummaryOpen,
+                onCenterModeChange = { showSummarySheet = true },
                 onCategorySelected = onExpenseCategorySelected,
                 modifier = Modifier.fillMaxWidth()
             )
