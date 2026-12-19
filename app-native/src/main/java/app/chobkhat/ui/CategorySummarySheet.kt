@@ -118,6 +118,9 @@ fun CategorySummarySheet(
     val byCategory = expenses.groupBy { it.title }
         .mapValues { (_, rows) -> rows.sumOf { abs(it.amountMinor) } }
         .toList().sortedByDescending { it.second }
+    val elapsedEnd = minOf(System.currentTimeMillis(), range.end)
+    val elapsedDays = (((elapsedEnd - range.start).coerceAtLeast(1L)) / 86_400_000L + 1L).coerceAtLeast(1L)
+    val dailyAverage = total / elapsedDays
     val comparison = when {
         previousTotal == 0L && total == 0L -> "بدون تغییر"
         previousTotal == 0L -> "در این بازه هزینه ثبت شده"
@@ -181,7 +184,13 @@ fun CategorySummarySheet(
                                 }
                             }
                             HorizontalDivider()
-                            Text(comparison, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("میانگین روزانه", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(formatAmount(dailyAverage), fontWeight = FontWeight.SemiBold)
+                                }
+                                Text(comparison, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -252,8 +261,22 @@ private fun CategoryPieChart(items: List<Pair<String, Long>>, modifier: Modifier
 }
 
 private fun reportColor(name: String): Color {
-    val palette = listOf(Color(0xFFE6A23C), Color(0xFFE87955), Color(0xFF5799D5), Color(0xFF8A83CE), Color(0xFF43A99B), Color(0xFFCF78A5), Color(0xFF7197C9), Color(0xFFD66C72), Color(0xFFB18ACD), Color(0xFF78A77B), Color(0xFF89939C))
-    return palette[(name.hashCode().ushr(1) % palette.size)]
+    val known = mapOf(
+        "مواد غذایی" to Color(0xFFE6A23C),
+        "غذا و رستوران" to Color(0xFFE87955),
+        "خوراک" to Color(0xFFE87955),
+        "حمل‌ونقل" to Color(0xFF5799D5),
+        "اجاره و خانه" to Color(0xFF8A83CE),
+        "خانه" to Color(0xFF8A83CE),
+        "قبوض" to Color(0xFF43A99B),
+        "خرید" to Color(0xFFCF78A5),
+        "آموزش" to Color(0xFF7197C9),
+        "سلامت" to Color(0xFFD66C72),
+        "تفریح" to Color(0xFFB18ACD),
+        "خانواده" to Color(0xFF78A77B),
+        "سایر" to Color(0xFF89939C)
+    )
+    return known[name] ?: Color(0xFF89939C)
 }
 
 private fun TransactionEntity.isIncomeReport(): Boolean {
