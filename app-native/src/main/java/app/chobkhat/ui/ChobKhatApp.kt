@@ -112,15 +112,18 @@ fun ChobKhatApp() {
                     )
                 } else {
                     when (selected) {
-                        0 -> HomeScreen(Modifier.fillMaxSize()) { category -> selectedExpenseCategory = category }
+                        0 -> HomeScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            onExpenseCategorySelected = { category -> selectedExpenseCategory = category }
+                        )
                         else -> FeaturePlaceholder(
                             title = destinations[selected].title,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
-
-            }     }
+            }
+        }
     }
 }
 
