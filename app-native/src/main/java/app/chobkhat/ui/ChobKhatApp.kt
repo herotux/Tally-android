@@ -129,7 +129,12 @@ fun ChobKhatApp() {
                             val label = when (action) {
                                 "income" -> "درآمد"
                                 "transfer" -> "انتقال"
-                                else -> "یادآور"
+                                "reminder" -> "یادآور"
+                                "goal" -> "هدف"
+                                "task" -> "کار"
+                                "summary" -> "خلاصه"
+                                "more" -> "سایر افزودنی‌ها"
+                                else -> "عملیات"
                             }
                             scope.launch {
                                 snackbarHostState.showSnackbar("ثبت $label در گام بعدی فعال می‌شود.")
