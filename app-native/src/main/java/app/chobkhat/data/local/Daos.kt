@@ -13,6 +13,9 @@ interface AccountDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(account: AccountEntity)
+
+    @Query("UPDATE accounts SET balanceMinor = balanceMinor + :delta WHERE id = :accountId")
+    suspend fun adjustBalance(accountId: String, delta: Long)
 }
 
 @Dao
