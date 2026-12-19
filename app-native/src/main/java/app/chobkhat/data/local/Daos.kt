@@ -20,8 +20,31 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY occurredAtEpochMillis DESC LIMIT :limit")
     fun observeRecent(limit: Int = 20): Flow<List<TransactionEntity>>
 
-    @Query("SELECT * FROM transactions WHERE occurredAtEpochMillis >= :start AND occurredAtEpochMillis < :end ORDER BY occurredAtEpochMillis DESC")
-    fun observeBetween(start: Long, end: Long): Flow<List<TransactionEntity>>
+    @Query("""
+        SELECT transactions.* FROM transactions
+        INNER JOIN accounts ON accounts.id = transactions.accountId
+        WHERE accounts.currencyCode = :currencyCode
+          AND transactions.occurredAtEpochMillis >= :start
+          AND transactions.occurredAtEpochMillis < :end
+        ORDER BY transactions.occurredAtEpochMillis DESC
+    """)
+    fun observeBetweenForCurrency(
+        currencyCode: String,
+        start: Long,
+        end: Long
+    ): Flow<List<TransactionEntity>>
+
+    @Query("""
+        SELECT transactions.* FROM transactions
+        INNER JOIN accounts ON accounts.id = transactions.accountId
+        WHERE accounts.currencyCode = :currencyCode
+        ORDER BY transactions.occurredAtEpochMillis DESC
+        LIMIT :limit
+    """)
+    fun observeRecentForCurrency(
+        currencyCode: String,
+        limit: Int = 8
+    ): Flow<List<TransactionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(transaction: TransactionEntity)
