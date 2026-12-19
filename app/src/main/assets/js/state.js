@@ -224,6 +224,7 @@ function migrate(o) {
         i: own(ICONS, a.i) ? a.i : "",
         e: a.i ? "" : str(a.e),
         c: hex(a.c) ? a.c : "",
+        ...(hex(a.cardColor) ? { cardColor: a.cardColor.toLowerCase() } : {}),
         ...(typeof a.bankKey === "string" && /^[a-f0-9]{32}$/.test(a.bankKey) ? { bankKey: a.bankKey } : {}),
         ...(typeof a.bankLast4 === "string" && /^\d{4}$/.test(a.bankLast4) ? { bankLast4: a.bankLast4 } : {}),
         ...(typeof a.bankId === "string" && /^[a-z0-9-]{1,40}$/.test(a.bankId) ? { bankId: a.bankId } : {}),
