@@ -45,9 +45,12 @@ import kotlin.math.max
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
+    centerMode: String = "out",
+    onSummaryOpen: () -> Unit = {},
     onExpenseCategorySelected: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    var showSummarySheet by rememberSaveable { mutableStateOf(false) }
     val db = remember(context) { DatabaseProvider.get(context) }
     val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
     val currency = remember(accounts) {
@@ -106,21 +109,11 @@ fun HomeScreen(
         else -> currency
     }
     var showBalance by remember { mutableStateOf(true) }
-    var centerMode by rememberSaveable { mutableStateOf("out") }
     val expenseAmounts = remember(monthTx) {
         monthTx.filter { it.isExpense() }
             .groupBy { it.title }
             .mapValues { (_, items) -> items.sumOf { abs(it.amountMinor) } }
     }
-    val nextCenterMode = {
-        centerMode = when (centerMode) {
-            "out" -> "in"
-            "in" -> "both"
-            "both" -> "none"
-            else -> "out"
-        }
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -147,7 +140,7 @@ fun HomeScreen(
                 expenseTotal = expense,
                 currencyUnit = unit,
                 centerMode = centerMode,
-                onCenterModeChange = nextCenterMode,
+                onCenterModeChange = onSummaryOpen,
                 onCategorySelected = onExpenseCategorySelected,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -217,6 +210,9 @@ fun HomeScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+    if (showSummarySheet) {
+        CategorySummarySheet(currency = currency, unit = unit, onDismiss = { showSummarySheet = false })
     }
 }
 
