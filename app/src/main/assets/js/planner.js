@@ -30,7 +30,7 @@ function plannerTaskRow(x) {
   const linked = plannerTaskLabel(x);
   return '<article class="planner-task'+(late?' is-late':'')+(x.status==="done"?' is-done':'')+'">'+
     '<button class="planner-check" data-act="planner-toggle" data-v="'+esc(x.id)+'" aria-label="'+(x.status==="done"?'بازگردانی کار':'انجام شد')+'">'+
-    (x.status==="done" ? ic("check") : ic("flag"))+'</button><button class="planner-task-main" data-act="planner-edit" data-v="'+esc(x.id)+'">'+
+    (x.status==="done" ? ic("check") : ic("checklist"))+'</button><button class="planner-task-main" data-act="planner-edit" data-v="'+esc(x.id)+'">'+
     '<b>'+esc(x.title)+'</b><small>'+esc(when)+(linked?' · '+esc(linked):'')+'</small></button>'+
     '<span class="planner-priority p'+x.priority+'">'+(x.priority===1?'کم':x.priority===3?'زیاد':'معمولی')+'</span></article>';
 }
