@@ -107,9 +107,10 @@ fun QuickActionsOverlay(
         val fabSize = 56.dp
         val actionSize = 48.dp
         val centerX = 34.dp + fabSize / 2
-        val centerY = height - 122.dp
-        val innerRadius = 88.dp
-        val outerRadius = 148.dp
+        val centerY = height - 120.dp
+        val actionRadius = 72.dp
+        val innerCategoryRadius = 52.dp
+        val outerCategoryRadius = 92.dp
 
         if (menuExpanded || categoriesExpanded) {
             Box(
@@ -129,8 +130,8 @@ fun QuickActionsOverlay(
             quickActions.forEachIndexed { index, action ->
                 // Five evenly spaced points on the right-facing semicircle.
                 val angle = (-90f + index * 45f) * PI.toFloat() / 180f
-                val x = centerX + innerRadius * cos(angle) - actionSize / 2
-                val y = centerY + innerRadius * sin(angle) - actionSize / 2
+                val x = centerX + actionRadius * cos(angle) - actionSize / 2
+                val y = centerY + actionRadius * sin(angle) - actionSize / 2
                 AnimatedVisibility(
                     visible = true,
                     modifier = Modifier.offset(x = x, y = y),
@@ -154,7 +155,7 @@ fun QuickActionsOverlay(
             // semicircular tracks around the exact same FAB anchor.
             val ringAngles = listOf(-78f, -26f, 26f, 78f)
             val itemSize = 54.dp
-            val radiusPx = with(density) { outerRadius.toPx() }
+            val radiusPx = with(density) { outerCategoryRadius.toPx() }
             Box(
                 Modifier.fillMaxSize().pointerInput(radiusPx) {
                     detectDragGestures(
@@ -181,15 +182,16 @@ fun QuickActionsOverlay(
                 quickExpenseCategories.forEachIndexed { index, category ->
                     val ring = index / 4
                     val slot = index % 4
-                    val radius = if (ring == 0) innerRadius else outerRadius
-                    val angle = (ringAngles[slot] + categoryRotation.value) * PI.toFloat() / 180f
+                    val radius = if (ring == 0) innerCategoryRadius else outerCategoryRadius
+                    val angleDegrees = wrapDegrees(ringAngles[slot] + categoryRotation.value + 180f) - 180f
+                    val angle = angleDegrees * PI.toFloat() / 180f
                     val rawX = centerX + radius * cos(angle) - itemSize / 2
                     val rawY = centerY + radius * sin(angle) - itemSize / 2
                     val x = rawX.coerceIn(4.dp, (width - itemSize - 4.dp).coerceAtLeast(4.dp))
                     val y = rawY.coerceIn(4.dp, (height - itemSize - 4.dp).coerceAtLeast(4.dp))
 
                     AnimatedVisibility(
-                        visible = true,
+                        visible = abs(angleDegrees) <= 90f,
                         modifier = Modifier.offset(x = x, y = y),
                         enter = scaleIn(spring(dampingRatio = 0.68f, stiffness = 360f)) + fadeIn(),
                         exit = scaleOut(spring()) + fadeOut()
