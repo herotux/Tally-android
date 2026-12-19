@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -38,13 +39,17 @@ private val destinations = listOf(
     MainDestination("تراکنش‌ها", Icons.Outlined.SwapHoriz),
     MainDestination("حساب‌ها", Icons.Outlined.AccountBalanceWallet),
     MainDestination("برنامه", Icons.Outlined.Flag),
-    MainDestination("گزارش‌ها", Icons.Outlined.Analytics)
+    MainDestination("گزارش‌ها", Icons.Outlined.Analytics),
+    MainDestination("تنظیمات", Icons.Outlined.Settings)
 )
 
 @Composable
 fun ChobKhatApp() {
     var selected by remember { mutableIntStateOf(0) }
     var selectedExpenseCategory by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("chobkhat_preferences", android.content.Context.MODE_PRIVATE) }
+    var chartCenterMode by remember { mutableStateOf(preferences.getString("chart_center_mode", "out") ?: "out") }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
@@ -114,7 +119,17 @@ fun ChobKhatApp() {
                     when (selected) {
                         0 -> HomeScreen(
                             modifier = Modifier.fillMaxSize(),
+                            centerMode = chartCenterMode,
+                            onSummaryOpen = { /* the summary sheet is opened by the dashboard */ },
                             onExpenseCategorySelected = { category -> selectedExpenseCategory = category }
+                        )
+                        5 -> ChartSettingsScreen(
+                            selectedMode = chartCenterMode,
+                            onModeSelected = { mode ->
+                                chartCenterMode = mode
+                                preferences.edit().putString("chart_center_mode", mode).apply()
+                            },
+                            modifier = Modifier.fillMaxSize()
                         )
                         else -> FeaturePlaceholder(
                             title = destinations[selected].title,
