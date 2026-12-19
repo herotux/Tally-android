@@ -120,7 +120,6 @@ fun ChobKhatApp() {
                         0 -> HomeScreen(
                             modifier = Modifier.fillMaxSize(),
                             centerMode = chartCenterMode,
-                            onSummaryOpen = { /* the summary sheet is opened by the dashboard */ },
                             onExpenseCategorySelected = { category -> selectedExpenseCategory = category }
                         )
                         5 -> ChartSettingsScreen(
