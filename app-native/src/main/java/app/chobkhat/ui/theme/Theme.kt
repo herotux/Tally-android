@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 private val LightScheme = lightColorScheme(
     primary = ChobColors.BrandLight,
     onPrimary = ChobColors.LightSurface,
-    primaryContainer = ChobColors.LightSurfaceAlt,
+    primaryContainer = ChobColors.LightBrandContainer,
     onPrimaryContainer = ChobColors.LightText,
     secondary = ChobColors.LightTextSecondary,
     background = ChobColors.LightBackground,
@@ -36,7 +36,7 @@ private val ChobShapes = Shapes(
 private val DarkScheme = darkColorScheme(
     primary = ChobColors.BrandDark,
     onPrimary = ChobColors.DarkBackground,
-    primaryContainer = ColorTokens.DarkBrandContainer,
+    primaryContainer = ChobColors.DarkBrandContainer,
     onPrimaryContainer = ChobColors.DarkText,
     secondary = ChobColors.DarkTextSecondary,
     background = ChobColors.DarkBackground,
