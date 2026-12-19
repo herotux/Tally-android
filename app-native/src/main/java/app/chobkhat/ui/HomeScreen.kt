@@ -1,6 +1,7 @@
 package app.chobkhat.ui
 
 import androidx.compose.foundation.Canvas
+import android.icu.util.PersianCalendar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -43,11 +44,11 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         accounts.firstOrNull { it.currencyCode == "IRR" }?.currencyCode ?: accounts.firstOrNull()?.currencyCode ?: "IRR"
     }
     val now = remember { System.currentTimeMillis() }
-    val monthStart = remember(now) { Calendar.getInstance().apply {
+    val monthStart = remember(now) { PersianCalendar().apply {
         timeInMillis = now; set(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 0)
         set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis }
-    val monthEnd = remember(monthStart) { Calendar.getInstance().apply { timeInMillis = monthStart; add(Calendar.MONTH, 1) }.timeInMillis }
+    val monthEnd = remember(monthStart) { PersianCalendar().apply { timeInMillis = monthStart; add(Calendar.MONTH, 1) }.timeInMillis }
     val weekStart = remember(now) { Calendar.getInstance().apply {
         timeInMillis = now; add(Calendar.DAY_OF_YEAR, -6); set(Calendar.HOUR_OF_DAY, 0)
         set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -243,19 +244,30 @@ private fun TransactionRow(tx: TransactionEntity, unit: String) {
 
 @Composable
 private fun WeeklyChart(transactions: List<TransactionEntity>, modifier: Modifier = Modifier) {
-    val totals = (6 downTo 0).map { offset ->
+    val dayData = (6 downTo 0).map { offset ->
         val day = Calendar.getInstance().apply {
             add(Calendar.DAY_OF_YEAR, -offset); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
         val start = day.timeInMillis
+        val label = when (day.get(Calendar.DAY_OF_WEEK)) {
+            Calendar.SATURDAY -> "ش"
+            Calendar.SUNDAY -> "ی"
+            Calendar.MONDAY -> "د"
+            Calendar.TUESDAY -> "س"
+            Calendar.WEDNESDAY -> "چ"
+            Calendar.THURSDAY -> "پ"
+            else -> "ج"
+        }
         day.add(Calendar.DAY_OF_YEAR, 1)
-        transactions.filter { it.isExpense() && it.occurredAtEpochMillis >= start && it.occurredAtEpochMillis < day.timeInMillis }.sumOf { abs(it.amountMinor) }
+        val amount = transactions.filter { it.isExpense() && it.occurredAtEpochMillis >= start && it.occurredAtEpochMillis < day.timeInMillis }.sumOf { abs(it.amountMinor) }
+        amount to label
     }
+    val totals = dayData.map { it.first }
     val primary = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceVariant
     val maxAmount = max(1L, totals.maxOrNull() ?: 0L)
-    val labels = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
+    val labels = dayData.map { it.second }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Canvas(Modifier.fillMaxWidth().height(100.dp)) {
             val gap = 12.dp.toPx()
