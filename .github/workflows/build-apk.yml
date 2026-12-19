@@ -124,6 +124,10 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: ChobKhat-native-apk
+          path: app-native/build/outputs/apk/debug/app-native-debug.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
           name: release-check
           path: app/build/outputs/apk/release/app-release.apk
       # Keeps the latest debug APK of every branch on the `builds` branch (a single commit, replaced each time),
@@ -144,6 +148,10 @@ jobs:
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           if git fetch -q --depth 1 origin builds; then git checkout -q FETCH_HEAD -- . ; fi
           cp "$apk" "$name"
+          native_apk="$GITHUB_WORKSPACE/app-native/build/outputs/apk/debug/app-native-debug.apk"
+          native_name="ChobKhat-native-$(printf '%s' "$SRC_BRANCH" | tr -c 'A-Za-z0-9._-' '-').apk"
+          cp "$native_apk" "$native_name"
+          printf '%s  %s  %s\n' "$native_name" "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$native_name.txt"
           printf '%s  %s  %s\n' "$name" "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$name.txt"
           git add -A
           git commit -q -m "APKs (latest: $SRC_BRANCH @ ${GITHUB_SHA::7})"
