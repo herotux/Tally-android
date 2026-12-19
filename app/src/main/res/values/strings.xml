@@ -1,18 +1,18 @@
 <resources>
-    <string name="app_name" translatable="false">Tally</string>
-    <string name="w_name">Tally · Today</string>
+    <string name="app_name" translatable="false">چوب خط</string>
+    <string name="w_name">چوب خط · امروز</string>
     <string name="w_desc">Today’s balance and spending, with a quick +</string>
     <string name="w_label">Tally · Today</string>
     <string name="w_spent">Spent today</string>
-    <string name="w_open">Open Tally</string>
+    <string name="w_open">Open Chob Khat</string>
     <string name="w_add">Quick add</string>
     <string name="qa_title">Quick add</string>
     <string name="qa_out">Spending</string>
     <string name="qa_in">Received</string>
     <string name="qa_tr">Transfer</string>
-    <string name="page_stopped">Tally’s screen keeps stopping. Everything you saved is kept.</string>
+    <string name="page_stopped">Chob Khat’s screen keeps stopping. Everything you saved is kept.</string>
     <string name="try_again">Try again</string>
-    <string name="no_webview">Tally needs Android System WebView, which is missing or being updated right now. Please try again in a moment.</string>
+    <string name="no_webview">Chob Khat needs Android System WebView, which is missing or being updated right now. Please try again in a moment.</string>
 
     <!-- notifications (ReminderReceiver) -->
     <string name="ch_nudge">Evening nudge</string>
@@ -23,7 +23,7 @@
     <string name="n_task_due">It is time for this task.</string>
     <string name="pub_tasks">Task reminder</string>
     <string name="ch_backup">Backup problems</string>
-    <string name="n_nudge_title">Nothing written in Tally today</string>
+    <string name="n_nudge_title">Nothing written in Chob Khat today</string>
     <string name="n_nudge_text">Take a minute to note what you spent</string>
     <string name="n_check_title">Do your balances still match?</string>
     <!-- %1$s: the person, %2$s: the amount due -->
@@ -50,11 +50,11 @@
     <string name="pub_nudge">Evening nudge</string>
 
     <!-- auto backup (BackupReceiver) -->
-    <string name="bk_failed">Tally couldn’t back up</string>
+    <string name="bk_failed">Chob Khat couldn’t back up</string>
     <string name="bk_tap_folder">Tap to pick the folder again.</string>
     <string name="bk_tap_settings">Tap to open Settings.</string>
     <string name="bk_err_no_folder">No folder picked.</string>
-    <string name="bk_err_not_ready">Tally’s copy of your data isn’t ready yet. Try again in a moment.</string>
+    <string name="bk_err_not_ready">Chob Khat’s copy of your data isn’t ready yet. Try again in a moment.</string>
     <string name="bk_err_nothing">There’s nothing to back up yet.</string>
     <string name="bk_err_unwritable">The folder can’t be written to.</string>
     <string name="bk_err_write_failed">The backup couldn’t be written.</string>
@@ -77,7 +77,7 @@
     <string name="lock_title">Tally is locked</string>
     <string name="lock_sub">Unlock to see your notebook</string>
     <string name="lock_unlock">Unlock</string>
-    <string name="lock_prompt">Unlock Tally</string>
+    <string name="lock_prompt">Unlock Chob Khat</string>
     <string name="lock_prompt_change">Confirm it’s you</string>
     <string name="lock_prompt_how">Fingerprint, face or your screen lock</string>
 </resources>

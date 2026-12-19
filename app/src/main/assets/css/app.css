@@ -856,7 +856,10 @@ html[dir="rtl"] .strip.fade {
   flex: 1 1 8.5rem;
 }
 /* note and date side by side, the date below the note on a narrow screen */
-.row.notedate {
+.row.tx-tags-field { margin-top: 10px; }
+.tx-tags-field small { color: var(--muted); font-size: 12px; }
+.tx-tags-field input { direction: rtl; }
+.notedate {
   flex-wrap: wrap;
   margin-top: 12px;
 }
@@ -1372,14 +1375,21 @@ input:focus-visible {
   outline: 0;
 }
 
-/* Native select controls: keep the Android option popup, but make the closed field match every other form field. */
+/* Select values stay in the form, while their visible control and option list use the app bottom sheet. */
+select.native-select-source { display: none !important; }
+.native-select-trigger { text-align: start; }
+.native-option-list { display: flex; flex-direction: column; gap: 6px; max-height: min(62vh, 560px); overflow-y: auto; padding: 2px 0 12px; }
+.native-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 12px 14px; border: 1px solid var(--outline-variant); border-radius: 14px; background: var(--surface-container-low); color: var(--on-surface); text-align: start; font: inherit; }
+.native-option.selected { border-color: var(--primary); background: var(--secondary-container); color: var(--on-secondary-container); }
+.native-option:disabled { opacity: .45; }
+/* Legacy fallback styling for selects outside app sheets. */
 select {
   display: block;
   width: 100%;
   min-width: 0;
   min-height: 52px;
   padding: 0;
-  padding-inline: 14px 42px;
+  padding-inline: 14px;
   border: 1px solid var(--outline);
   border-radius: 12px;
   background: var(--surface);
@@ -1388,23 +1398,9 @@ select {
   line-height: 1.35;
   text-align: start;
   text-overflow: ellipsis;
-  appearance: none;
-  -webkit-appearance: none;
-}
-.field:has(> select) {
-  position: relative;
-}
-.field:has(> select)::after {
-  content: "";
-  position: absolute;
-  inset-inline-end: 18px;
-  bottom: 20px;
-  width: 8px;
-  height: 8px;
-  border-inline-end: 2px solid var(--on-surface-variant);
-  border-bottom: 2px solid var(--on-surface-variant);
-  transform: rotate(45deg);
-  pointer-events: none;
+  /* Keep the native Android indicator; :has() is not supported on every WebView Tally targets. */
+  appearance: auto;
+  -webkit-appearance: menulist;
 }
 select:focus {
   border: 2px solid var(--primary);
@@ -2541,8 +2537,10 @@ mark.hl {
   background: var(--surface-low);
   width: 100%;
   max-width: 560px;
-  max-height: 94%;
+  max-height: min(90dvh, 760px);
   overflow: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
   border-radius: 28px 28px 0 0;
   padding: 8px 20px calc(20px + env(safe-area-inset-bottom, 0px));
   animation: up 0.22s cubic-bezier(0.2, 0, 0, 1);
@@ -3337,7 +3335,8 @@ input[data-fill] {
   z-index: 12;
 }
 .s2 .p {
-  height: 88%;
+  height: auto;
+  max-height: min(76dvh, 640px);
 }
 .qbar {
   position: sticky;
@@ -5103,7 +5102,8 @@ html[lang="fa"] .lbl {
 }
 .goal-card:active { background: var(--surface-high); }
 .goal-card.is-paused { opacity: .76; }
-.goal-name { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+.goal-card-top .em { flex: none; }
+.goal-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
 .goal-state,
 .goal-card-meta { color: var(--on-surface-variant); font-size: .78rem; }
 .goal-figures { align-items: baseline; flex-wrap: wrap; }
@@ -5353,6 +5353,26 @@ html[lang="fa"] .lbl {
 .planner-hero>div { display:grid; gap:3px; padding:13px; border:1px solid var(--outline-variant); border-radius:15px; background:var(--surface); }
 .planner-hero small,.planner-task-main small,.planner-habit small { color:var(--on-surface-variant); font-size:.78rem; }
 .planner-hero b { font-size:1.25rem; font-variant-numeric:tabular-nums; }
+.planner-check { display:grid; place-items:center; }
+.planner-habit-icon { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:12px; color:var(--primary); background:var(--primary-container); }
+.planner-habit-head { align-items:center; }
+.loan-breakdown { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0 16px; }
+.loan-breakdown>div { display:flex; flex-direction:column; gap:5px; padding:12px; border-radius:14px; background:var(--surface-container-low); min-width:0; }
+.loan-breakdown small { color:var(--muted); font-size:12px; }
+.loan-breakdown b { overflow-wrap:anywhere; font-size:14px; }
+.planner-calendar { background:var(--surface-container-low); border:1px solid var(--outline-variant); border-radius:20px; padding:14px; margin:14px 0; }
+.planner-calendar-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.planner-cal-week,.planner-cal-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; text-align:center; }
+.planner-cal-week { color:var(--muted); font-size:12px; margin-bottom:6px; }
+.planner-cal-day { min-height:48px; border:0; border-radius:12px; background:transparent; color:var(--on-surface); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font:inherit; }
+.planner-cal-day i { width:5px; height:5px; border-radius:50%; background:var(--primary); font-size:0; }
+.planner-cal-day.selected { background:var(--primary-container); color:var(--on-primary-container); }
+.planner-cal-day.today { outline:1px solid var(--primary); }
+.planner-cal-blank { min-height:48px; }
+.planner-cal-list { display:flex; flex-direction:column; gap:8px; }
+.planner-cal-item { display:flex; align-items:center; gap:12px; width:100%; padding:12px; border:1px solid var(--outline-variant); border-radius:14px; background:var(--surface-container-low); color:var(--on-surface); text-align:start; font:inherit; }
+.planner-cal-item>span:nth-child(2) { flex:1; display:flex; flex-direction:column; gap:3px; }
+.planner-cal-item small { color:var(--muted); }
 .planner-tabs { display:flex; gap:6px; overflow:auto; padding:3px 0 12px; margin-bottom:8px; }
 .planner-tabs button { flex:none; border:1px solid var(--outline-variant); border-radius:99px; padding:8px 13px; color:var(--on-surface-variant); }
 .planner-tabs button[aria-current="page"] { color:var(--on-primary); background:var(--primary); border-color:var(--primary); }
@@ -5538,12 +5558,12 @@ body.rail .nav .in {
   padding: 16px;
   border: 1px solid color-mix(in srgb, var(--account-accent) 70%, white 30%);
   border-radius: 24px;
-  color: #fff;
+  color: var(--account-card-ink, #fff);
   text-align: right;
   direction: rtl;
-  background:
+  background: var(--account-card-bg,
     radial-gradient(ellipse at 4% 100%, color-mix(in srgb, var(--account-accent) 48%, transparent), transparent 58%),
-    linear-gradient(132deg, color-mix(in srgb, var(--account-accent) 76%, #172033 24%), color-mix(in srgb, var(--account-accent) 46%, #111827 54%));
+    linear-gradient(132deg, color-mix(in srgb, var(--account-accent) 76%, #172033 24%), color-mix(in srgb, var(--account-accent) 46%, #111827 54%)));
   box-shadow: 0 8px 22px color-mix(in srgb, var(--account-accent) 18%, transparent);
   scroll-snap-align: start;
   touch-action: pan-x pan-y;
@@ -5590,7 +5610,7 @@ body.rail .nav .in {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: rgba(255,255,255,.82);
+  color: color-mix(in srgb, var(--account-card-ink, #fff) 82%, transparent);
   font-size: .82rem;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -5598,7 +5618,7 @@ body.rail .nav .in {
 }
 .account-card-name {
   overflow: hidden;
-  color: #fff;
+  color: var(--account-card-ink, #fff);
   font-size: 1rem;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -5612,7 +5632,7 @@ body.rail .nav .in {
   min-width: 0;
 }
 .account-card-number {
-  color: rgba(255,255,255,.72);
+  color: color-mix(in srgb, var(--account-card-ink, #fff) 72%, transparent);
   font-size: .76rem;
   letter-spacing: .08em;
   white-space: nowrap;
@@ -5620,7 +5640,7 @@ body.rail .nav .in {
 .account-card-balance {
   min-width: 0;
   max-width: 72%;
-  color: #fff;
+  color: var(--account-card-ink, #fff);
   font-size: 1.02rem;
   font-weight: 800;
   text-align: left;
@@ -5632,4 +5652,147 @@ body.rail .nav .in {
 }
 @media (prefers-reduced-motion: reduce) {
   .account-carousel { scroll-behavior: auto; }
+}
+
+.account-card-color-field { display:grid; gap:11px; margin:16px 0 10px; }
+.account-card-color-toggle { width:100%; justify-content:space-between; }
+.account-card-color-swatches { display:flex; flex-wrap:wrap; gap:10px; padding:4px 2px; }
+.account-card-color-dot { width:34px; height:34px; flex:none; }
+.account-card-color-dot[aria-pressed="true"] { outline:2px solid var(--on-surface); outline-offset:3px; }
+.account-card-color-field .hint { margin:0; }
+
+.commitment-hero-emblem { display:flex; justify-content:center; margin:0 auto 12px; }
+.commitment-hero-emblem .em { width:52px; height:52px; border-radius:16px; }
+.commitment-hero-emblem .bank-emblem-logo { width:34px; height:34px; object-fit:contain; }
+.commitment-bank-logo-picker { max-height:190px; }
+
+
+/* Shared bottom-sheet refinements: content-sized by default, bounded on short screens, and safe around system bars. */
+.sheet .p {
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.sheet .h {
+  position: sticky;
+  top: -8px;
+  z-index: 2;
+  padding: 4px 0 8px;
+  background: var(--surface-low);
+}
+.sheet.s2 .p {
+  max-height: min(76dvh, 640px);
+}
+.commitment-detail-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.commitment-detail-primary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.commitment-detail-actions .btn {
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.commitment-detail-management {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--outline-variant);
+}
+.commitment-detail-management .btn {
+  flex: 1 1 0;
+  width: auto;
+}
+.commitment-detail-management .btn.danger {
+  border-color: color-mix(in srgb, var(--spent) 35%, var(--outline-variant));
+}
+@media (max-width: 360px) {
+  .commitment-detail-primary { grid-template-columns: 1fr; }
+}
+
+
+/* Final responsive polish for reports, planner and financial overview. */
+.report-grid { align-items:stretch; }
+.report-card { display:flex; flex-direction:column; justify-content:flex-start; min-height:112px; }
+.report-card .s { line-height:1.45; }
+.report-card.primary { grid-column:auto; }
+.report-section { min-width:0; }
+.report-single-day {
+  display:grid; gap:12px; padding:14px; margin:8px 0 18px;
+  border:1px solid var(--outline-variant); border-radius:18px;
+  background:var(--surface-high);
+}
+.report-single-day-date { color:var(--on-surface-variant); font-size:.8rem; }
+.report-single-day-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.report-single-metric { display:grid; gap:8px; min-width:0; }
+.report-single-metric>div:first-child { display:grid; grid-template-columns:8px minmax(0,1fr); gap:4px 7px; align-items:center; }
+.report-single-metric>div:first-child i { width:8px; height:8px; border-radius:50%; background:var(--spent); }
+.report-single-metric.income>div:first-child i { background:var(--received); }
+.report-single-metric span { color:var(--on-surface-variant); font-size:.78rem; }
+.report-single-metric b { grid-column:1/-1; font-size:.92rem; overflow-wrap:anywhere; }
+.report-single-metric .track { height:7px; overflow:hidden; border-radius:8px; background:var(--surface-highest); }
+.report-single-metric .track i { display:block; height:100%; border-radius:inherit; background:var(--spent); }
+.report-single-metric.income .track i { background:var(--received); }
+.report-single-category {
+  display:flex; align-items:center; gap:10px; padding:13px;
+  border:1px solid var(--outline-variant); border-radius:15px; background:var(--surface-high);
+}
+.report-single-category .dot { width:10px; height:10px; flex:none; border-radius:50%; background:var(--spent); }
+.report-single-category>div { display:grid; gap:3px; min-width:0; flex:1; }
+.report-single-category small { color:var(--on-surface-variant); font-size:.76rem; }
+.report-single-category strong { font-size:.9rem; white-space:nowrap; }
+.report-donut-wrap { min-width:0; }
+.report-donut { width:min(100%,170px); aspect-ratio:1; justify-self:center; }
+.report-donut-key { min-width:0; }
+.report-donut-key>div { min-width:0; }
+.report-donut-key>div span { overflow-wrap:anywhere; }
+.report-chart svg { display:block; width:100%; height:auto; min-height:130px; }
+.report-chart .income-dot { fill:var(--received); }
+.report-chart .expense-dot { fill:var(--spent); }
+
+/* Tabs remain a single RTL scroll row; no tab is clipped or forced into a second line. */
+.planner-tabs {
+  display:flex; flex-wrap:nowrap; direction:rtl; width:100%; max-width:100%;
+  overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain;
+  -webkit-overflow-scrolling:touch; scroll-padding-inline:12px;
+  padding-inline:10px; margin-inline:-10px;
+}
+.planner-tabs button { flex:0 0 auto; min-width:max-content; }
+.planner-summary { padding:13px 15px; margin-bottom:12px; }
+.planner-summary-stats { margin-top:10px; padding-top:9px; }
+.planner-section { margin-top:14px; }
+.planner-section-head { margin-bottom:6px; }
+.planner-empty-card {
+  grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:3px 10px;
+  padding:10px 12px; border-radius:13px;
+}
+.planner-empty-card b { font-size:.84rem; }
+.planner-empty-card>span { grid-column:1/-1; font-size:.76rem; line-height:1.4; }
+.planner-empty-card .btn { grid-column:1/-1; justify-self:start; margin-top:3px; min-height:36px; }
+.planner-actions { margin:7px 0 12px; }
+.planner-task { min-width:0; }
+.planner-task-main { min-width:0; }
+.planner-task-main b,.planner-task-main small { overflow-wrap:anywhere; }
+.planner-habit { min-width:0; }
+.finance-overview { padding:14px; }
+.finance-kpis { gap:8px; }
+.finance-kpi { min-height:74px; padding:10px; }
+.finance-shortcuts { gap:8px; }
+.finance-shortcuts .plan-category { min-width:0; }
+.finance-section { margin-top:17px; }
+.finance-footnote { line-height:1.6; }
+@media (max-width:380px) {
+  .report-single-day-metrics { grid-template-columns:1fr; }
+  .report-card { padding:11px; }
+  .report-card .v { font-size:1.08rem; }
+  .planner-tabs button { padding-inline:12px; }
 }

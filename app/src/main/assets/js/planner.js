@@ -5,6 +5,8 @@
 "use strict";
 
 let PLANNER_TAB = "today";
+let PLANNER_CAL_DAY = today();
+let PLANNER_CAL_MONTH = today();
 let PLANNER_FORM = null;
 const plannerTasks = () => S.tasks || (S.tasks = []);
 const plannerHabits = () => S.habits || (S.habits = []);
@@ -15,6 +17,7 @@ const plannerHabit = id => plannerHabits().find(x => x.id === id);
 const plannerOpenTasks = () => plannerTasks().filter(x => x.status === "open");
 const plannerDoneOn = (h, d) => (h.logs || []).includes(d);
 const plannerLastDays = n => Array.from({length:n}, (_,i)=>addDays(today(), i-(n-1)));
+const calendarDayNumber = d => String(jalaliCalendar() ? jalaliParts(d).day : parseISO(d).getDate());
 const plannerTaskLabel = x => x.linkType === "goal"
   ? ((S.financialGoals || []).find(g=>g.id===x.linkId)||{}).name || "هدف حذف‌شده"
   : x.linkType === "commitment"
@@ -27,7 +30,7 @@ function plannerTaskRow(x) {
   const linked = plannerTaskLabel(x);
   return '<article class="planner-task'+(late?' is-late':'')+(x.status==="done"?' is-done':'')+'">'+
     '<button class="planner-check" data-act="planner-toggle" data-v="'+esc(x.id)+'" aria-label="'+(x.status==="done"?'بازگردانی کار':'انجام شد')+'">'+
-    (x.status==="done" ? ic("check") : "")+'</button><button class="planner-task-main" data-act="planner-edit" data-v="'+esc(x.id)+'">'+
+    (x.status==="done" ? ic("check") : ic("checklist"))+'</button><button class="planner-task-main" data-act="planner-edit" data-v="'+esc(x.id)+'">'+
     '<b>'+esc(x.title)+'</b><small>'+esc(when)+(linked?' · '+esc(linked):'')+'</small></button>'+
     '<span class="planner-priority p'+x.priority+'">'+(x.priority===1?'کم':x.priority===3?'زیاد':'معمولی')+'</span></article>';
 }
@@ -36,7 +39,7 @@ function plannerEventRow(x) {
 }
 function plannerHabitCard(h) {
   const days=plannerLastDays(7), done=days.filter(d=>plannerDoneOn(h,d)).length, pct=Math.min(100,Math.round(done/h.targetPerWeek*100));
-  return '<article class="planner-habit"><div class="planner-habit-head"><div><b>'+esc(h.title)+'</b><small>'+done+' از ۷ روز گذشته · هدف '+h.targetPerWeek+' روز در هفته</small></div>'+
+  return '<article class="planner-habit"><div class="planner-habit-head"><span class="planner-habit-icon">'+ic("schedule")+'</span><div><b>'+esc(h.title)+'</b><small>'+done+' از ۷ روز گذشته · هدف '+h.targetPerWeek+' روز در هفته</small></div>'+
     '<button class="btn tonal small-btn" data-act="habit-edit" data-v="'+esc(h.id)+'">ویرایش</button></div>'+
     '<div class="planner-week">'+days.map(d=>'<button class="'+(plannerDoneOn(h,d)?'hit':'')+'" data-act="habit-check" data-v="'+esc(h.id)+'" data-day="'+d+'"><i></i><small>'+esc(dayLabel(d))+'</small></button>').join("")+'</div>'+
     '<div class="goal-progress"><i style="width:'+pct+'%"></i></div></article>';
@@ -61,8 +64,24 @@ function plannerView() {
     '<div><small>عقب‌افتاده</small><b class="'+(overdue.length?'spent':'')+'">'+overdue.length+'</b></div>'+
     '<div><small>رویداد امروز</small><b>'+todayEvents.length+'</b></div>'+
     '<div><small>عادت انجام‌شده</small><b>'+habitsDone+' از '+activeHabits.length+'</b></div></div></section>'+
-    '<div class="planner-tabs" role="tablist">'+[["today","امروز"],["tasks","کارها"],["events","رویدادها"],["habits","عادت‌ها"],["review","مرور هفته"]].map(([k,n])=>'<button role="tab" data-act="planner-tab" data-v="'+k+'"'+(PLANNER_TAB===k?' aria-current="page"':'')+'>'+n+'</button>').join("")+'</div>';
-  if(PLANNER_TAB==="today") {
+    '<div class="planner-tabs" role="tablist">'+[["today","امروز"],["calendar","تقویم مالی"],["tasks","کارها"],["events","رویدادها"],["habits","عادت‌ها"],["review","مرور هفته"]].map(([k,n])=>'<button role="tab" data-act="planner-tab" data-v="'+k+'"'+(PLANNER_TAB===k?' aria-current="page"':'')+'>'+n+'</button>').join("")+'</div>';
+  if(PLANNER_TAB==="calendar") {
+    const [ms,me]=commitmentMonthRange(PLANNER_CAL_MONTH), offset=(parseISO(ms).getDay()-S.settings.week+7)%7,
+      days=Array.from({length:offset+daysBetween(ms,me)+1},(_,i)=>i<offset?"":addDays(ms,i-offset)),
+      items=[];
+    plannerTasks().filter(x=>x.status==="open"&&x.due).forEach(x=>items.push({date:x.due,type:"task",title:x.title,id:x.id,icon:"check",meta:"کار"}));
+    plannerEvents().filter(x=>x.status==="open").forEach(x=>items.push({date:x.date,type:"event",title:x.title,id:x.id,icon:"event",meta:"رویداد"}));
+    (S.commitments||[]).filter(x=>x.status==="open").forEach(x=>items.push({date:x.due,type:"commitment",title:x.title,id:x.id,icon:x.kind==="check"?"receipt":"schedule",meta:x.kind==="check"?"چک":"قسط"}));
+    (S.loans||[]).forEach(x=>{const i=loanInfo(x);if(i.open&&i.nextDue)items.push({date:i.nextDue,type:"loan",title:loanWho(x),id:x.id,icon:"wallet",meta:"سررسید بدهی"});});
+    const byDate=new Map();items.forEach(x=>byDate.set(x.date,(byDate.get(x.date)||0)+1));
+    const weekNames=["یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"], weekLabels=Array.from({length:7},(_,i)=>weekNames[(S.settings.week+i)%7]);
+    const cells=days.map(d=>d?'<button class="planner-cal-day'+(d===PLANNER_CAL_DAY?" selected":"")+(d===today()?" today":"")+'" data-act="planner-calendar-day" data-v="'+d+'"><b>'+esc(calendarDayNumber(d))+'</b>'+(byDate.has(d)?'<i>'+byDate.get(d)+'</i>':'')+'</button>':'<span class="planner-cal-blank"></span>').join("");
+    const selected=items.filter(x=>x.date===PLANNER_CAL_DAY).sort((a,b)=>a.type.localeCompare(b.type));
+    const rows=selected.map(x=>'<button class="planner-cal-item" data-act="planner-calendar-open" data-v="'+esc(x.type+"|"+x.id)+'"><span>'+ic(x.icon)+'</span><span><b>'+esc(x.title)+'</b><small>'+esc(x.meta)+'</small></span>'+ic("left")+'</button>').join("");
+    const monthTitle=commitmentMonthTitle(PLANNER_CAL_MONTH);
+    h+='<section class="planner-calendar"><div class="planner-calendar-head"><button class="icon" data-act="planner-calendar-shift" data-v="-1" aria-label="ماه قبل">'+ic("right")+'</button><b>'+esc(monthTitle)+'</b><button class="icon" data-act="planner-calendar-shift" data-v="1" aria-label="ماه بعد">'+ic("left")+'</button></div><div class="planner-cal-week">'+weekLabels.map(x=>'<span>'+x.slice(0,1)+'</span>').join("")+'</div><div class="planner-cal-grid">'+cells+'</div></section>'+
+      section("برنامهٔ "+dayLabel(PLANNER_CAL_DAY),rows?'<div class="planner-cal-list">'+rows+'</div>':empty("موردی برای این روز نیست","برای این روز کار، رویداد یا سررسید مالی ثبت نشده است."),"");
+  } else if(PLANNER_TAB==="today") {
     h+='<div class="planner-actions"><button class="btn" data-act="planner-new">'+ic("add")+' کار جدید</button><button class="btn tonal" data-act="habit-new">'+ic("add")+' عادت جدید</button></div>';
     if(overdue.length) h+=section('نیازمند رسیدگی','<div class="planner-list">'+overdue.slice(0,4).map(plannerTaskRow).join("")+'</div>'+
       (overdue.length>4?'<button class="planner-more" data-act="planner-tab" data-v="tasks">نمایش همهٔ '+overdue.length+' کار عقب‌افتاده</button>':''),'');
@@ -138,29 +157,35 @@ function plannerEventSave() {
   PLANNER_FORM=null;closeSheet();commit();if(remind)askNotify();snack(old?"رویداد ویرایش شد":"رویداد ثبت شد");
 }
 function plannerEventToggle(id) { const x=plannerEvent(id);if(!x)return;x.status=x.status==="done"?"open":"done";x.updatedAt=Date.now();commit(); }
-function plannerEventDelete(id) { askDialog("حذف رویداد؟","فقط رویداد و یادآوری آن حذف می‌شود؛ اطلاعات مالی تغییر نمی‌کند.","حذف",()=>{S.events=S.events.filter(x=>x.id!==id);closeSheet();commit();},{cancel:T("common.cancel")}); }
+function plannerEventDelete(id) { const x=plannerEvent(id); if(!x)return; askDialog("حذف رویداد؟","فقط رویداد و یادآوری آن حذف می‌شود؛ اطلاعات مالی تغییر نمی‌کند. پس از حذف امکان بازگردانی کوتاه‌مدت وجود دارد.","حذف",()=>{closeSheet();withUndo("رویداد حذف شد",()=>{S.events=S.events.filter(e=>e.id!==id);});},{cancel:T("common.cancel"),danger:true}); }
 
-function plannerForm(id) {
+function plannerForm(id, seed) {
   const old=id?plannerTask(id):null;
   if(id&&!old)return;
-  const x=old||{title:"",note:"",due:"",time:"09:00",priority:2,remind:false,linkType:"",linkId:""};
+  const x=old||Object.assign({title:"",note:"",due:"",time:"09:00",priority:2,remind:false,linkType:"",linkId:""},seed||{});
   PLANNER_FORM={id:id||""};
-  const goals=(S.financialGoals||[]).filter(g=>g.status!=="completed").map(g=>'<option value="'+esc(g.id)+'"'+(x.linkType==="goal"&&x.linkId===g.id?' selected':'')+'>هدف: '+esc(g.name)+'</option>').join("");
-  const commitments=(S.commitments||[]).filter(c=>c.status==="open").map(c=>'<option value="'+esc(c.id)+'"'+(x.linkType==="commitment"&&x.linkId===c.id?' selected':'')+'>'+esc(c.title)+' · '+esc(dayLabel(c.due))+'</option>').join("");
-  const loans=(S.loans||[]).filter(l=>loanInfo(l).open).map(l=>'<option value="'+esc(l.id)+'"'+(x.linkType==="loan"&&x.linkId===l.id?' selected':'')+'>بدهی: '+esc(loanWho(l))+'</option>').join("");
+  const lockedCommitment=!!(!old&&seed&&seed.linkType==="commitment"&&seed.linkId),
+    linkedCommitment=lockedCommitment?commitment(seed.linkId):null;
+  const goals=(S.financialGoals||[]).filter(g=>g.status!=="completed").map(g=>'<option value="' + esc(g.id) + '"' + (x.linkType==="goal"&&x.linkId===g.id?" selected":"") + '>هدف: ' + esc(g.name) + "</option>").join("");
+  const commitments=(S.commitments||[]).filter(c=>c.status==="open").map(c=>'<option value="' + esc(c.id) + '"' + (x.linkType==="commitment"&&x.linkId===c.id?" selected":"") + '>' + esc(c.title) + " · " + esc(dayLabel(c.due)) + "</option>").join("");
+  const loans=(S.loans||[]).filter(l=>loanInfo(l).open).map(l=>'<option value="' + esc(l.id) + '"' + (x.linkType==="loan"&&x.linkId===l.id?" selected":"") + '>بدهی: ' + esc(loanWho(l)) + "</option>").join("");
   const links='<option value="">بدون پیوند</option>'+goals+commitments+loans;
-  const h='<div class="planner-form"><label class="field"><span>عنوان کار</span><input id="pl-title" maxlength="100" value="'+esc(x.title)+'" placeholder="مثلاً تماس با بانک"></label>'+
-    '<label class="field"><span>توضیحات</span><textarea id="pl-note" maxlength="500">'+esc(x.note||"")+'</textarea></label>'+
-    '<label class="field"><span>تاریخ انجام</span>'+dateField("pl-date",x.due||"",{opt:true,none:"بدون تاریخ"})+'</label>'+
-    '<label class="field"><span>ساعت یادآوری</span><input id="pl-time" type="time" value="'+esc(x.time||"09:00")+'"></label>'+
-    '<label class="planner-switch"><input id="pl-remind" type="checkbox"'+(x.remind?' checked':'')+'> یادآوری در زمان تعیین‌شده</label>'+
-    '<label class="field"><span>اولویت</span><select id="pl-priority"><option value="1"'+(x.priority===1?' selected':'')+'>کم</option><option value="2"'+(x.priority===2?' selected':'')+'>معمولی</option><option value="3"'+(x.priority===3?' selected':'')+'>زیاد</option></select></label>'+
-    '<label class="field"><span>پیوند به هدف یا تعهد مالی</span><select id="pl-link" data-old="'+esc(x.linkType||"")+'|'+esc(x.linkId||"")+'">'+links+'</select></label>'+
-    '<p class="planner-form-note">انجام این کار فقط وضعیت کار را تغییر می‌دهد؛ پرداخت قسط، تسویهٔ چک یا ثبت تراکنش مالی فقط از بخش مالی و با تأیید جداگانه انجام می‌شود.</p>'+
-    '<button class="btn primary" data-act="planner-save">'+(old?'ذخیره تغییرات':'افزودن کار')+'</button>'+
-    (old?'<button class="btn text danger" data-act="planner-delete" data-v="'+esc(old.id)+'">حذف کار</button>':'')+'</div>';
-  openSheet(old?"ویرایش کار":"کار جدید",h);
-  const sel=$("#pl-link"); if(sel) sel.value=x.linkType==="goal"?x.linkId:x.linkType==="commitment"?x.linkId:"";
+  const linkField=lockedCommitment&&linkedCommitment ? '<div class="planner-form-note">پیوند خودکار به قسط «' + esc(linkedCommitment.title) + '» · سررسید ' + esc(dayLabel(linkedCommitment.due)) + "</div><input type=\"hidden\" id=\"pl-link\" value=\"" + esc(linkedCommitment.id) + "\">" : '<label class="field"><span>پیوند به هدف یا تعهد مالی</span><select id="pl-link" data-old="' + esc(x.linkType||"") + "|" + esc(x.linkId||"") + '">' + links + "</select></label>";
+  const h='<div class="planner-form"><label class="field"><span>عنوان کار</span><input id="pl-title" maxlength="100" value="' + esc(x.title) + '" placeholder="مثلاً تماس با بانک"></label>' +
+    '<label class="field"><span>توضیحات</span><textarea id="pl-note" maxlength="500">' + esc(x.note||"") + "</textarea></label>" +
+    '<label class="field"><span>تاریخ انجام</span>' + dateField("pl-date",x.due||"",{opt:true,none:"بدون تاریخ"}) + "</label>" +
+    '<label class="field"><span>ساعت یادآوری</span><input id="pl-time" type="time" value="' + esc(x.time||"09:00") + '"></label>' +
+    '<label class="planner-switch"><input id="pl-remind" type="checkbox"' + (x.remind?" checked":"") + '> یادآوری در زمان تعیین‌شده</label>' +
+    '<label class="field"><span>اولویت</span><select id="pl-priority"><option value="1"' + (x.priority===1?" selected":"") + '>کم</option><option value="2"' + (x.priority===2?" selected":"") + '>معمولی</option><option value="3"' + (x.priority===3?" selected":"") + '>زیاد</option></select></label>' + linkField +
+    '<p class="planner-form-note">انجام این کار فقط وضعیت کار را تغییر می‌دهد؛ پرداخت قسط، تسویهٔ چک یا ثبت تراکنش مالی فقط از بخش مالی و با تأیید جداگانه انجام می‌شود.</p>' +
+    '<button class="btn primary" data-act="planner-save">' + (old?"ذخیره تغییرات":"افزودن کار") + "</button>" +
+    (old?'<button class="btn text danger" data-act="planner-delete" data-v="' + esc(old.id) + '">حذف کار</button>':"") + "</div>";
+  openSheet(old?"ویرایش کار":lockedCommitment?"کار یا یادآور قسط":"کار جدید",h);
+  const sel=$("#pl-link"); if(sel) sel.value=x.linkId||"";
+}
+function plannerCommitmentTask(id) {
+  const x=commitment(id); if(!x)return;
+  plannerForm("",{title:"پیگیری قسط: "+x.title,note:"",due:x.due,time:"09:00",priority:2,remind:true,linkType:"commitment",linkId:x.id});
 }
 function plannerSave() {
   if(!PLANNER_FORM)return;
@@ -183,9 +208,9 @@ function plannerToggle(id) {
 }
 function plannerDelete(id) {
   const x=plannerTask(id); if(!x)return;
-  askDialog("حذف کار؟","این کار از برنامه حذف می‌شود. اطلاعات مالی مرتبط دست‌نخورده می‌ماند.","حذف",()=>{
-    S.tasks=S.tasks.filter(t=>t.id!==id); closeSheet(); commit(); snack("کار حذف شد");
-  },{cancel:T("common.cancel")});
+  askDialog("حذف کار؟","این کار از برنامه حذف می‌شود. اطلاعات مالی مرتبط دست‌نخورده می‌ماند و پس از حذف می‌توانی آن را بازگردانی کنی.","حذف",()=>{
+    closeSheet(); withUndo("کار حذف شد",()=>{S.tasks=S.tasks.filter(t=>t.id!==id);});
+  },{cancel:T("common.cancel"),danger:true});
 }
 function habitForm(id) {
   const old=id?plannerHabit(id):null; if(id&&!old)return;
@@ -210,7 +235,7 @@ function habitCheck(id,day) {
   h.updatedAt=Date.now(); commit();
 }
 function habitPause(id) { const h=plannerHabit(id);if(!h)return;h.status=h.status==="paused"?"active":"paused";h.updatedAt=Date.now();commit(); }
-function habitDelete(id) { askDialog("حذف عادت؟","سابقهٔ ثبت این عادت نیز حذف می‌شود.","حذف",()=>{S.habits=S.habits.filter(h=>h.id!==id);closeSheet();commit();},{cancel:T("common.cancel")}); }
+function habitDelete(id) { const h=plannerHabit(id); if(!h)return; askDialog("حذف عادت؟","با حذف عادت، همهٔ روزهای ثبت‌شدهٔ آن هم پاک می‌شود. پس از حذف می‌توانی عادت و سابقه‌اش را بازگردانی.","حذف",()=>{closeSheet();withUndo("عادت و سابقهٔ آن حذف شد",()=>{S.habits=S.habits.filter(x=>x.id!==id);});},{cancel:T("common.cancel"),danger:true}); }
 function goalWoopForm(id) {
   const g=(S.financialGoals||[]).find(x=>x.id===id);if(!g)return;
   PLANNER_FORM={woopId:id};

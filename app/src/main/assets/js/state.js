@@ -17,7 +17,7 @@ function blank() {
        and drops what it doesn't know: saved again there, the file comes back without onTop, a purchase's charge as a
        plain expense in its category, a lend's transfer charge as a second draw, with Fees and every entry shown; every
        balance (and what is owed, apart from onTop) stays right. */
-    v: 12,
+    v: 14,
     settings: {
       /* the main currency, chosen when the notebook starts ("" until then); weeks start on Monday (0 = Sunday) and
          times show as 24-hour (ISO 8601) until changed in Settings → Region */
@@ -224,6 +224,7 @@ function migrate(o) {
         i: own(ICONS, a.i) ? a.i : "",
         e: a.i ? "" : str(a.e),
         c: hex(a.c) ? a.c : "",
+        ...(hex(a.cardColor) ? { cardColor: a.cardColor.toLowerCase() } : {}),
         ...(typeof a.bankKey === "string" && /^[a-f0-9]{32}$/.test(a.bankKey) ? { bankKey: a.bankKey } : {}),
         ...(typeof a.bankLast4 === "string" && /^\d{4}$/.test(a.bankLast4) ? { bankLast4: a.bankLast4 } : {}),
         ...(typeof a.bankId === "string" && /^[a-z0-9-]{1,40}$/.test(a.bankId) ? { bankId: a.bankId } : {}),
@@ -331,6 +332,7 @@ function migrate(o) {
         amount: +t0.amount,
         account: sid(t0.account),
         note: str(t0.note),
+        ...(Array.isArray(t0.tags) ? { tags: [...new Set(t0.tags.filter(x => typeof x === "string").map(x => x.trim().replace(/^#+/, "").slice(0, 32)).filter(x => /^[\p{L}\p{N}_-]{1,32}$/u.test(x)))].slice(0, 12) } : {}),
       };
       if (t0.archived === true) t.archived = true; // archived: hidden from History, nothing else (only exactly true)
       if (t0.type === "transfer") {
@@ -488,13 +490,20 @@ function migrate(o) {
       status: ["open", "done", "returned", "cancelled"].includes(x.status) ? x.status : "open",
       ...(Number.isInteger(x.part) && x.part > 0 ? { part: x.part } : {}),
       ...(Number.isInteger(x.parts) && x.parts > 0 ? { parts: x.parts } : {}),
+      ...(["equal","manual","stepDown","stepUp","annuity","flat2400","equalPrincipal"].includes(x.scheduleMethod) ? { scheduleMethod: x.scheduleMethod } : {}),
+      ...(okNum(x.principal) && +x.principal > 0 ? { principal: rnd(+x.principal) } : {}),
+      ...(okNum(x.annualRate) && +x.annualRate >= 0 ? { annualRate: +x.annualRate } : {}),
+      ...(okNum(x.stepAmount) && +x.stepAmount > 0 ? { stepAmount: rnd(+x.stepAmount) } : {}),
+      ...(okNum(x.principalPart) && +x.principalPart >= 0 ? { principalPart: rnd(+x.principalPart) } : {}),
+      ...(okNum(x.interestPart) && +x.interestPart >= 0 ? { interestPart: rnd(+x.interestPart) } : {}),
+      ...(okNum(x.balanceAfter) && +x.balanceAfter >= 0 ? { balanceAfter: rnd(+x.balanceAfter) } : {}),
       ...(str(x.checkNo) ? { checkNo: str(x.checkNo).slice(0, 40) } : {}),
       ...(str(x.bank) ? { bank: str(x.bank).slice(0, 40) } : {}),
       ...(str(x.note) ? { note: str(x.note).slice(0, 240) } : {}),
       ...(isDay(x.settledDate) ? { settledDate: day(x.settledDate) } : {}),
       ...(str(x.txnId) ? { txnId: sid(x.txnId) } : {}),
     }));
-  uniq(s.commitments);
+  uniq(s.commitments); // v13: optional repayment-method and principal/interest breakdown fields are retained above.
   /* v11: private virtual savings envelopes. These are earmarks, never ledger transactions or account movements. */
   s.financialGoals = (Array.isArray(o.financialGoals) ? o.financialGoals : [])
     .filter(g => g && g.id && str(g.name).trim() && okNum(g.target) && +g.target > 0)

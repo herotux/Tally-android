@@ -1116,7 +1116,6 @@
     "person": "Person or company",
     "personHint": "Optional",
     "dueDate": "First due date",
-    "installmentCount": "Number of monthly installments",
     "checkNo": "Check number",
     "bank": "Bank",
     "edit": "Edit commitment",

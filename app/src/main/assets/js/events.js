@@ -61,6 +61,12 @@ document.addEventListener(
     /* every tap clicks (the keypad's buttons already did, on touch-down; a time wheel ticks as its rows pass) */
     if (!el.closest(".calc, .wheel")) buzz("tap");
     switch (act) {
+      case "native-select-open":
+        nativeSelectOpen(v);
+        break;
+      case "native-select-pick":
+        nativeSelectPick(+v);
+        break;
       case "home":
         V.commitSection = "";
         V.screen = "home";
@@ -160,6 +166,23 @@ document.addEventListener(
         render();
         scrollTo(0, 0);
         break;
+      case "planner-calendar-shift":
+        PLANNER_CAL_MONTH = commitmentShiftMonth(PLANNER_CAL_MONTH, +v);
+        PLANNER_CAL_DAY = PLANNER_CAL_MONTH;
+        render();
+        break;
+      case "planner-calendar-day":
+        PLANNER_CAL_DAY = v;
+        render();
+        break;
+      case "planner-calendar-open": {
+        const [kind, id] = v.split("|");
+        if (kind === "task") plannerForm(id);
+        else if (kind === "event") plannerEventForm(id);
+        else if (kind === "commitment") commitmentOpen(id);
+        else if (kind === "loan") loanOpen(id);
+        break;
+      }
       case "planner-new":
         plannerForm();
         break;
@@ -220,6 +243,9 @@ document.addEventListener(
         break;
       case "commitment-open":
         commitmentOpen(v);
+        break;
+      case "commitment-task":
+        plannerCommitmentTask(v);
         break;
       case "commitment-group":
         commitmentGroupOpen(v);
@@ -691,6 +717,9 @@ document.addEventListener(
       case "hx-ok":
         useHex();
         break;
+      case "commitment-bank-logo":
+        if (F && F.kind === "commitmentf") { F.bankLogoId = v || ""; setPressed("commitment-bank-logo", F.bankLogoId); prevUpd(); }
+        break;
       case "f-bank-logo":
         F.bankLogoId = v || "";
         F.bankLogoManual = !!v;
@@ -723,6 +752,7 @@ document.addEventListener(
         break;
       case "f-icon":
         iconPicker(F.i, F.col, r => {
+          if (F && F.kind === "commitmentf") F.bankLogoId = "";
           if (r.i) {
             F.i = r.i;
             F.e = "";
@@ -820,6 +850,29 @@ document.addEventListener(
         if (f) f(v);
         break;
       }
+      case "acc-card-color-toggle":
+        if (F && F.kind === "accf") {
+          F.cardColorSet = !F.cardColorSet;
+          el.setAttribute("aria-pressed", String(F.cardColorSet));
+          el.querySelector("span").textContent = F.cardColorSet ? "استفاده از رنگ اختصاصی" : "استفاده از رنگ پیش‌فرض";
+          const palette = $("#f-card-color-swatches");
+          if (palette) palette.hidden = !F.cardColorSet;
+        }
+        break;
+      case "acc-card-color":
+        if (F && F.kind === "accf" && /^#[0-9a-f]{6}$/i.test(v)) {
+          F.cardColor = v.toLowerCase();
+          F.cardColorSet = true;
+          setPressed("acc-card-color", F.cardColor);
+          const toggle = $('.account-card-color-toggle');
+          if (toggle) {
+            toggle.setAttribute("aria-pressed", "true");
+            toggle.querySelector("span").textContent = "استفاده از رنگ اختصاصی";
+          }
+          const palette = $("#f-card-color-swatches");
+          if (palette) palette.hidden = false;
+        }
+        break;
       case "acc-save":
         saveAccount();
         break;

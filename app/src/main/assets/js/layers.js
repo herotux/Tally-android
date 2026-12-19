@@ -675,9 +675,56 @@ function showSheet(layer, cls, bgAct, closeAct, title, body) {
     body +
     "</div></div>";
   groupAmountInputs(el);
+  enhanceNativeSelects(el);
   fitFigures(el);
 }
 const openSheet = (title, body) => showSheet("#sheet", "sheet", "sheet-bg", "close", title, body);
+/* Native HTML selects keep the form value, while the Android popup is replaced by an app bottom sheet. */
+let NATIVE_PICK = null;
+function nativeSelectLabel(select) {
+  const option = select.options[select.selectedIndex];
+  return option ? option.textContent.trim() : "";
+}
+function enhanceNativeSelects(root) {
+  root.querySelectorAll("select").forEach(select => {
+    if (select.dataset.sheetPicker || !select.id || select.multiple) return;
+    select.dataset.sheetPicker = "1";
+    select.classList.add("native-select-source");
+    const label = select.closest("label"), title = label && label.querySelector("span"),
+      button = document.createElement("button");
+    button.type = "button";
+    button.className = "fieldbtn native-select-trigger";
+    button.dataset.act = "native-select-open";
+    button.dataset.v = select.id;
+    button.disabled = select.disabled;
+    button.setAttribute("aria-label", (title ? title.textContent.trim() + ": " : "") + nativeSelectLabel(select));
+    button.innerHTML = "<span></span>" + ic("down");
+    button.querySelector("span").textContent = nativeSelectLabel(select);
+    select.insertAdjacentElement("afterend", button);
+    select.addEventListener("change", () => {
+      button.querySelector("span").textContent = nativeSelectLabel(select);
+      button.setAttribute("aria-label", (title ? title.textContent.trim() + ": " : "") + nativeSelectLabel(select));
+    });
+  });
+}
+function nativeSelectOpen(id) {
+  const select = $("#" + CSS.escape(id));
+  if (!select || select.disabled) return;
+  const label = select.closest("label"), title = label && label.querySelector("span"),
+    options = [...select.options].map((o, index) => ({ value:o.value, text:o.textContent.trim(), disabled:o.disabled, selected:index===select.selectedIndex }));
+  NATIVE_PICK = { id, options };
+  const rows = options.map((o, index) => '<button type="button" class="native-option' + (o.selected ? " selected" : "") + '" data-act="native-select-pick" data-v="' + index + '"' + (o.disabled ? " disabled" : "") + '><span>' + esc(o.text) + "</span>" + (o.selected ? ic("check") : "") + "</button>").join("");
+  openSheet2(title ? title.textContent.trim() : "انتخاب", '<div class="native-option-list">' + rows + "</div>");
+}
+function nativeSelectPick(index) {
+  if (!NATIVE_PICK) return;
+  const select = $("#" + CSS.escape(NATIVE_PICK.id)), option = select && select.options[index];
+  if (!select || !option || option.disabled) return;
+  select.value = option.value;
+  select.dispatchEvent(new Event("change", { bubbles:true }));
+  closeSheet2();
+  NATIVE_PICK = null;
+}
 /* amounts already in a new sheet (editing an entry, a loan's balance) show grouped like typed ones */
 function groupAmountInputs(root) {
   root.querySelectorAll('input[inputmode="decimal"]').forEach(i => (i.value = groupDigits(i.value)));

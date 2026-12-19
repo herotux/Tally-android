@@ -1,9 +1,9 @@
 <resources>
-    <string name="w_name">تالی · امروز</string>
+    <string name="w_name">چوب خط · امروز</string>
     <string name="w_desc">موجودی و هزینه‌های امروز، همراه با افزودن سریع</string>
-    <string name="w_label">تالی · امروز</string>
+    <string name="w_label">چوب خط · امروز</string>
     <string name="w_spent">هزینه امروز</string>
-    <string name="w_open">باز کردن تالی</string>
+    <string name="w_open">باز کردن چوب خط</string>
     <string name="w_add">افزودن سریع</string>
     <string name="qa_title">افزودن سریع</string>
     <string name="qa_out">هزینه</string>
@@ -11,7 +11,7 @@
     <string name="qa_tr">انتقال</string>
     <string name="page_stopped">برنامه متوقف شد. اطلاعات ذخیره‌شده شما محفوظ است.</string>
     <string name="try_again">تلاش دوباره</string>
-    <string name="no_webview">Tally needs Android System WebView, which is missing or being updated right now. Please try again in a moment.</string>
+    <string name="no_webview">چوب خط برای اجرا به نمای وب اندروید نیاز دارد؛ این بخش نصب نیست یا در حال به‌روزرسانی است. کمی بعد دوباره تلاش کنید.</string>
 
     <!-- notifications (ReminderReceiver) -->
     <string name="ch_nudge">یادآوری عصرگاهی</string>
@@ -22,7 +22,7 @@
     <string name="n_task_due">زمان انجام این کار رسیده است.</string>
     <string name="pub_tasks">یادآوری کار</string>
     <string name="ch_backup">مشکل پشتیبان‌گیری</string>
-    <string name="n_nudge_title">امروز چیزی در تالی ثبت نکرده‌اید</string>
+    <string name="n_nudge_title">امروز چیزی در چوب خط ثبت نکرده‌اید</string>
     <string name="n_nudge_text">کمی وقت بگذارید و هزینه‌های امروز را ثبت کنید</string>
     <string name="n_check_title">موجودی حساب‌ها هنوز درست است؟</string>
     <!-- %1$s: the person, %2$s: the amount due -->
@@ -49,17 +49,17 @@
     <string name="pub_nudge">یادآوری عصرگاهی</string>
 
     <!-- auto backup (BackupReceiver) -->
-    <string name="bk_failed">پشتیبان‌گیری تالی انجام نشد</string>
+    <string name="bk_failed">پشتیبان‌گیری چوب خط انجام نشد</string>
     <string name="bk_tap_folder">برای انتخاب دوباره پوشه بزنید.</string>
     <string name="bk_tap_settings">برای باز کردن تنظیمات بزنید.</string>
     <string name="bk_err_no_folder">پوشه‌ای انتخاب نشده است.</string>
-    <string name="bk_err_not_ready">نسخهٔ اطلاعات شما در تالی هنوز آماده نیست. کمی بعد دوباره تلاش کنید.</string>
+    <string name="bk_err_not_ready">نسخهٔ اطلاعات شما در چوب خط هنوز آماده نیست. کمی بعد دوباره تلاش کنید.</string>
     <string name="bk_err_nothing">هنوز اطلاعاتی برای پشتیبان‌گیری وجود ندارد.</string>
     <string name="bk_err_unwritable">امکان نوشتن در این پوشه وجود ندارد.</string>
     <string name="bk_err_write_failed">نوشتن نسخه پشتیبان انجام نشد.</string>
     <!-- %1$s: the file name, "Tally backup (new).json" -->
     <string name="bk_err_saved_temp">نسخهٔ پشتیبان با نام «%1$s» ذخیره شد.</string>
-    <string name="bk_err_no_access">تالی دیگر نمی‌تواند پوشهٔ پشتیبان‌گیری را باز کند.</string>
+    <string name="bk_err_no_access">چوب خط دیگر نمی‌تواند پوشهٔ پشتیبان‌گیری را باز کند.</string>
     <string name="bk_err_folder_gone">پوشهٔ پشتیبان‌گیری پیدا نشد.</string>
     <!-- %1$s: the file name, "Tally backup.json" -->
     <string name="bk_err_no_file">فایل «%1$s» در پوشهٔ پشتیبان‌گیری وجود ندارد.</string>
@@ -73,10 +73,10 @@
     <string name="bk_folder_sd_path">کارت حافظه/%1$s</string>
     <string name="bk_folder_other">پوشه انتخاب‌شده</string>
     <!-- App lock (MainActivity): the lock screen and Android's prompt -->
-    <string name="lock_title">تالی قفل است</string>
+    <string name="lock_title">چوب خط قفل است</string>
     <string name="lock_sub">برای دیدن دفتر مالی قفل را باز کنید</string>
     <string name="lock_unlock">باز کردن قفل</string>
-    <string name="lock_prompt">باز کردن قفل تالی</string>
+    <string name="lock_prompt">باز کردن قفل چوب خط</string>
     <string name="lock_prompt_change">هویت خود را تأیید کنید</string>
     <string name="lock_prompt_how">اثر انگشت، چهره یا قفل صفحه</string>
 </resources>

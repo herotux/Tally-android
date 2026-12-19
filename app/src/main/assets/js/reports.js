@@ -84,65 +84,43 @@ function reportBuckets(start, end, cur) {
 }
 function reportTrendChart(buckets, cur) {
   if (!buckets.some(b => b.in || b.out)) return '<div class="report-note">' + TH("reports.noData") + "</div>";
-  const w = 620,
-    h = 190,
-    p = 24,
+  if (buckets.length === 1) {
+    const b = buckets[0], max = Math.max(b.in, b.out, 1);
+    const metric = (label, value, kind) =>
+      '<div class="report-single-metric ' + kind + '"><div><i></i><span>' + label +
+      '</span><b>' + esc(money(value, cur)) + '</b></div><div class="track"><i style="width:' +
+      ((value / max) * 100).toFixed(1) + '%"></i></div></div>';
+    return '<div class="report-single-day"><div class="report-single-day-date">' +
+      esc(b.label) + '</div><div class="report-single-day-metrics">' +
+      metric(TH("reports.expense"), b.out, "expense") +
+      metric(TH("reports.income"), b.in, "income") +
+      '</div></div>';
+  }
+  const w = 620, h = 190, p = 24,
     max = Math.max(1, ...buckets.flatMap(b => [b.in, b.out]));
   const point = (v, i) =>
-    (p + (i * (w - 2 * p)) / Math.max(1, buckets.length - 1)).toFixed(1) +
-    "," +
+    (p + (i * (w - 2 * p)) / Math.max(1, buckets.length - 1)).toFixed(1) + "," +
     (h - p - (v / max) * (h - 2 * p)).toFixed(1);
   const ins = buckets.map((b, i) => point(b.in, i)).join(" "),
     outs = buckets.map((b, i) => point(b.out, i)).join(" ");
-  const ticks = [0, 0.5, 1]
-    .map(
-      k =>
-        '<line x1="' +
-        p +
-        '" y1="' +
-        (h - p - k * (h - 2 * p)) +
-        '" x2="' +
-        (w - p) +
-        '" y2="' +
-        (h - p - k * (h - 2 * p)) +
-        '" class="rgrid"/>'
-    )
-    .join("");
-  return (
-    '<div class="report-chart"><svg viewBox="0 0 ' +
-    w +
-    " " +
-    h +
-    '" role="img" aria-label="' +
-    esc(TH("reports.trend")) +
-    '">' +
-    ticks +
-    '<polyline points="' +
-    outs +
-    '" class="rline rout"/><polyline points="' +
-    ins +
+  const ticks = [0, 0.5, 1].map(k =>
+    '<line x1="' + p + '" y1="' + (h - p - k * (h - 2 * p)) +
+    '" x2="' + (w - p) + '" y2="' + (h - p - k * (h - 2 * p)) + '" class="rgrid"/>'
+  ).join("");
+  return '<div class="report-chart"><svg viewBox="0 0 ' + w + " " + h +
+    '" role="img" aria-label="' + esc(TH("reports.trend")) + '">' + ticks +
+    '<polyline points="' + outs + '" class="rline rout"/><polyline points="' + ins +
     '" class="rline rin"/>' +
-    buckets
-      .map(
-        (b, i) =>
-          '<circle cx="' +
-          (p + (i * (w - 2 * p)) / Math.max(1, buckets.length - 1)) +
-          '" cy="' +
-          (h - p - (b.in / max) * (h - 2 * p)) +
-          '" r="3" class="rdot"/>'
-      )
-      .join("") +
-    '</svg><div class="report-legend"><span class="expense">' +
-    TH("reports.expense") +
-    '</span><span class="income">' +
-    TH("reports.income") +
-    "</span></div>" +
-    '<div class="report-axis"><span>' +
-    esc(buckets[0].label) +
-    "</span><span>" +
-    esc(buckets[buckets.length - 1].label) +
-    "</span></div></div>"
-  );
+    buckets.map((b, i) => '<circle cx="' +
+      (p + (i * (w - 2 * p)) / Math.max(1, buckets.length - 1)) + '" cy="' +
+      (h - p - (b.out / max) * (h - 2 * p)) + '" r="3" class="rdot expense-dot"/>' +
+      '<circle cx="' + (p + (i * (w - 2 * p)) / Math.max(1, buckets.length - 1)) +
+      '" cy="' + (h - p - (b.in / max) * (h - 2 * p)) +
+      '" r="3" class="rdot income-dot"/>').join("") +
+    '</svg><div class="report-legend"><span class="expense">' + TH("reports.expense") +
+    '</span><span class="income">' + TH("reports.income") +
+    '</span></div><div class="report-axis"><span>' + esc(buckets[0].label) +
+    "</span><span>" + esc(buckets[buckets.length - 1].label) + "</span></div></div>";
 }
 function reportCategoryName(id) {
   const item = cat(id);
@@ -150,34 +128,24 @@ function reportCategoryName(id) {
 }
 function reportDonut(rows, total) {
   if (!rows.length || !total) return '<div class="report-note">' + TH("reports.noData") + "</div>";
+  if (rows.length === 1) {
+    const [id, value] = rows[0];
+    return '<div class="report-single-category"><span class="dot"></span><div><b>' +
+      esc(reportCategoryName(id)) + '</b><small>۱۰۰٪ از هزینه‌های این بازه</small></div><strong>' +
+      esc(money(value, V.cur)) + '</strong></div>';
+  }
   let at = 0;
   const stops = rows.slice(0, 6).map(([id, v], i) => {
     const from = at;
     at += (v / total) * 100;
     return REPORT_COLORS[i % REPORT_COLORS.length] + " " + from.toFixed(2) + "% " + at.toFixed(2) + "%";
   });
-  return (
-    '<div class="report-donut-wrap"><div class="report-donut" style="background:conic-gradient(' +
-    stops.join(",") +
-    ')"><span>' +
-    esc(money(total, V.cur)) +
-    "</span></div>" +
-    '<div class="report-donut-key">' +
-    rows
-      .slice(0, 6)
-      .map(
-        ([id, v], i) =>
-          '<div><i style="background:' +
-          REPORT_COLORS[i % REPORT_COLORS.length] +
-          '"></i><span>' +
-          esc(reportCategoryName(id)) +
-          "</span><b>" +
-          esc(money(v, V.cur)) +
-          "</b></div>"
-      )
-      .join("") +
-    "</div></div>"
-  );
+  return '<div class="report-donut-wrap"><div class="report-donut" style="background:conic-gradient(' +
+    stops.join(",") + ')"><span>' + esc(money(total, V.cur)) + '</span></div>' +
+    '<div class="report-donut-key">' + rows.slice(0, 6).map(([id, v], i) =>
+      '<div><i style="background:' + REPORT_COLORS[i % REPORT_COLORS.length] +
+      '"></i><span>' + esc(reportCategoryName(id)) + '</span><b>' +
+      esc(money(v, V.cur)) + '</b></div>').join("") + '</div></div>';
 }
 function reportPercent(value) {
   try {
@@ -215,7 +183,7 @@ function reportsView() {
     change = (now, prev) => (prev ? ((now - prev) / Math.abs(prev)) * 100 : null),
     delta = (now, prev) => {
       const c = change(now, prev);
-      return c === null ? TH("reports.noCompare") : (c > 0 ? "+" : "") + reportPercent(c);
+      return c === null ? "" : (c > 0 ? "+" : "") + reportPercent(c);
     };
   let h =
     '<div class="report-period"><button class="fieldbtn" data-act="period-open" aria-haspopup="dialog"><span>' +
@@ -250,18 +218,14 @@ function reportsView() {
     '</div><div class="v">' +
     esc(money(income, cur)) +
     '</div><div class="s">' +
-    esc(delta(income, prevIncome)) +
-    " " +
-    TH("reports.compared") +
+    (prevIncome ? esc(delta(income, prevIncome)) + " " + TH("reports.compared") : esc(TH("reports.noCompare"))) +
     "</div></div>" +
     '<div class="report-card"><div class="t">' +
     TH("reports.expense") +
     '</div><div class="v">' +
     esc(money(spent, cur)) +
     '</div><div class="s">' +
-    esc(delta(spent, prevSpent)) +
-    " " +
-    TH("reports.compared") +
+    (prevSpent ? esc(delta(spent, prevSpent)) + " " + TH("reports.compared") : esc(TH("reports.noCompare"))) +
     "</div></div>" +
     '<div class="report-card primary"><div class="t">' +
     TH("reports.net") +

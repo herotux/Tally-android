@@ -274,7 +274,7 @@ function homeView() {
     '<header class="appbar"><div class="pnav"><button class="icon" data-act="prev" aria-label="' +
     TH("common.previous") +
     '">' +
-    ic("left") +
+    ic("right") +
     "</button>" +
     '<button class="plabel' +
     (periodLabel().length > 11 ? " long" : "") +
@@ -288,7 +288,7 @@ function homeView() {
     '"' +
     (canNext() ? "" : " disabled") +
     ">" +
-    ic("right") +
+    ic("left") +
     "</button></div>" +
     topIcons(true) +
     "</header>";
@@ -720,10 +720,13 @@ function accountCard(a, b) {
   const emb = accEmb(a),
     bank = a.bankId && BANK_BY_ID[a.bankId],
     bankName = bank ? bank.name : typeName(a.type),
-    cardLast4 = a.bankCardLast4 || (a.bankCardNumber ? String(a.bankCardNumber).slice(-4) : "");
+    cardLast4 = a.bankCardLast4 || (a.bankCardNumber ? String(a.bankCardNumber).slice(-4) : ""),
+    cardColor = normHex(a.cardColor || ""),
+    cardInk = cardColor && lumOf(cardColor) > 0.58 ? "#172033" : "#ffffff",
+    cardStyle = "--account-accent:" + emb.c + (cardColor ? ";--account-card-bg:" + cardColor + ";--account-card-ink:" + cardInk : "");
   return (
     '<button class="tx account-card" type="button" data-act="acc-open" data-v="' + a.id +
-    '" data-drag="acc:' + a.id + '" style="--account-accent:' + emb.c + '" aria-label="' +
+    '" data-drag="acc:' + a.id + '" style="' + cardStyle + '" aria-label="' +
     esc(a.name + "، " + bankName + "، " + money(b[a.id], a.currency)) + '">' +
       '<span class="account-card-head">' +
         emblem(emb, "account-card-emblem") +

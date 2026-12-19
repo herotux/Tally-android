@@ -31,13 +31,13 @@ function setArchived(id, on) {
 }
 function assetForm(id) {
   if (!id && !S.settings.cur) return pickMainCur(() => assetForm());
-  const x = id
+  const asset = id
     ? S.assets.find(a => a.id === id)
     : { name: "", e: "", i: "diamond", c: "#a646c9", value: "", currency: S.settings.cur };
-  if (!x) return;
+  if (!asset) return;
   /* balances hidden: an asset's value starts empty, and kept as it is unless one is typed (saveAsset) */
   const keep = !!id && hidden("asset:" + id);
-  F = { kind: "assetf", id, cur: x.currency, i: x.i || "", e: x.e || "", col: x.c || "#a646c9", keep };
+  F = { kind: "assetf", id, cur: asset.currency, i: asset.i || "", e: asset.e || "", col: asset.c || "#a646c9", keep };
   let h =
     emblemEditor({ i: F.i, e: F.e, c: F.col, logo: (BANK_BY_ID[F.bankLogoId] || {}).logo }) +
     '<label class="field"><span>'+
@@ -88,8 +88,8 @@ function saveAsset() {
   closeSheet();
   /* "Gold added" for a new one, "Saved" for a change, with Undo: a new value typed over the old one can be taken back */
   withUndo(T(id ? "common.saved" : "asset.added", { name }), () => {
-    const x = id && S.assets.find(a => a.id === id);
-    if (x) Object.assign(x, data);
+    const existingAsset = id && S.assets.find(a => a.id === id);
+    if (existingAsset) Object.assign(existingAsset, data);
     else S.assets.push(Object.assign({ id: newId() }, data));
   });
 }
@@ -340,6 +340,7 @@ function txSheet(id, type, catId, draft) {
   let list = inc ? inCats() : outCats();
   if (k && !list.includes(k)) list = list.concat([k]);
   const payee = (d ? d.payee : t ? t.payee : "") || "";
+  const tags = (d ? (Array.isArray(d.tags) ? d.tags : String(d.tags || "").split(/[\\s,،]+/).map(x => x.replace(/^#+/, "")).filter(Boolean)) : t ? t.tags : []) || [];
   let h = "";
   h +=
     /* the picked category and who was paid, side by side (the box wraps below when the row is too narrow) */
@@ -393,6 +394,11 @@ function txSheet(id, type, catId, draft) {
       now: d ? d.now : !t,
     }) +
     "</div></div>" +
+    '<label class="field tx-tags-field"><span>هشتگ‌ها</span><input id="f-tags" maxlength="180" value="' +
+    esc(tags.map(x => "#" + x).join(" ")) +
+    '" placeholder="#خانه #سفر #خرید" list="tx-tag-suggestions"><datalist id="tx-tag-suggestions">' +
+    [...new Set(S.txns.flatMap(x => x.tags || []))].slice(0, 80).map(x => '<option value="#' + esc(x) + '">').join("") +
+    "</datalist><small>برای جدا کردن هشتگ‌ها از فاصله استفاده کن.</small></label>" +
     FIXOPT_BOX;
   h +=
     '<div class="gap"></div><div class="gap"></div><button class="btn" data-act="tx-save">' +
@@ -551,6 +557,7 @@ function txDraft() {
     account: F.account,
     amt: val("#f-amt"),
     note: val("#f-note"),
+    tags: ($("#f-tags")?.value || ""),
     payee: val("#f-payee"),
     charge: sc ? addOnTexts(sc).charge : undefined, // as typed while its card is open, else none
     date: dt ? dt.dataset.v : "",
@@ -911,6 +918,7 @@ function trSheet(id, draft) {
       now: d ? d.now : !t,
     }) +
     "</div></div>" +
+    '<label class="field tx-tags-field"><span>هشتگ‌ها</span><input id="f-tags" maxlength="180" value="' + esc((d && d.tags || t && t.tags || []).map(x => "#" + x).join(" ")) + '" placeholder="#خانه #سفر #انتقال"></label>' +
     FIXOPT_BOX;
   h +=
     '<div class="gap"></div><div class="gap"></div><button class="btn" data-act="tr-save">' +
@@ -1297,10 +1305,10 @@ function saveFix() {
     xid = newId(),
     ts = Date.now(),
     mutate = () => {
-      const x = { id: xid, ts, type: "adjust", amount: d, account: id, date: today(), note: "" },
-        f = S.txns.find(t => fixFolds(t) && t.account === id && t.date === x.date);
-      if (f) fixFold(f, x, S.txns);
-      else S.txns.push(x);
+      const adjustment = { id: xid, ts, type: "adjust", amount: d, account: id, date: today(), note: "" },
+        f = S.txns.find(t => fixFolds(t) && t.account === id && t.date === adjustment.date);
+      if (f) fixFold(f, adjustment, S.txns);
+      else S.txns.push(adjustment);
     };
   /* a card's says what it owes now, or what it holds in credit (hidden balances: neither, the way it went would show) */
   const msg =
@@ -1364,6 +1372,8 @@ function accForm(id, then, type) {
     i: a.i || "",
     e: a.e || "",
     col: a.c || typeCol(a.type),
+    cardColor: a.cardColor || "#26364f",
+    cardColorSet: !!a.cardColor,
     iSet: !!(a.i || a.e),
     cSet: !!a.c,
     bankId: a.bankId || "",
@@ -1378,6 +1388,7 @@ function accForm(id, then, type) {
   let h =
     emblemEditor({ i: F.i, e: F.e, c: F.col, logo: (BANK_BY_ID[F.bankLogoId] || {}).logo }) +
     ((a.type === "bank" || a.type === "card") ? bankLogoPicker() : "") +
+    '<div class="account-card-color-field"><div class="lbl">رنگ پس‌زمینهٔ کارت حساب</div><button type="button" class="fieldbtn account-card-color-toggle" data-act="acc-card-color-toggle" aria-pressed="' + F.cardColorSet + '"><span>' + (F.cardColorSet ? "استفاده از رنگ اختصاصی" : "استفاده از رنگ پیش‌فرض") + '</span>' + ic(F.cardColorSet ? "check" : "tune") + '</button><div class="account-card-color-swatches" id="f-card-color-swatches"' + (F.cardColorSet ? "" : " hidden") + '>' + dotList(F.cardColor).map(x => '<button type="button" class="dot account-card-color-dot" data-act="acc-card-color" data-v="' + x + '" style="background-color:' + x + '" aria-label="' + esc(colName(x)) + '" aria-pressed="' + (x === F.cardColor) + '"></button>').join("") + '</div><p class="hint">رنگ انتخابی فقط پس‌زمینهٔ کارت را تغییر می‌دهد و مستقل از رنگ نشان حساب است.</p></div>' +
     '<label class="field"><span>' +
     TH("common.name") +
     '</span><input id="f-name" value="' +
@@ -1441,6 +1452,7 @@ function accForm(id, then, type) {
     "</button>";
   openSheet(T(id ? "account.edit" : "account.new"), h);
   if (a.type === "bank") bankPreview();
+
 }
 function bankCardScanned(cardNumber) {
   if (!F || F.kind !== "accf" || F.type !== "bank") return;
@@ -1548,6 +1560,7 @@ function saveAccount() {
       i: F.iSet ? F.i : "",
       e: F.iSet ? F.e : "",
       c: F.cSet ? F.col : "",
+      cardColor: F.cardColorSet ? normHex(F.cardColor) : "",
       ...(detectedBank ? { bankId: detectedBank.id } : F.bankId ? { bankId: F.bankId } : {}),
       ...(F.bankLogoId ? { bankLogoId: F.bankLogoId, bankLogoManual: !!F.bankLogoManual } : {}),
       ...(cardRaw ? { bankCardNumber: bankDigits(cardRaw), bankCardLast4: bankDigits(cardRaw).slice(-4) } :
@@ -2076,7 +2089,8 @@ function saveTx() {
     S.accounts.push(bankAccount);
     F.account = bankAccount.id;
   }
-  const t = { type: F.type, amount: amt, account: F.account, cat: F.cat, date: v.date, note: (v.note || "").trim() },
+  const t = { type: F.type, amount: amt, account: F.account, cat: F.cat, date: v.date, note: (v.note || "").trim(),
+    tags: [...new Set(($("#f-tags")?.value || "").split(/[\s,،]+/).map(x => x.trim().replace(/^#+/, "")).filter(x => /^[\p{L}\p{N}_-]{1,32}$/u.test(x)))].slice(0, 12) },
     payee = (v.payee || "").trim(); // the box takes 40 characters; a longer one (an old backup) stays as written
   if (payee) t.payee = payee;
   const id = F.id,
@@ -2160,7 +2174,8 @@ function saveTr() {
   }
   const id = F.id,
     nid = newId(),
-    x = { amount: amt, account: F.from, to: F.to, date: v.date, note: (v.note || "").trim() };
+    x = { amount: amt, account: F.from, to: F.to, date: v.date, note: (v.note || "").trim(),
+      tags: [...new Set(($("#f-tags")?.value || "").split(/[\s,،]+/).map(x => x.trim().replace(/^#+/, "")).filter(x => /^[\p{L}\p{N}_-]{1,32}$/u.test(x)))].slice(0, 12) };
   if (diff) x.toAmount = got;
   const mutate = trMutate(id, x, fee, nid, Date.now());
   if (!tryChange(mutate)) {
