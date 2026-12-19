@@ -25,7 +25,15 @@ private val LightScheme = lightColorScheme(
     error = ChobColors.Expense
 )
 
-private val ChobShapes = Shapes(\n    extraSmall = RoundedCornerShape(8.dp),\n    small = RoundedCornerShape(12.dp),\n    medium = RoundedCornerShape(16.dp),\n    large = RoundedCornerShape(20.dp),\n    extraLarge = RoundedCornerShape(24.dp)\n)\n\nprivate val DarkScheme = darkColorScheme(
+private val ChobShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp)
+)
+
+private val DarkScheme = darkColorScheme(
     primary = ChobColors.BrandDark,
     onPrimary = ChobColors.DarkBackground,
     primaryContainer = ColorTokens.DarkBrandContainer,
