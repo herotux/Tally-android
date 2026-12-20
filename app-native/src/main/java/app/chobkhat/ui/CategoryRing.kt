@@ -276,21 +276,17 @@ fun CategoryRing(
         val customEntries = normalizedAmounts.entries
             .filter { (name, amount) -> name !in knownNames && amount > 0L }
             .sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
-        val known = ringCategories.dropLast(1).mapNotNull { category ->
-            val amount = (listOf(category.title) + category.aliases)
-                .distinct()
-                .fold(0L) { total, name -> safeAddAmount(total, normalizedAmounts[name] ?: 0L) }
-            category.takeIf { amount > 0L }
-        }
+        // Always show every built-in category around the ring, even when its current
+        // amount is zero. This keeps the category map stable and matches the reference UI.
+        val known = ringCategories.dropLast(1)
         val custom = customEntries.take(MAX_CUSTOM_RING_CATEGORIES).mapIndexed { index, entry ->
             RingCategory(entry.key, Icons.Outlined.MoreHoriz, customPalette[index % customPalette.size])
         }
         // Keep the radial layout bounded. Less-used custom categories remain represented in "سایر".
         val overflowNames = customEntries.drop(MAX_CUSTOM_RING_CATEGORIES).map { it.key }
         val other = ringCategories.last().copy(aliases = overflowNames)
-        val hasOther = (normalizedAmounts[other.title] ?: 0L) > 0L || overflowNames.isNotEmpty()
-        (known + custom + if (hasOther) listOf(other) else emptyList())
-            .ifEmpty { listOf(ringCategories.last()) }
+        // "سایر" is also a permanent built-in slot, not a conditional category.
+        (known + custom + other)
     }
     val categoryAmounts = remember(normalizedAmounts, categories) {
         categories.associate { category ->
