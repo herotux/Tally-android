@@ -28,5 +28,35 @@ data class SmsInboxEntity(
     val sender: String,
     val body: String,
     val receivedAt: Long,
-    val reviewed: Boolean = false
+    val reviewed: Boolean = false,
+    val accountId: String? = null,
+    val source: String = "sms"
+)
+
+@Entity(tableName = "account_sms_senders", primaryKeys = ["accountId", "sender"])
+data class AccountSmsSenderEntity(
+    val accountId: String,
+    val sender: String,
+    val enabled: Boolean = true,
+    val addedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "tally_backup_archive")
+data class TallyBackupArchiveEntity(
+    @PrimaryKey val id: Int = 1,
+    val rawJson: String,
+    val formatVersion: Int,
+    val importedAt: Long,
+    val accountCount: Int,
+    val transactionCount: Int,
+    val loanCount: Int,
+    val assetCount: Int
+)
+
+/* Full-fidelity copy of every Tally collection row. Unknown and not-yet-native fields remain recoverable. */
+@Entity(tableName = "tally_backup_records", primaryKeys = ["collectionName", "recordId"])
+data class TallyBackupRecordEntity(
+    val collectionName: String,
+    val recordId: String,
+    val payloadJson: String
 )
