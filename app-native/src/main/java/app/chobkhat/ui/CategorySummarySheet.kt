@@ -115,7 +115,7 @@ fun CategorySummarySheet(
     val income = currentTx.filter { it.isIncomeReport() }.sumOf { abs(it.amountMinor) }
     val total = expenses.sumOf { abs(it.amountMinor) }
     val previousTotal = previousTx.filter { it.isExpenseReport() }.sumOf { abs(it.amountMinor) }
-    val byCategory = expenses.groupBy { it.title }
+    val byCategory = expenses.groupBy { it.categoryLabel() }
         .mapValues { (_, rows) -> rows.sumOf { abs(it.amountMinor) } }
         .toList().sortedByDescending { it.second }
     val elapsedEnd = minOf(System.currentTimeMillis(), range.end)
@@ -226,7 +226,7 @@ fun CategorySummarySheet(
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
                         if (expandedCategory == name) {
-                            expenses.filter { it.title == name }.sortedByDescending { it.occurredAtEpochMillis }.take(5).forEach { tx ->
+                            expenses.filter { it.categoryLabel() == name }.sortedByDescending { it.occurredAtEpochMillis }.take(5).forEach { tx ->
                                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(tx.title, style = MaterialTheme.typography.bodySmall)
