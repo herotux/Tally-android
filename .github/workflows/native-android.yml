@@ -22,6 +22,11 @@ on:
 permissions:
   contents: write
 
+# Prevent older builds from publishing after a newer commit.
+concurrency:
+  group: native-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   native-tests:
     name: Native Kotlin unit tests
@@ -72,6 +77,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          latest_sha="$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)"
+          if [ "$SOURCE_SHA" != "$latest_sha" ]; then
+            echo "Skipping stale build $SOURCE_SHA; branch is now $latest_sha"
+            exit 0
+          fi
           if git fetch -q --depth 1 origin builds; then
             git checkout -q -B builds FETCH_HEAD
           else
