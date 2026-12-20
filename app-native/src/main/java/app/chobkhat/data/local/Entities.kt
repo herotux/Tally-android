@@ -10,7 +10,8 @@ data class AccountEntity(
     val name: String,
     val balanceMinor: Long,
     val currencyCode: String = "IRR",
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    @ColumnInfo(defaultValue = "'{}'") val payloadJson: String = "{}"
 )
 
 @Entity(tableName = "transactions")
@@ -20,7 +21,8 @@ data class TransactionEntity(
     val title: String,
     val amountMinor: Long,
     val occurredAtEpochMillis: Long,
-    val kind: String
+    val kind: String,
+    @ColumnInfo(defaultValue = "'{}'") val payloadJson: String = "{}"
 )
 
 @Entity(tableName = "sms_inbox")
