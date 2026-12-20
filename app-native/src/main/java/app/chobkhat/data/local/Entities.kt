@@ -63,3 +63,26 @@ data class TallyBackupRecordEntity(
     val recordId: String,
     val payloadJson: String
 )
+
+/**
+ * Indexed, typed projection of Tally collections that do not yet have dedicated native screens.
+ * The complete source row is retained so no legacy field is discarded.
+ */
+@Entity(tableName = "tally_operational_records", primaryKeys = ["collectionName", "recordId"])
+data class TallyOperationalRecordEntity(
+    val collectionName: String,
+    val recordId: String,
+    val title: String,
+    val kind: String,
+    val status: String,
+    val amount: Long?,
+    val dateValue: String,
+    val accountId: String,
+    val person: String,
+    val groupId: String,
+    val part: Int?,
+    val parts: Int?,
+    val direction: String,
+    val currency: String,
+    val payloadJson: String
+)
