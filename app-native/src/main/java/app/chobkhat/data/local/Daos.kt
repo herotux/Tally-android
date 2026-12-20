@@ -78,7 +78,7 @@ interface SmsInboxDao {
 
 @Dao
 interface AccountSmsSenderDao {
-    @Query("SELECT * FROM account_sms_senders WHERE accountId = :accountId AND enabled = 1 ORDER BY addedAt")
+    @Query("SELECT * FROM account_sms_senders WHERE accountId = :accountId ORDER BY addedAt")
     fun observeForAccount(accountId: String): Flow<List<AccountSmsSenderEntity>>
 
     @Query("SELECT * FROM account_sms_senders WHERE sender = :sender AND enabled = 1")
