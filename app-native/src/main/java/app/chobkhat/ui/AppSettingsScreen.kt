@@ -90,7 +90,7 @@ fun AppSettingsScreen(
         SettingsEntry({ Icon(Icons.Outlined.CurrencyExchange, contentDescription = null) },
             "واحد پول و نمایش اعداد", "تنظیم واحد پول و شیوه نمایش مبلغ‌ها", enabled = false)
         SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
-            "بازیابی پشتیبان تالی", "انتقال حساب‌ها و تراکنش‌ها از فایل پشتیبان تالی",
+            "بازیابی پشتیبان تالی", "بازیابی حساب‌ها، تراکنش‌ها و سایر اطلاعات فایل پشتیبان تالی",
             onClick = { picker.launch(arrayOf("application/json", "text/plain", "*/*")) })
         restoreError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
@@ -101,7 +101,7 @@ fun AppSettingsScreen(
             onDismissRequest = { pendingJson = null; preview = null },
             title = { Text("بازیابی پشتیبان تالی") },
             text = {
-                Text("اطلاعات فعلی برنامه جایگزین می‌شود.\n\nحساب‌ها: ${details.accounts}\nتراکنش‌ها: ${details.transactions}\nدسته‌ها: ${details.categories}\nوام‌ها: ${details.loans}\nدارایی‌ها: ${details.assets}\n\nنسخه پشتیبان: ${details.formatVersion}")
+                Text("اطلاعات فعلی برنامه جایگزین می‌شود.\n\nحساب‌ها: ${details.accounts}\nتراکنش‌ها: ${details.transactions}\nدسته‌ها: ${details.categories}\nوام‌ها: ${details.loans}\nدارایی‌ها: ${details.assets}\n\nتمام مجموعه‌های فایل اصلی نیز برای حفظ اطلاعات و تکمیل سازگاری در پایگاه داده نگهداری می‌شوند.\n\nنسخه پشتیبان: ${details.formatVersion}")
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -111,7 +111,7 @@ fun AppSettingsScreen(
                     scope.launch {
                         try {
                             val result = withContext(Dispatchers.IO) { TallyBackupImporter.restore(db, json) }
-                            onRestoreFinished("بازیابی انجام شد؛ ${result.accounts} حساب و ${result.transactions} تراکنش وارد شد.")
+                            onRestoreFinished("بازیابی انجام شد؛ ${result.accounts} حساب و ${result.transactions} تراکنش وارد شد. اطلاعات دسته‌ها، وام‌ها، دارایی‌ها و تنظیمات فایل نیز نگهداری شد.")
                         } catch (e: Exception) {
                             restoreError = e.message ?: "بازیابی پشتیبان انجام نشد."
                         }
