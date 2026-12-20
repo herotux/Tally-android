@@ -73,7 +73,7 @@ private val ringCategories = listOf(
     RingCategory("سایر", Icons.Outlined.MoreHoriz, Color(0xFF89939C))
 )
 
-private data class RingSlot(val centerX: Float, val centerY: Float, val angle: Float)
+private data class RingSlot(val centerX: Float, val centerY: Float, val angle: Double)
 private data class RingLayout(
     val width: Float,
     val tileSize: Float,
