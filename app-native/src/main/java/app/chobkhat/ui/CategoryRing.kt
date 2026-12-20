@@ -304,7 +304,7 @@ fun CategoryRing(
     }
     // Double accumulation avoids Long overflow when several imported categories approach Long.MAX_VALUE.
     val visibleTotal = categoryAmounts.values.sumOf { it.toDouble() }
-    val emptyRingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f).toArgb()
+    val emptyRingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(
@@ -379,7 +379,7 @@ fun CategoryRing(
                     val arcSize = androidx.compose.ui.geometry.Size(arcRadius * 2f, arcRadius * 2f)
                     if (slices.isEmpty()) {
                         drawArc(
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f),
+                            color = emptyRingColor,
                             startAngle = -90f,
                             sweepAngle = 360f,
                             useCenter = false,
