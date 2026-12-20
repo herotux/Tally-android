@@ -67,8 +67,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var manualSender by remember { mutableStateOf("") }
     var showSenderPicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val selectedSenders by selectedAccount?.let { db.accountSmsSenders().observeForAccount(it.id) }
-        ?.collectAsState(initial = emptyList()) ?: remember { mutableStateOf(emptyList()) }
+    val selectedAccountId = selectedAccount?.id.orEmpty()
+    val selectedSenders by db.accountSmsSenders().observeForAccount(selectedAccountId).collectAsState(initial = emptyList())
 
     fun loadSenders() {
         val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE)
