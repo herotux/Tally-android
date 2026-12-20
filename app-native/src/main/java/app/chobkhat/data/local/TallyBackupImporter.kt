@@ -87,6 +87,7 @@ object TallyBackupImporter {
         // understand yet. The normalized account/transaction rows are projections; these records
         // are the lossless source for future feature migrations and re-export.
         val records = mutableListOf<TallyBackupRecordEntity>()
+        val usedRecordIds = mutableMapOf<String, MutableSet<String>>()
         val keys = root.keys()
         while (keys.hasNext()) {
             val collection = keys.next()
@@ -96,12 +97,26 @@ object TallyBackupImporter {
                     for (i in 0 until value.length()) {
                         val row = value.opt(i) ?: continue
                         val obj = row as? JSONObject
-                        val recordId = obj?.optString("id")?.takeIf { it.isNotBlank() } ?: i.toString()
+                        val baseId = obj?.optString("id")?.takeIf { it.isNotBlank() } ?: i.toString()
+                        val used = usedRecordIds.getOrPut(collection) { mutableSetOf() }
+                        var recordId = baseId
+                        var suffix = 1
+                        while (!used.add(recordId)) {
+                            recordId = "$baseId#$suffix"
+                            suffix++
+                        }
                         records += TallyBackupRecordEntity(collection, recordId, row.toString())
                     }
                 }
                 is JSONObject -> {
-                    records += TallyBackupRecordEntity(collection, collection, value.toString())
+                    val used = usedRecordIds.getOrPut(collection) { mutableSetOf() }
+                    var recordId = collection
+                    var suffix = 1
+                    while (!used.add(recordId)) {
+                        recordId = "$collection#$suffix"
+                        suffix++
+                    }
+                    records += TallyBackupRecordEntity(collection, recordId, value.toString())
                 }
             }
         }
