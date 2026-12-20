@@ -384,7 +384,7 @@ fun CategoryRing(
                         .align(Alignment.Center)
                 ) {
                     val radius = size.minDimension / 2f
-                    val strokeWidth = radius * 0.30f
+                    val strokeWidth = radius * 0.15f
                     val arcRadius = radius - strokeWidth / 2f
                     val topLeft = Offset(
                         (size.width - arcRadius * 2f) / 2f,
