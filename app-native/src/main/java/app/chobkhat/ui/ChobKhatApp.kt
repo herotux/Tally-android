@@ -126,7 +126,7 @@ fun ChobKhatApp() {
                         )
                         FloatingActionButton(
                             onClick = { showTransactionForm = true },
-                            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomRight).padding(18.dp)
+                            modifier = Modifier.align(androidx.compose.ui.AbsoluteAlignment.BottomRight).padding(18.dp)
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = "ثبت تراکنش جدید")
                         }
