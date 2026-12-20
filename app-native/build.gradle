@@ -64,6 +64,8 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6'
     implementation 'androidx.room:room-runtime:2.6.1'
     implementation 'androidx.room:room-ktx:2.6.1'
+    // Stable View-based MPAndroidChart; embedded in Compose without upgrading Kotlin/Compose.
+    implementation 'com.github.PhilJay:MPAndroidChart:v3.1.0'
     kapt 'androidx.room:room-compiler:2.6.1'
     debugImplementation 'androidx.compose.ui:ui-tooling'
     debugImplementation 'androidx.compose.ui:ui-test-manifest'
