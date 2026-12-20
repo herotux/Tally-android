@@ -119,4 +119,16 @@ interface TallyBackupDao {
 
     @Query("SELECT * FROM tally_backup_records ORDER BY collectionName, recordId")
     suspend fun getAllRecords(): List<TallyBackupRecordEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveOperationalRecords(records: List<TallyOperationalRecordEntity>)
+
+    @Query("DELETE FROM tally_operational_records")
+    suspend fun clearOperationalRecords()
+
+    @Query("SELECT * FROM tally_operational_records WHERE collectionName = :collectionName ORDER BY dateValue, recordId")
+    suspend fun getOperationalRecords(collectionName: String): List<TallyOperationalRecordEntity>
+
+    @Query("SELECT COUNT(*) FROM tally_operational_records WHERE collectionName = :collectionName")
+    suspend fun countOperationalRecords(collectionName: String): Int
 }
