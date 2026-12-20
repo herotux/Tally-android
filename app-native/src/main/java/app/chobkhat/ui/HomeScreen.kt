@@ -14,7 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
@@ -190,7 +190,7 @@ fun HomeScreen(
             SectionHeading("تراکنش‌های اخیر", "آخرین فعالیت‌های مالی")
             if (recent.isEmpty()) {
                 EmptyPanel(
-                    Icons.Outlined.ReceiptLong,
+                    Icons.AutoMirrored.Outlined.ReceiptLong,
                     "هنوز تراکنشی ثبت نشده",
                     "پس از ثبت اولین درآمد یا هزینه، فعالیت‌ها اینجا نمایش داده می‌شوند."
                 )
