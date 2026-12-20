@@ -225,7 +225,8 @@ fun HomeScreen(
             }
         )
         val prefs = context.getSharedPreferences("chobkhat_preferences", android.content.Context.MODE_PRIVATE)
-        val savedOrder = prefs.getString("home_section_order", "balance,chart,monthly,weekly,accounts,recent,sms")!!.split(",").filter { it in homeSections }.distinct()
+        val savedOrder = (prefs.getString("home_section_order", null) ?: "balance,chart,monthly,weekly,accounts,recent,sms")
+            .split(",").map { it.trim() }.filter { it in homeSections }.distinct()
         val sectionOrder = savedOrder + homeSections.keys.filter { it !in savedOrder }
         val visibleSections = prefs.getStringSet("home_visible_sections", setOf("balance", "chart", "monthly", "weekly", "accounts", "recent", "sms")) ?: emptySet()
         sectionOrder.filter { it in visibleSections }.forEach { section -> homeSections[section]?.invoke() }
