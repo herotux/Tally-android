@@ -13,7 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -113,7 +113,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                     }
                 }
                 OutlinedTextField(value = description, onValueChange = { description = it }, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("توضیحات") }, leadingIcon = { Icon(Icons.Outlined.ReceiptLong, contentDescription = null) },
+                    placeholder = { Text("توضیحات") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null) },
                     singleLine = true, shape = RoundedCornerShape(16.dp))
                 if (type != "transfer") {
                     Text("دسته‌بندی", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
