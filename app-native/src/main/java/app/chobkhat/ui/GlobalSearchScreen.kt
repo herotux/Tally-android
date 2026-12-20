@@ -1,0 +1,96 @@
+package app.chobkhat.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.chobkhat.data.local.DatabaseProvider
+
+private data class SearchHit(val title: String, val detail: String, val section: String, val haystack: String)
+
+@Composable
+fun GlobalSearchScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val db = remember(context) { DatabaseProvider.get(context) }
+    val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
+    val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
+    val messages by db.smsInbox().observeAll().collectAsState(initial = emptyList())
+    val operational by db.tallyBackup().observeAllOperationalRecords().collectAsState(initial = emptyList())
+    val archived by db.tallyBackup().observeAllBackupRecords().collectAsState(initial = emptyList())
+    var query by rememberSaveable { mutableStateOf("") }
+
+    val hits = remember(accounts, transactions, messages, operational, archived, query) {
+        if (query.isBlank()) emptyList() else {
+            val q = query.trim()
+            buildList {
+                accounts.forEach { add(SearchHit(it.name, "حساب • ${it.currencyCode}", "حساب‌ها", "${it.name} ${it.currencyCode} ${it.payloadJson}")) }
+                transactions.forEach { add(SearchHit(it.title.ifBlank { "تراکنش" }, "تراکنش • ${it.kind}", "تراکنش‌ها", "${it.title} ${it.kind} ${it.payloadJson}")) }
+                messages.forEach { add(SearchHit(it.sender, it.body.take(110), "پیامک‌ها", "${it.sender} ${it.body}")) }
+                operational.forEach {
+                    add(SearchHit(it.title.ifBlank { it.recordId }, "${it.collectionName} • ${it.status} • ${it.dateValue}", "اطلاعات پشتیبان", "${it.title} ${it.kind} ${it.status} ${it.person} ${it.groupId} ${it.accountId} ${it.currency} ${it.dateValue} ${it.payloadJson}"))
+                }
+                archived.forEach {
+                    add(SearchHit(it.recordId, it.collectionName, "اطلاعات بایگانی‌شده", "${it.collectionName} ${it.recordId} ${it.payloadJson}"))
+                }
+            }.filter { it.haystack.contains(q, ignoreCase = true) }.distinctBy { "${it.section}:${it.title}:${it.detail}" }.take(150)
+        }
+    }
+
+    Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "بازگشت") }
+            Column(Modifier.weight(1f)) {
+                Text("جست‌وجوی همه‌چیز", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("حساب‌ها، تراکنش‌ها، پیامک‌ها و اطلاعات پشتیبان", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            placeholder = { Text("نام، مبلغ، توضیح، دسته، شماره یا هر عبارت…") },
+            shape = RoundedCornerShape(16.dp)
+        )
+        Spacer(Modifier.height(10.dp))
+        if (query.isBlank()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("عبارت موردنظرت را جست‌وجو کن.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else if (hits.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("نتیجه‌ای پیدا نشد.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            Text("${hits.size} نتیجه", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp)) {
+                items(hits) { hit ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(hit.title, fontWeight = FontWeight.SemiBold)
+                            Text(hit.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(hit.section, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
