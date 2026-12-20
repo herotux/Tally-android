@@ -24,10 +24,10 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.DirectionsBus
 import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.FloatingActionButton
@@ -72,14 +72,14 @@ private val quickExpenseCategories = listOf(
     QuickCategory("حمل‌ونقل", Icons.Outlined.DirectionsBus, Color(0xFFB58BFF)),
     QuickCategory("سلامت", Icons.Outlined.LocalHospital, Color(0xFFFF7185)),
     QuickCategory("تفریح", Icons.Outlined.Movie, Color(0xFFFFC857)),
-    QuickCategory("قبوض", Icons.Outlined.ReceiptLong, Color(0xFF45B8AC)),
+    QuickCategory("قبوض", Icons.AutoMirrored.Outlined.ReceiptLong, Color(0xFF45B8AC)),
     QuickCategory("خرید", Icons.Outlined.ShoppingBag, Color(0xFF70B7F5)),
     QuickCategory("سایر", Icons.Outlined.MoreHoriz, Color(0xFFB0B7C3))
 )
 
 private val quickActions = listOf(
     QuickAction("هزینه", "expense", Icons.Outlined.AttachMoney, Color(0xFFFFA33D)),
-    QuickAction("درآمد", "income", Icons.Outlined.TrendingUp, Color(0xFF45B8AC)),
+    QuickAction("درآمد", "income", Icons.AutoMirrored.Outlined.TrendingUp, Color(0xFF45B8AC)),
     QuickAction("یادآور", "reminder", Icons.Outlined.Notifications, Color(0xFFB58BFF)),
     QuickAction("کار", "task", Icons.Outlined.WorkOutline, Color(0xFF65B6E8)),
     QuickAction("انتقال", "transfer", Icons.Outlined.SwapHoriz, Color(0xFF72A7FF))
