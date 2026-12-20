@@ -24,7 +24,9 @@ class IncomingSmsReceiver : BroadcastReceiver() {
                     val sender = parts.first().displayOriginatingAddress.orEmpty()
                     val body = parts.joinToString(separator = "") { it.messageBody.orEmpty() }
                     val receivedAt = parts.minOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
-                    if (body.isNotBlank()) {
+                    val transactionHints = listOf("برداشت", "واریز", "خرید", "مانده", "کارت", "حساب", "انتقال", "تراکنش", "مبلغ")
+                    val looksLikeTransaction = transactionHints.any { body.contains(it, ignoreCase = true) }
+                    if (body.isNotBlank() && looksLikeTransaction) {
                         DatabaseProvider.get(context).smsInbox().insert(
                             SmsInboxEntity(
                                 id = "$sender:$receivedAt:" + UUID.randomUUID().toString(),
