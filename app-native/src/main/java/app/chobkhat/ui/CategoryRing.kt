@@ -1,6 +1,5 @@
 package app.chobkhat.ui
 
-import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,12 +44,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.graphics.toArgb
-import com.github.mikephil.charting.charts.PieChart
-import com.github.mikephil.charting.data.PieData
-import com.github.mikephil.charting.data.PieDataSet
-import com.github.mikephil.charting.data.PieEntry
 import app.chobkhat.core.format.formatAmount
 import kotlin.math.PI
 import kotlin.math.cos
@@ -96,7 +90,7 @@ private data class RingSlice(
     val startFraction: Double,
     val tileAngle: Double
 )
-private data class RingLeader(val start: Offset, val end: Offset, val color: Color)
+private data class RingLeader(val start: Offset, val end: Offset, val color: Color, val angularError: Double)
 
 private const val TAU = 2.0 * PI
 private const val DONUT_GAP = 0.64
@@ -158,34 +152,47 @@ private fun segmentsCross(a: Offset, b: Offset, c: Offset, d: Offset): Boolean {
  * Port of Tally's 360-step rotation search. Slices are assigned in tile order; the selected
  * rotation minimizes the distance between each slice and its tile while heavily penalizing crossings.
  */
-private fun chooseRingRotation(slices: List<RingSlice>, layout: RingLayout): Double {
+private fun chooseRingRotation(slices: List<RingSlice>, layout: RingLayout, iconSize: Float): Double {
     if (slices.isEmpty()) return 0.0
     var bestRotation = 0.0
     var bestCost = Double.POSITIVE_INFINITY
-    val startRadius = layout.donutSize / 2.0 * 0.80
-    val endRadius = layout.tileRadius - 36.0
+    val startRadius = layout.donutSize * 0.40
     for (step in 0 until 360) {
         val rotation = step / 360.0
-        val leaders = slices.map { slice ->
-            val angle = nearestInSlice(slice.tileAngle, slice.startFraction + rotation, slice.sweepFraction)
+        val leaders = slices.mapNotNull { slice ->
+            val angle = nearestInSlice(
+                slice.tileAngle,
+                slice.startFraction + rotation,
+                max(0.001, slice.sweepFraction - 0.002)
+            )
             val radians = angle * TAU - PI / 2.0
             val start = Offset(
                 layout.centerX + startRadius.toFloat() * cos(radians).toFloat(),
                 layout.centerY + startRadius.toFloat() * sin(radians).toFloat()
             )
-            val tileRadians = slice.tileAngle * TAU - PI / 2.0
+            val slot = layout.slots.getOrNull(slice.categoryIndex) ?: return@mapNotNull null
+            val iconCenter = Offset(
+                slot.centerX,
+                slot.centerY - layout.tileSize / 2f + 4f + iconSize / 2f
+            )
+            val dx = iconCenter.x - start.x
+            val dy = iconCenter.y - start.y
+            val length = hypot(dx, dy).coerceAtLeast(1f)
             val end = Offset(
-                layout.centerX + endRadius.toFloat() * cos(tileRadians).toFloat(),
-                layout.centerY + endRadius.toFloat() * sin(tileRadians).toFloat()
+                iconCenter.x - dx / length * (iconSize / 2f + 3f),
+                iconCenter.y - dy / length * (iconSize / 2f + 3f)
             )
             Triple(start, end, circularDistance(angle, slice.tileAngle))
         }
+        // Score the same endpoints that are actually drawn, rather than idealized radial endpoints.
         var cost = leaders.sumOf { it.third * it.third }
         for (first in leaders.indices) {
             for (second in first + 1 until leaders.size) {
-                if (segmentsCross(leaders[first].first, leaders[first].second, leaders[second].first, leaders[second].second)) {
-                    cost += 10.0
-                }
+                if (segmentsCross(
+                        leaders[first].first, leaders[first].second,
+                        leaders[second].first, leaders[second].second
+                    )
+                ) cost += 10.0
             }
         }
         if (cost < bestCost - 1e-12) {
@@ -240,7 +247,7 @@ private fun buildRingLeaders(
             )
         }
         if (hypot(end.x - start.x, end.y - start.y) < 4f) null
-        else RingLeader(start, end, categoryColor)
+        else RingLeader(start, end, categoryColor, circularDistance(angle, slice.tileAngle))
     }
 }
 
@@ -326,7 +333,7 @@ fun CategoryRing(
                     }
                 }
             }
-            val rotation = remember(slices, layout) { chooseRingRotation(slices, layout) }
+            val rotation = remember(slices, layout, iconSize) { chooseRingRotation(slices, layout, iconSize) }
             val leaders = remember(slices, layout, rotation, iconSize, categories) {
                 buildRingLeaders(slices, layout, rotation, iconSize, categories)
             }
@@ -357,82 +364,44 @@ fun CategoryRing(
                     }
                 }
 
-                AndroidView(
+                Canvas(
                     modifier = Modifier
                         .size((layout.donutSize * 0.80f).dp)
-                        .align(Alignment.Center),
-                    factory = { context ->
-                        PieChart(context).apply {
-                            setBackgroundColor(AndroidColor.TRANSPARENT)
-                            description.isEnabled = false
-                            legend.isEnabled = false
-                            setDrawEntryLabels(false)
-                            setDrawCenterText(false)
-                            setDrawHoleEnabled(true)
-                            setHoleColor(AndroidColor.TRANSPARENT)
-                            holeRadius = 85f
-                            setTransparentCircleRadius(0f)
-                            setDrawSlicesUnderHole(false)
-                            setRotationEnabled(false)
-                            setHighlightPerTapEnabled(false)
-                            setTouchEnabled(false)
-                            setUsePercentValues(false)
-                            setMinOffset(0f)
-                            setExtraOffsets(0f, 0f, 0f, 0f)
-                            setNoDataText("")
-                        }
-                    },
-                    update = { chart ->
-                        // Imported backups can contain amounts spanning almost the full Long range.
-                        // Scale relative to the largest slice and keep every MPAndroidChart value
-                        // finite and strictly positive (Float underflow can otherwise create zero slices).
-                        try {
-                            val maxAmount = slices.maxOfOrNull { it.amount }
-                                ?.toDouble()
-                                ?.takeIf { it.isFinite() && it > 0.0 }
-                                ?: 1.0
-                            val entries = if (slices.isEmpty()) {
-                                listOf(PieEntry(1f, ""))
-                            } else {
-                                slices.mapNotNull { slice ->
-                                    val category = categories.getOrNull(slice.categoryIndex)
-                                        ?: return@mapNotNull null
-                                    val amount = slice.amount.toDouble()
-                                    if (!amount.isFinite() || amount <= 0.0) {
-                                        null
-                                    } else {
-                                        val ratio = (amount / maxAmount)
-                                            .takeIf { it.isFinite() && it > 0.0 }
-                                            ?: 0.000001
-                                        PieEntry(ratio.toFloat().coerceIn(0.000001f, 1f), category.title)
-                                    }
-                                }.ifEmpty { listOf(PieEntry(1f, "")) }
-                            }
-                            val colors = if (slices.isEmpty() || entries.size != slices.size) {
-                                listOf(emptyRingColor)
-                            } else {
-                                slices.mapNotNull { categories.getOrNull(it.categoryIndex)?.color?.toArgb() }
-                                    .ifEmpty { listOf(emptyRingColor) }
-                            }
-                            val dataSet = PieDataSet(entries, "").apply {
-                                setColors(colors)
-                                sliceSpace = 0f
-                                selectionShift = 0f
-                                setDrawValues(false)
-                            }
-                            chart.data = PieData(dataSet)
-                            chart.rotationAngle = ((270.0 + rotation * 360.0) % 360.0).toFloat()
-                                .takeIf { it.isFinite() } ?: 270f
-                            chart.notifyDataSetChanged()
-                            chart.invalidate()
-                        } catch (error: RuntimeException) {
-                            // A malformed imported category must never take down the home screen.
-                            android.util.Log.e("CategoryRing", "Unable to render imported category data", error)
-                            runCatching { chart.clear() }
-                            runCatching { chart.invalidate() }
+                        .align(Alignment.Center)
+                ) {
+                    val radius = size.minDimension / 2f
+                    val strokeWidth = radius * 0.30f
+                    val arcRadius = radius - strokeWidth / 2f
+                    val topLeft = Offset(
+                        (size.width - arcRadius * 2f) / 2f,
+                        (size.height - arcRadius * 2f) / 2f
+                    )
+                    val arcSize = androidx.compose.ui.geometry.Size(arcRadius * 2f, arcRadius * 2f)
+                    if (slices.isEmpty()) {
+                        drawArc(
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f),
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                        )
+                    } else {
+                        slices.forEach { slice ->
+                            val category = categories.getOrNull(slice.categoryIndex) ?: return@forEach
+                            drawArc(
+                                color = category.color,
+                                startAngle = ((slice.startFraction + rotation) * 360.0 - 90.0).toFloat(),
+                                sweepAngle = (slice.sweepFraction * 360.0).toFloat(),
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                            )
                         }
                     }
-                )
+                }
 
                 categories.forEachIndexed { index, category ->
                     val slot = layout.slots[index]
