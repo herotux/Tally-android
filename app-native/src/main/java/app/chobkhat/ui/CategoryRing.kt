@@ -1,6 +1,7 @@
 package app.chobkhat.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -281,7 +282,7 @@ fun CategoryRing(
                 val positioned = categories.indices.map { index ->
                     index to layout.slots[index].angle
                 }.toMap()
-                val positive = ringCategories.indices.mapNotNull { index ->
+                val positive = categories.indices.mapNotNull { index ->
                     val amount = categoryAmounts[categories[index].title] ?: 0L
                     if (amount > 0L && visibleTotal > 0L) {
                         Triple(index, amount, amount.toDouble() / visibleTotal.toDouble())
@@ -295,7 +296,7 @@ fun CategoryRing(
                 }
             }
             val rotation = remember(slices, layout) { chooseRingRotation(slices, layout) }
-            val leaders = remember(slices, layout, rotation, iconSize) {
+            val leaders = remember(slices, layout, rotation, iconSize, categories) {
                 buildRingLeaders(slices, layout, rotation, iconSize, categories)
             }
             val shareByIndex = remember(categoryAmounts, visibleTotal) {
@@ -331,8 +332,8 @@ fun CategoryRing(
                         .align(Alignment.Center)
                 ) {
                     val stroke = (layout.donutSize * 0.12f).dp.toPx()
-                    val inset = stroke / 2f
-                    val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+                    val inset = size.width * 0.10f
+                    val arcSize = androidx.compose.ui.geometry.Size(size.width * 0.80f, size.height * 0.80f)
                     drawArc(
                         color = trackColor,
                         startAngle = -90f,
@@ -367,6 +368,7 @@ fun CategoryRing(
                                 y = (slot.centerY - layout.tileSize / 2f).dp
                             )
                             .size(layout.tileSize.dp)
+                            .clickable { onCategorySelected(category.title) }
                             .semantics {
                                 contentDescription = "ثبت هزینه در دسته ${category.title}، سهم ${share} درصد"
                             },
@@ -374,7 +376,6 @@ fun CategoryRing(
                         verticalArrangement = Arrangement.Top
                     ) {
                         Surface(
-                            onClick = { onCategorySelected(category.title) },
                             modifier = Modifier.size(iconSize.dp),
                             shape = CircleShape,
                             color = category.color,
