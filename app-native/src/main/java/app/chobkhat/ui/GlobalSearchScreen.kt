@@ -24,7 +24,7 @@ private data class SearchHit(val title: String, val detail: String, val section:
 fun GlobalSearchScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
-    val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
+    val accounts by db.accounts().observeAll().collectAsState(initial = emptyList())
     val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
     val messages by db.smsInbox().observeAll().collectAsState(initial = emptyList())
     val operational by db.tallyBackup().observeAllOperationalRecords().collectAsState(initial = emptyList())
