@@ -216,7 +216,8 @@ private fun buildRingLeaders(
             layout.centerX + outerDonutRadius * cos(radians).toFloat(),
             layout.centerY + outerDonutRadius * sin(radians).toFloat()
         )
-        val slot = layout.slots[slice.categoryIndex]
+        val slot = layout.slots.getOrNull(slice.categoryIndex) ?: return@mapNotNull null
+        val categoryColor = categories.getOrNull(slice.categoryIndex)?.color ?: return@mapNotNull null
         val iconCenter = Offset(slot.centerX, slot.centerY - layout.tileSize / 2f + 4f + iconSize / 2f)
         val bottomY = slot.centerY + layout.tileSize / 2f - 2f
         val denominator = iconCenter.y - start.y
@@ -239,7 +240,7 @@ private fun buildRingLeaders(
             )
         }
         if (hypot(end.x - start.x, end.y - start.y) < 4f) null
-        else RingLeader(start, end, categories[slice.categoryIndex].color)
+        else RingLeader(start, end, categoryColor)
     }
 }
 
@@ -307,7 +308,9 @@ fun CategoryRing(
             modifier = Modifier.fillMaxWidth()
         ) {
             val width = maxWidth.value.coerceAtLeast(240f)
-            val layout = remember(width) { ringLayout(categories.size, width) }
+            // Category count can change after backup restore while the measured width stays the same.
+            // Include it in the remember keys so slot count always matches the current categories.
+            val layout = remember(width, categories.size) { ringLayout(categories.size, width) }
             val iconSize = min(layout.tileSize * 0.56f, 50f).coerceAtLeast(layout.tileSize * 0.42f)
             val labelSize = (layout.tileSize * 0.13f).coerceIn(9f, 12f)
             val slices = remember(categoryAmounts, layout) {
@@ -331,7 +334,7 @@ fun CategoryRing(
             val leaders = remember(slices, layout, rotation, iconSize, categories) {
                 buildRingLeaders(slices, layout, rotation, iconSize, categories)
             }
-            val shareByIndex = remember(categoryAmounts, visibleTotal) {
+            val shareByIndex = remember(categoryAmounts, visibleTotal, categories) {
                 categories.map { category ->
                     val amount = categoryAmounts[category.title] ?: 0L
                     if (visibleTotal > 0L && amount > 0L) {
