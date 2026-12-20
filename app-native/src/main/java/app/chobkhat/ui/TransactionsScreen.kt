@@ -1,0 +1,129 @@
+package app.chobkhat.ui
+
+import android.icu.text.SimpleDateFormat
+import android.icu.util.ULocale
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.chobkhat.core.format.formatAmount
+import app.chobkhat.data.local.DatabaseProvider
+import app.chobkhat.data.local.TransactionEntity
+import java.util.Date
+import kotlin.math.abs
+
+private enum class TransactionFilter(val label: String) {
+    ALL("همه"), INCOME("دریافت"), EXPENSE("پرداخت"), TRANSFER("جابجایی")
+}
+
+@Composable
+fun TransactionsScreen(modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val db = remember(context) { DatabaseProvider.get(context) }
+    val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
+    val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
+    var filter by rememberSaveable { mutableStateOf(TransactionFilter.ALL) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val visible = remember(transactions, accountNames, filter, query) {
+        transactions.filter { tx ->
+            val kind = tx.kind.lowercase()
+            val matchesType = when (filter) {
+                TransactionFilter.ALL -> true
+                TransactionFilter.INCOME -> tx.isIncome()
+                TransactionFilter.EXPENSE -> tx.isExpense()
+                TransactionFilter.TRANSFER -> kind.contains("transfer") || kind.contains("جابجایی")
+            }
+            val text = listOf(tx.title, tx.kind, accountNames[tx.accountId].orEmpty(), tx.payloadJson).joinToString(" ")
+            matchesType && (query.isBlank() || text.contains(query.trim(), ignoreCase = true))
+        }
+    }
+    Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Text("تراکنش‌ها", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("${transactions.size} تراکنش ثبت‌شده", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            placeholder = { Text("جست‌وجو در تراکنش‌ها") },
+            shape = RoundedCornerShape(14.dp)
+        )
+        Spacer(Modifier.height(10.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            TransactionFilter.values().forEachIndexed { index, item ->
+                SegmentedButton(
+                    selected = filter == item,
+                    onClick = { filter = item },
+                    shape = SegmentedButtonDefaults.itemShape(index, TransactionFilter.values().size)
+                ) { Text(item.label, style = MaterialTheme.typography.labelSmall) }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        if (visible.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(if (transactions.isEmpty()) "هنوز تراکنشی ثبت نشده است." else "تراکنشی با این مشخصات پیدا نشد.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                items(visible, key = { it.id }) { tx ->
+                    val income = tx.isIncome()
+                    val transfer = tx.kind.equals("transfer", true) || tx.kind.contains("جابجایی")
+                    val color = when { income -> MaterialTheme.colorScheme.primary; tx.isExpense() -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.tertiary }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(15.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(Modifier.size(42.dp), shape = RoundedCornerShape(12.dp), color = color.copy(alpha = .12f)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(when { transfer -> Icons.Outlined.SwapHoriz; income -> Icons.Outlined.ArrowDownward; else -> Icons.Outlined.ArrowUpward },
+                                        contentDescription = null, tint = color)
+                                }
+                            }
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(tx.title.ifBlank { if (transfer) "جابجایی" else "بدون عنوان" }, fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1)
+                                Text(
+                                    "${accountNames[tx.accountId] ?: "حساب حذف‌شده"}  •  " +
+                                        SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(tx.occurredAtEpochMillis)),
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text((if (income) "+ " else if (tx.isExpense()) "− " else "") + formatAmount(abs(tx.amountMinor)),
+                                    color = color, fontWeight = FontWeight.Bold)
+                                Text(if (income) "دریافت" else if (tx.isExpense()) "پرداخت" else "جابجایی",
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun TransactionEntity.isIncome(): Boolean {
+    val value = kind.lowercase()
+    return value == "income" || value.contains("درآمد") || value.contains("دریافت")
+}
+private fun TransactionEntity.isExpense(): Boolean {
+    val value = kind.lowercase()
+    return value == "expense" || value.contains("هزینه") || value.contains("پرداخت")
+}
