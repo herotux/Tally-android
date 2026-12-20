@@ -29,6 +29,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY occurredAtEpochMillis DESC LIMIT :limit")
     fun observeRecent(limit: Int = 20): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions ORDER BY occurredAtEpochMillis DESC")
+    fun observeAll(): Flow<List<TransactionEntity>>
+
     @Query("""
         SELECT transactions.* FROM transactions
         INNER JOIN accounts ON accounts.id = transactions.accountId
@@ -62,6 +65,9 @@ interface TransactionDao {
 interface SmsInboxDao {
     @Query("SELECT * FROM sms_inbox WHERE reviewed = 0 ORDER BY receivedAt DESC")
     fun observeUnreviewed(): Flow<List<SmsInboxEntity>>
+
+    @Query("SELECT * FROM sms_inbox ORDER BY receivedAt DESC")
+    fun observeAll(): Flow<List<SmsInboxEntity>>
 
     @Query("SELECT * FROM sms_inbox WHERE reviewed = 0 AND accountId = :accountId ORDER BY receivedAt DESC")
     fun observeUnreviewedForAccount(accountId: String): Flow<List<SmsInboxEntity>>
@@ -128,6 +134,12 @@ interface TallyBackupDao {
 
     @Query("SELECT * FROM tally_operational_records WHERE collectionName = :collectionName ORDER BY dateValue, recordId")
     suspend fun getOperationalRecords(collectionName: String): List<TallyOperationalRecordEntity>
+
+    @Query("SELECT * FROM tally_operational_records ORDER BY collectionName, dateValue DESC")
+    fun observeAllOperationalRecords(): Flow<List<TallyOperationalRecordEntity>>
+
+    @Query("SELECT * FROM tally_backup_records ORDER BY collectionName, recordId")
+    fun observeAllBackupRecords(): Flow<List<TallyBackupRecordEntity>>
 
     @Query("SELECT COUNT(*) FROM tally_operational_records WHERE collectionName = :collectionName")
     suspend fun countOperationalRecords(collectionName: String): Int
