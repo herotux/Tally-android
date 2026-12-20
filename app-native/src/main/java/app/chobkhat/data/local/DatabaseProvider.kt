@@ -21,6 +21,42 @@ object DatabaseProvider {
         }
     }
 
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE sms_inbox ADD COLUMN accountId TEXT")
+            db.execSQL("ALTER TABLE sms_inbox ADD COLUMN source TEXT NOT NULL DEFAULT 'sms'")
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS account_sms_senders (
+                    accountId TEXT NOT NULL,
+                    sender TEXT NOT NULL,
+                    enabled INTEGER NOT NULL,
+                    addedAt INTEGER NOT NULL,
+                    PRIMARY KEY(accountId, sender)
+                )
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS tally_backup_archive (
+                    id INTEGER NOT NULL PRIMARY KEY,
+                    rawJson TEXT NOT NULL,
+                    formatVersion INTEGER NOT NULL,
+                    importedAt INTEGER NOT NULL,
+                    accountCount INTEGER NOT NULL,
+                    transactionCount INTEGER NOT NULL,
+                    loanCount INTEGER NOT NULL,
+                    assetCount INTEGER NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS tally_backup_records (
+                    collectionName TEXT NOT NULL,
+                    recordId TEXT NOT NULL,
+                    payloadJson TEXT NOT NULL,
+                    PRIMARY KEY(collectionName, recordId)
+                )
+            """.trimIndent())
+        }
+    }
+
     @Volatile
     private var instance: ChobKhatDatabase? = null
 
@@ -30,6 +66,6 @@ object DatabaseProvider {
                 context.applicationContext,
                 ChobKhatDatabase::class.java,
                 "chobkhat.db"
-            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
         }
 }
