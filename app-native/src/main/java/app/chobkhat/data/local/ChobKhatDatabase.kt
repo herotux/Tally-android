@@ -10,9 +10,10 @@ import androidx.room.RoomDatabase
         SmsInboxEntity::class,
         AccountSmsSenderEntity::class,
         TallyBackupArchiveEntity::class,
-        TallyBackupRecordEntity::class
+        TallyBackupRecordEntity::class,
+        TallyOperationalRecordEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class ChobKhatDatabase : RoomDatabase() {
