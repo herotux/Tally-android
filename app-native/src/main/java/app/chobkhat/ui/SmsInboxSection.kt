@@ -19,17 +19,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.chobkhat.data.local.DatabaseProvider
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.launch
 
 @Composable
 fun SmsInboxSection(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
+    val scope = rememberCoroutineScope()
     val messages by db.smsInbox().observeUnreviewed().collectAsState(initial = emptyList())
     val hasPermission = context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -66,7 +69,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                         }
                         Text(message.body, style = MaterialTheme.typography.bodyMedium)
                         OutlinedButton(onClick = {
-                            kotlinx.coroutines.MainScope().launch { db.smsInbox().markReviewed(message.id) }
+                            scope.launch { db.smsInbox().markReviewed(message.id) }
                         }) { Text("علامت‌گذاری به‌عنوان بررسی‌شده") }
                     }
                 }
