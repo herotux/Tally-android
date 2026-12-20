@@ -409,7 +409,7 @@ fun CategoryRing(
                                     }
                                 }.ifEmpty { listOf(PieEntry(1f, "")) }
                             }
-                            val colors = if (slices.isEmpty() || entries.size == 1 && entries[0].label.isEmpty()) {
+                            val colors = if (slices.isEmpty() || entries.size != slices.size) {
                                 listOf(emptyRingColor)
                             } else {
                                 slices.mapNotNull { categories.getOrNull(it.categoryIndex)?.color?.toArgb() }
