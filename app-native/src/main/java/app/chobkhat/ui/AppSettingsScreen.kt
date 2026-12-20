@@ -41,6 +41,7 @@ import kotlinx.coroutines.withContext
 fun AppSettingsScreen(
     onBack: () -> Unit,
     onChartSettingsClick: () -> Unit,
+    onHomeLayoutClick: () -> Unit,
     onRestoreFinished: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -81,6 +82,8 @@ fun AppSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
+            "چیدمان صفحه خانه", "انتخاب بخش‌های نمایشی و جابه‌جایی ترتیب کارت‌ها", onClick = onHomeLayoutClick)
         SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
             "تنظیمات نمودار", "نحوه نمایش مبلغ در مرکز نمودار خانه", onClick = onChartSettingsClick)
         SettingsEntry({ Icon(Icons.Outlined.Palette, contentDescription = null) },
