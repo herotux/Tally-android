@@ -162,7 +162,7 @@ private fun chooseRingRotation(slices: List<RingSlice>, layout: RingLayout): Dou
     if (slices.isEmpty()) return 0.0
     var bestRotation = 0.0
     var bestCost = Double.POSITIVE_INFINITY
-    val startRadius = layout.donutSize / 2.0 * 0.92
+    val startRadius = layout.donutSize / 2.0 * 0.80
     val endRadius = layout.tileRadius - 36.0
     for (step in 0 until 360) {
         val rotation = step / 360.0
@@ -204,7 +204,7 @@ private fun buildRingLeaders(
     iconSize: Float,
     categories: List<RingCategory>
 ): List<RingLeader> {
-    val outerDonutRadius = layout.donutSize / 2f * 0.92f
+    val outerDonutRadius = layout.donutSize / 2f * 0.80f
     return slices.mapNotNull { slice ->
         val angle = nearestInSlice(
             slice.tileAngle,
@@ -384,14 +384,22 @@ fun CategoryRing(
                     },
                     update = { chart ->
                         val maxAmount = slices.maxOfOrNull { it.amount }?.toDouble()?.coerceAtLeast(1.0) ?: 1.0
-                        val entries = slices.map { slice ->
-                            PieEntry(
-                                (slice.amount.toDouble() / maxAmount).toFloat(),
-                                categories[slice.categoryIndex].title
-                            )
+                        val entries = if (slices.isEmpty()) {
+                            listOf(PieEntry(1f, ""))
+                        } else {
+                            slices.map { slice ->
+                                PieEntry(
+                                    (slice.amount.toDouble() / maxAmount).toFloat(),
+                                    categories[slice.categoryIndex].title
+                                )
+                            }
                         }
                         val dataSet = PieDataSet(entries, "").apply {
-                            colors = slices.map { categories[it.categoryIndex].color.toArgb() }
+                            colors = if (slices.isEmpty()) {
+                                listOf(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f).toArgb())
+                            } else {
+                                slices.map { categories[it.categoryIndex].color.toArgb() }
+                            }
                             sliceSpace = 0f
                             selectionShift = 0f
                             setDrawValues(false)
