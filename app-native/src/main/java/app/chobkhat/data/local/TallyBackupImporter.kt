@@ -78,7 +78,8 @@ object TallyBackupImporter {
             ) to opening
         }
 
-        val balances = accountRows.associate { it.first.id to it.second }.toMutableMap()
+        val openingBalances = accountRows.associate { it.first.id to it.second }
+        val movements = mutableListOf<TallyBalanceMovement>()
         val usedTransactionIds = mutableSetOf<String>()
         val transactions = mutableListOf<TransactionEntity>()
         for (i in 0 until txnArray.length()) {
@@ -102,24 +103,16 @@ object TallyBackupImporter {
                 payloadJson = item.toString()
             )
 
-            // Match Tally's applyEntry() balance rules, including both sides of transfers.
-            when (kind) {
-                "expense" -> balances[accountId] = (balances[accountId] ?: 0L) - amount
-                "income", "adjust" -> balances[accountId] = (balances[accountId] ?: 0L) + amount
-                "transfer" -> {
-                    balances[accountId] = (balances[accountId] ?: 0L) - amount
-                    val destination = accountIdMap[item.optString("to")]
-                    if (destination != null) {
-                        val received = decimal(item.opt("toAmount"))?.longExactOrNull() ?: amount
-                        balances[destination] = (balances[destination] ?: 0L) + received
-                    }
-                }
-                "loan" -> {
-                    val delta = if (item.optString("dir") == "in") amount else -amount
-                    balances[accountId] = (balances[accountId] ?: 0L) + delta
-                }
-            }
+            movements += TallyBalanceMovement(
+                accountId = accountId,
+                kind = kind,
+                amount = amount,
+                direction = item.optString("dir"),
+                destinationAccountId = accountIdMap[item.optString("to")],
+                destinationAmount = decimal(item.opt("toAmount"))?.longExactOrNull()
+            )
         }
+        val balances = TallyBalanceCalculator.calculate(openingBalances, movements)
         val accounts = accountRows.map { (account, _) ->
             account.copy(balanceMinor = balances[account.id] ?: account.balanceMinor)
         }
