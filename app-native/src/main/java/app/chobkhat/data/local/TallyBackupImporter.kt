@@ -55,99 +55,133 @@ object TallyBackupImporter {
         val report = inspect(cleanJson)
         val accountArray = root.optJSONArray("accounts") ?: JSONArray()
         val txnArray = root.optJSONArray("txns") ?: JSONArray()
-        val accountIds = mutableSetOf<String>()
-        val accounts = buildList {
-            for (i in 0 until accountArray.length()) {
-                val item = accountArray.optJSONObject(i) ?: continue
-                val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
-                val uniqueId = uniqueId(id, accountIds)
-                add(
-                    AccountEntity(
-                        id = uniqueId,
-                        name = item.optString("name").ifBlank { "حساب واردشده" },
-                        balanceMinor = item.optString("opening").toLongOrNull()
-                            ?: item.optDouble("opening", 0.0).toLong(),
-                        currencyCode = item.optString("currency").uppercase(Locale.ROOT).ifBlank { "IRR" },
-                        archived = item.optBoolean("archived", false),
-                        payloadJson = item.toString()
-                    )
-                )
-            }
+
+        // The first occurrence keeps its Tally id, matching migrate() in the original app.
+        // Later duplicate account rows get unique local ids but references continue to target
+        // the first row, as they do in the original notebook's id lookup.
+        val usedAccountIds = mutableSetOf<String>()
+        val accountIdMap = linkedMapOf<String, String>()
+        val accountRows = mutableListOf<Pair<AccountEntity, Long>>()
+        for (i in 0 until accountArray.length()) {
+            val item = accountArray.optJSONObject(i) ?: continue
+            val originalId = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+            val localId = uniqueId(originalId, usedAccountIds)
+            accountIdMap.putIfAbsent(originalId, localId)
+            val opening = decimal(item.opt("opening"))?.longExactOrNull() ?: 0L
+            accountRows += AccountEntity(
+                id = localId,
+                name = item.optString("name").ifBlank { "حساب واردشده" },
+                balanceMinor = opening,
+                currencyCode = item.optString("currency").uppercase(Locale.ROOT).ifBlank { "IRR" },
+                archived = item.optBoolean("archived", false),
+                payloadJson = item.toString()
+            ) to opening
         }
-        val transactionIds = mutableSetOf<String>()
-        val transactions = buildList {
-            for (i in 0 until txnArray.length()) {
-                val item = txnArray.optJSONObject(i) ?: continue
-                val originalId = item.optString("id").takeIf { it.isNotBlank() } ?: continue
-                val id = uniqueId(originalId, transactionIds)
-                val accountId = item.optString("account").takeIf { it in accountIds } ?: continue
-                val date = item.optString("date")
-                val timestamp = item.optLong("ts", 0L).takeIf { it > 0L } ?: parseDate(date) ?: continue
-                val amount = item.optString("amount").toBigDecimalOrNull()
-                    ?: BigDecimal.valueOf(item.optDouble("amount", 0.0))
-                val title = item.optString("note").ifBlank {
-                    item.optString("cat").ifBlank { item.optString("type").ifBlank { "تراکنش واردشده" } }
+
+        val balances = accountRows.associate { it.first.id to it.second }.toMutableMap()
+        val usedTransactionIds = mutableSetOf<String>()
+        val transactions = mutableListOf<TransactionEntity>()
+        for (i in 0 until txnArray.length()) {
+            val item = txnArray.optJSONObject(i) ?: continue
+            val originalId = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+            val accountId = accountIdMap[item.optString("account")] ?: continue
+            val amount = decimal(item.opt("amount"))?.longExactOrNull() ?: continue
+            val timestamp = item.optLong("ts", 0L).takeIf { it > 0L }
+                ?: parseDate(item.optString("date")) ?: continue
+            val kind = item.optString("type").lowercase(Locale.ROOT)
+            val title = item.optString("note").ifBlank {
+                item.optString("cat").ifBlank { item.optString("type").ifBlank { "تراکنش واردشده" } }
+            }
+            transactions += TransactionEntity(
+                id = uniqueId(originalId, usedTransactionIds),
+                accountId = accountId,
+                title = title,
+                amountMinor = amount,
+                occurredAtEpochMillis = timestamp,
+                kind = kind,
+                payloadJson = item.toString()
+            )
+
+            // Match Tally's applyEntry() balance rules, including both sides of transfers.
+            when (kind) {
+                "expense" -> balances[accountId] = (balances[accountId] ?: 0L) - amount
+                "income", "adjust" -> balances[accountId] = (balances[accountId] ?: 0L) + amount
+                "transfer" -> {
+                    balances[accountId] = (balances[accountId] ?: 0L) - amount
+                    val destination = accountIdMap[item.optString("to")]
+                    if (destination != null) {
+                        val received = decimal(item.opt("toAmount"))?.longExactOrNull() ?: amount
+                        balances[destination] = (balances[destination] ?: 0L) + received
+                    }
                 }
-                add(
-                    TransactionEntity(
-                        id = id,
-                        accountId = accountId,
-                        title = title,
-                        amountMinor = amount.toLong(),
-                        occurredAtEpochMillis = timestamp,
-                        kind = item.optString("type", "expense"),
-                        payloadJson = item.toString()
-                    )
-                )
+                "loan" -> {
+                    val delta = if (item.optString("dir") == "in") amount else -amount
+                    balances[accountId] = (balances[accountId] ?: 0L) + delta
+                }
             }
         }
-        // Keep every Tally collection row verbatim, including fields this native release does not
-        // understand yet. The normalized account/transaction rows are projections; these records
-        // are the lossless source for future feature migrations and re-export.
-        val records = mutableListOf<TallyBackupRecordEntity>()
+        val accounts = accountRows.map { (account, _) ->
+            account.copy(balanceMinor = balances[account.id] ?: account.balanceMinor)
+        }
+
+        val rawRecords = mutableListOf<TallyBackupRecordEntity>()
+        val operationalRecords = mutableListOf<TallyOperationalRecordEntity>()
         val usedRecordIds = mutableMapOf<String, MutableSet<String>>()
         val keys = root.keys()
         while (keys.hasNext()) {
             val collection = keys.next()
             val value = root.opt(collection) ?: continue
             when (value) {
-                is JSONArray -> {
-                    for (i in 0 until value.length()) {
-                        val row = value.opt(i) ?: continue
-                        val obj = row as? JSONObject
-                        val baseId = obj?.optString("id")?.takeIf { it.isNotBlank() } ?: i.toString()
-                        val used = usedRecordIds.getOrPut(collection) { mutableSetOf() }
-                        var recordId = baseId
-                        var suffix = 1
-                        while (!used.add(recordId)) {
-                            recordId = "$baseId#$suffix"
-                            suffix++
-                        }
-                        records += TallyBackupRecordEntity(collection, recordId, row.toString())
+                is JSONArray -> for (i in 0 until value.length()) {
+                    val row = value.opt(i) ?: continue
+                    val obj = row as? JSONObject
+                    val originalId = obj?.optString("id")?.takeIf { it.isNotBlank() } ?: i.toString()
+                    val recordId = uniqueId(originalId, usedRecordIds.getOrPut(collection) { mutableSetOf() })
+                    val payload = row.toString()
+                    rawRecords += TallyBackupRecordEntity(collection, recordId, payload)
+                    if (obj != null && collection !in setOf("accounts", "txns")) {
+                        operationalRecords += obj.toOperationalRecord(collection, recordId, payload)
                     }
                 }
                 is JSONObject -> {
-                    val used = usedRecordIds.getOrPut(collection) { mutableSetOf() }
-                    var recordId = collection
-                    var suffix = 1
-                    while (!used.add(recordId)) {
-                        recordId = "$collection#$suffix"
-                        suffix++
+                    val recordId = uniqueId(collection, usedRecordIds.getOrPut(collection) { mutableSetOf() })
+                    rawRecords += TallyBackupRecordEntity(collection, recordId, value.toString())
+                    if (collection == "settings") {
+                        operationalRecords += TallyOperationalRecordEntity(
+                            collectionName = collection,
+                            recordId = recordId,
+                            title = "تنظیمات",
+                            kind = "",
+                            status = "",
+                            amount = null,
+                            dateValue = "",
+                            accountId = "",
+                            person = "",
+                            groupId = "",
+                            part = null,
+                            parts = null,
+                            direction = "",
+                            currency = "",
+                            payloadJson = value.toString()
+                        )
                     }
-                    records += TallyBackupRecordEntity(collection, recordId, value.toString())
                 }
             }
         }
 
+        // Validate and build everything before the transaction. Any failure inside the transaction
+        // rolls back the previous notebook rather than leaving a half-restored database.
         db.withTransaction {
             db.accounts().deleteAll()
             db.transactions().deleteAll()
             db.accountSmsSenders().deleteAll()
             db.smsInbox().deleteAll()
             db.tallyBackup().clearRecords()
+            db.tallyBackup().clearOperationalRecords()
             db.accounts().insertAll(accounts)
             db.transactions().insertAll(transactions)
-            db.tallyBackup().saveRecords(records)
+            db.tallyBackup().saveRecords(rawRecords)
+            db.tallyBackup().saveOperationalRecords(operationalRecords)
             db.tallyBackup().saveArchive(
                 TallyBackupArchiveEntity(
                     rawJson = cleanJson,
@@ -161,6 +195,60 @@ object TallyBackupImporter {
             )
         }
         return report.copy(accounts = accounts.size, transactions = transactions.size)
+    }
+
+    private fun JSONObject.toOperationalRecord(
+        collection: String,
+        recordId: String,
+        payload: String
+    ) = TallyOperationalRecordEntity(
+        collectionName = collection,
+        recordId = recordId,
+        title = firstText("title", "name", "note", "person"),
+        kind = firstText("kind", "type"),
+        status = firstText("status"),
+        amount = firstAmount("amount", "value", "target"),
+        dateValue = firstText("due", "date", "createdAt", "updatedAt", "time"),
+        accountId = firstText("account"),
+        person = firstText("person"),
+        groupId = firstText("groupId"),
+        part = firstInt("part"),
+        parts = firstInt("parts", "targetPerWeek"),
+        direction = firstText("direction", "dir"),
+        currency = firstText("currency"),
+        payloadJson = payload
+    )
+
+    private fun JSONObject.firstText(vararg names: String): String =
+        names.firstNotNullOfOrNull { name ->
+            if (!has(name) || isNull(name)) null else opt(name)?.toString()?.takeIf { it.isNotBlank() }
+        } ?: ""
+
+    private fun JSONObject.firstAmount(vararg names: String): Long? =
+        names.firstNotNullOfOrNull { name ->
+            if (!has(name) || isNull(name)) null else decimal(opt(name))?.longExactOrNull()
+        }
+
+    private fun JSONObject.firstInt(vararg names: String): Int? =
+        names.firstNotNullOfOrNull { name ->
+            if (!has(name) || isNull(name)) null else opt(name)?.toString()?.toIntOrNull()
+        }
+
+    private fun decimal(value: Any?): BigDecimal? = try {
+        when (value) {
+            null, JSONObject.NULL -> null
+            is BigDecimal -> value
+            is Number, is String -> BigDecimal(value.toString())
+            else -> null
+        }
+    } catch (_: NumberFormatException) {
+        null
+    }
+
+    private fun BigDecimal.longExactOrNull(): Long? = try {
+        longValueExact()
+    } catch (_: ArithmeticException) {
+        null
     }
 
     private fun uniqueId(base: String, used: MutableSet<String>): String {
