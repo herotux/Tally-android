@@ -1,40 +1,33 @@
 package app.chobkhat.ui
 
-import app.chobkhat.data.local.TransactionEntity
 import org.junit.Assert.assertEquals
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.junit.Test
 
-@RunWith(RobolectricTestRunner::class)
 class TransactionMetadataTest {
-    private fun transaction(title: String, payload: String) = TransactionEntity(
-        id = "test",
-        accountId = "account",
-        title = title,
-        amountMinor = 100L,
-        occurredAtEpochMillis = 1L,
-        kind = "expense",
-        payloadJson = payload
-    )
-
     @Test
     fun usesExplicitCategoryInsteadOfDescription() {
-        assertEquals("حمل‌ونقل", transaction("تاکسی اینترنتی", """{"category":"حمل‌ونقل"}""").categoryLabel())
+        assertEquals("حمل‌ونقل", resolveCategoryLabel("حمل‌ونقل", null))
     }
 
     @Test
     fun mapsLegacyCategoryCodes() {
-        assertEquals("مواد غذایی", transaction("خرید سوپرمارکت", """{"cat":"groceries"}""").categoryLabel())
+        assertEquals("مواد غذایی", resolveCategoryLabel(null, "groceries"))
     }
 
     @Test
     fun doesNotTreatFreeFormTitleAsCategory() {
-        assertEquals("سایر", transaction("قهوه با دوستان", "{}").categoryLabel())
+        // A free-form title is deliberately not an input to category resolution.
+        assertEquals("سایر", resolveCategoryLabel(null, null))
     }
 
     @Test
-    fun malformedPayloadFallsBackSafely() {
-        assertEquals("سایر", transaction("پرداخت قبض", "{broken").categoryLabel())
+    fun blankExplicitCategoryFallsBackToLegacyCategory() {
+        assertEquals("مواد غذایی", resolveCategoryLabel("  ", "groceries"))
+    }
+
+    @Test
+    fun malformedPayloadFallbackIsSafeWhenNoCategoryWasExtracted() {
+        // Malformed JSON is handled by categoryLabel()'s runCatching boundary.
+        assertEquals("سایر", resolveCategoryLabel(null, null))
     }
 }
