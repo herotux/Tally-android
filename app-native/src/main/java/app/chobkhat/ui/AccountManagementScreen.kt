@@ -93,11 +93,12 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
         deviceSenders = latest.values.toList()
     }
 
-    val readPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val readPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val granted = grants[Manifest.permission.READ_SMS] == true && grants[Manifest.permission.RECEIVE_SMS] == true
         if (granted) {
             loadSenders()
             showSenderPicker = true
-        } else error = "برای دیدن شماره‌های فرستنده، اجازه خواندن پیامک لازم است."
+        } else error = "برای دریافت پیامک بانکی و دیدن شماره‌های فرستنده، هر دو اجازه لازم است."
     }
 
     Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -180,10 +181,14 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     Switch(checked = selectedSenders.any { it.enabled }, onCheckedChange = { enabled ->
                         scope.launch {
                             db.accountSmsSenders().setEnabled(account.id, enabled)
-                            if (enabled && selectedSenders.isEmpty()) {
-                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+                            if (enabled) {
+                                val canRead = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+                                val canReceive = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+                                if (!canRead || !canReceive) {
+                                    readPermission.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS))
+                                } else if (selectedSenders.isEmpty()) {
                                     loadSenders(); showSenderPicker = true
-                                } else readPermission.launch(Manifest.permission.READ_SMS)
+                                }
                             }
                         }
                     })
@@ -201,7 +206,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     OutlinedButton(onClick = {
                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
                             loadSenders(); showSenderPicker = true
-                        } else readPermission.launch(Manifest.permission.READ_SMS)
+                        } else readPermission.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS))
                     }) { Text("انتخاب از پیامک‌ها") }
                     OutlinedButton(onClick = {
                         scope.launch {
