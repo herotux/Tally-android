@@ -300,6 +300,7 @@ fun CategoryRing(
     }
     // Double accumulation avoids Long overflow when several imported categories approach Long.MAX_VALUE.
     val visibleTotal = categoryAmounts.values.sumOf { it.toDouble() }
+    val emptyRingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f).toArgb()
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(
@@ -395,11 +396,10 @@ fun CategoryRing(
                             }
                         }
                         val dataSet = PieDataSet(entries, "").apply {
-                            colors = if (slices.isEmpty()) {
-                                listOf(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f).toArgb())
-                            } else {
-                                slices.map { categories[it.categoryIndex].color.toArgb() }
-                            }
+                            setColors(
+                                if (slices.isEmpty()) listOf(emptyRingColor)
+                                else slices.map { categories[it.categoryIndex].color.toArgb() }
+                            )
                             sliceSpace = 0f
                             selectionShift = 0f
                             setDrawValues(false)
