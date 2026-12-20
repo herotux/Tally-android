@@ -1,5 +1,6 @@
 package app.chobkhat.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -30,7 +31,7 @@ data class SmsInboxEntity(
     val receivedAt: Long,
     val reviewed: Boolean = false,
     val accountId: String? = null,
-    val source: String = "sms"
+    @ColumnInfo(defaultValue = "'sms'") val source: String = "sms"
 )
 
 @Entity(tableName = "account_sms_senders", primaryKeys = ["accountId", "sender"])
