@@ -1,5 +1,6 @@
 package app.chobkhat.ui
 
+import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +44,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.toArgb
+import com.github.mikephil.charting.charts.PieChart
+import com.github.mikephil.charting.data.PieData
+import com.github.mikephil.charting.data.PieDataSet
+import com.github.mikephil.charting.data.PieEntry
 import app.chobkhat.core.format.formatAmount
 import kotlin.math.PI
 import kotlin.math.cos
@@ -94,6 +100,11 @@ private data class RingLeader(val start: Offset, val end: Offset, val color: Col
 
 private const val TAU = 2.0 * PI
 private const val DONUT_GAP = 0.64
+private const val MAX_CUSTOM_RING_CATEGORIES = 5
+
+/** Non-negative saturating addition keeps imported monetary totals from wrapping around. */
+private fun safeAddAmount(first: Long, second: Long): Long =
+    if (second > 0L && first > Long.MAX_VALUE - second) Long.MAX_VALUE else first + second
 
 /** Mirrors Tally's responsive ringLayout: category tiles and donut share one measured circle. */
 private fun ringLayout(count: Int, width: Float): RingLayout {
@@ -245,42 +256,50 @@ fun CategoryRing(
     modifier: Modifier = Modifier
 ) {
     val normalizedAmounts = remember(expenseAmounts) {
-        expenseAmounts.entries
-            .mapNotNull { (rawName, amount) ->
-                rawName.trim().takeIf { it.isNotEmpty() }?.let { it to amount.coerceAtLeast(0L) }
+        buildMap {
+            expenseAmounts.forEach { (rawName, rawAmount) ->
+                val name = rawName.trim()
+                if (name.isNotEmpty()) {
+                    val amount = rawAmount.coerceAtLeast(0L)
+                    put(name, safeAddAmount(get(name) ?: 0L, amount))
+                }
             }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, values) -> values.sum() }
+        }
     }
     val categories = remember(normalizedAmounts) {
         val customPalette = listOf(
             Color(0xFF5C9E91), Color(0xFFB58BC8), Color(0xFFD18A58),
             Color(0xFF6D9CC8), Color(0xFFB97886), Color(0xFF8C9B65)
         )
-        val known = ringCategories.mapNotNull { category ->
+        val knownNames = ringCategories.flatMap { listOf(it.title) + it.aliases }.toSet()
+        val customEntries = normalizedAmounts.entries
+            .filter { (name, amount) -> name !in knownNames && amount > 0L }
+            .sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
+        val known = ringCategories.dropLast(1).mapNotNull { category ->
             val amount = (listOf(category.title) + category.aliases)
                 .distinct()
-                .sumOf { normalizedAmounts[it] ?: 0L }
+                .fold(0L) { total, name -> safeAddAmount(total, normalizedAmounts[name] ?: 0L) }
             category.takeIf { amount > 0L }
         }
-        val knownNames = ringCategories.flatMap { listOf(it.title) + it.aliases }.toSet()
-        val custom = normalizedAmounts.keys
-            .filter { it !in knownNames && (normalizedAmounts[it] ?: 0L) > 0L }
-            .sortedWith(compareByDescending<String> { normalizedAmounts[it] ?: 0L }.thenBy { it })
-            .mapIndexed { index, name ->
-                RingCategory(name, Icons.Outlined.MoreHoriz, customPalette[index % customPalette.size])
-            }
-        (known + custom).ifEmpty { listOf(ringCategories.last()) }
+        val custom = customEntries.take(MAX_CUSTOM_RING_CATEGORIES).mapIndexed { index, entry ->
+            RingCategory(entry.key, Icons.Outlined.MoreHoriz, customPalette[index % customPalette.size])
+        }
+        // Keep the radial layout bounded. Less-used custom categories remain represented in "سایر".
+        val overflowNames = customEntries.drop(MAX_CUSTOM_RING_CATEGORIES).map { it.key }
+        val other = ringCategories.last().copy(aliases = overflowNames)
+        val hasOther = (normalizedAmounts[other.title] ?: 0L) > 0L || overflowNames.isNotEmpty()
+        (known + custom + if (hasOther) listOf(other) else emptyList())
+            .ifEmpty { listOf(ringCategories.last()) }
     }
     val categoryAmounts = remember(normalizedAmounts, categories) {
         categories.associate { category ->
-            (listOf(category.title) + category.aliases).distinct()
-                .sumOf { normalizedAmounts[it] ?: 0L }
-                .let { category.title to it }
+            val amount = (listOf(category.title) + category.aliases).distinct()
+                .fold(0L) { total, name -> safeAddAmount(total, normalizedAmounts[name] ?: 0L) }
+            category.title to amount
         }
     }
-    val visibleTotal = categoryAmounts.values.sum()
-    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)
+    // Double accumulation avoids Long overflow when several imported categories approach Long.MAX_VALUE.
+    val visibleTotal = categoryAmounts.values.sumOf { it.toDouble() }
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(
@@ -338,35 +357,51 @@ fun CategoryRing(
                     }
                 }
 
-                Canvas(
+                AndroidView(
                     modifier = Modifier
-                        .size(layout.donutSize.dp)
-                        .align(Alignment.Center)
-                ) {
-                    val stroke = (layout.donutSize * 0.12f).dp.toPx()
-                    val inset = size.width * 0.10f
-                    val arcSize = androidx.compose.ui.geometry.Size(size.width * 0.80f, size.height * 0.80f)
-                    drawArc(
-                        color = trackColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = Offset(inset, inset),
-                        size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Butt)
-                    )
-                    slices.forEach { slice ->
-                        drawArc(
-                            color = categories[slice.categoryIndex].color,
-                            startAngle = (-90.0 + (rotation + slice.startFraction) * 360.0).toFloat(),
-                            sweepAngle = (slice.sweepFraction * 360.0).toFloat(),
-                            useCenter = false,
-                            topLeft = Offset(inset, inset),
-                            size = arcSize,
-                            style = Stroke(width = stroke, cap = StrokeCap.Butt)
-                        )
+                        .size((layout.donutSize * 0.80f).dp)
+                        .align(Alignment.Center),
+                    factory = { context ->
+                        PieChart(context).apply {
+                            setBackgroundColor(AndroidColor.TRANSPARENT)
+                            description.isEnabled = false
+                            legend.isEnabled = false
+                            setDrawEntryLabels(false)
+                            setDrawCenterText(false)
+                            setDrawHoleEnabled(true)
+                            setHoleColor(AndroidColor.TRANSPARENT)
+                            holeRadius = 85f
+                            setTransparentCircleRadius(0f)
+                            setDrawSlicesUnderHole(false)
+                            setRotationEnabled(false)
+                            setHighlightPerTapEnabled(false)
+                            setTouchEnabled(false)
+                            setUsePercentValues(false)
+                            setMinOffset(0f)
+                            setExtraOffsets(0f, 0f, 0f, 0f)
+                            setNoDataText("")
+                        }
+                    },
+                    update = { chart ->
+                        val maxAmount = slices.maxOfOrNull { it.amount }?.toDouble()?.coerceAtLeast(1.0) ?: 1.0
+                        val entries = slices.map { slice ->
+                            PieEntry(
+                                (slice.amount.toDouble() / maxAmount).toFloat(),
+                                categories[slice.categoryIndex].title
+                            )
+                        }
+                        val dataSet = PieDataSet(entries, "").apply {
+                            colors = slices.map { categories[it.categoryIndex].color.toArgb() }
+                            sliceSpace = 0f
+                            selectionShift = 0f
+                            setDrawValues(false)
+                        }
+                        chart.data = PieData(dataSet)
+                        chart.rotationAngle = (270.0 + rotation * 360.0).toFloat() % 360f
+                        chart.notifyDataSetChanged()
+                        chart.invalidate()
                     }
-                }
+                )
 
                 categories.forEachIndexed { index, category ->
                     val slot = layout.slots[index]
