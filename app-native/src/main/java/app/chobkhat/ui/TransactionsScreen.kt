@@ -46,7 +46,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                 TransactionFilter.EXPENSE -> tx.isExpense()
                 TransactionFilter.TRANSFER -> kind.contains("transfer") || kind.contains("جابجایی")
             }
-            val text = listOf(tx.title, tx.kind, accountNames[tx.accountId].orEmpty(), tx.payloadJson).joinToString(" ")
+            val text = listOf(tx.title, tx.kind, tx.categoryLabel(), tx.amountMinor.toString(), formatAmount(tx.amountMinor), accountNames[tx.accountId].orEmpty(), tx.payloadJson).joinToString(" ")
             matchesType && (query.isBlank() || text.contains(query.trim(), ignoreCase = true))
         }
     }
