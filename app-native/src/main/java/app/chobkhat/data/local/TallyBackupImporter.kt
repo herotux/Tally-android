@@ -52,7 +52,8 @@ object TallyBackupImporter {
                         balanceMinor = item.optString("opening").toLongOrNull()
                             ?: item.optDouble("opening", 0.0).toLong(),
                         currencyCode = item.optString("currency").uppercase(Locale.ROOT).ifBlank { "IRR" },
-                        archived = item.optBoolean("archived", false)
+                        archived = item.optBoolean("archived", false),
+                        payloadJson = item.toString()
                     )
                 )
             }
@@ -76,24 +77,33 @@ object TallyBackupImporter {
                         title = title,
                         amountMinor = amount.toLong(),
                         occurredAtEpochMillis = timestamp,
-                        kind = item.optString("type", "expense")
+                        kind = item.optString("type", "expense"),
+                        payloadJson = item.toString()
                     )
                 )
             }
         }
-        val collections = listOf("accounts", "types", "cats", "txns", "loans", "assets")
+        // Keep every Tally collection row verbatim, including fields this native release does not
+        // understand yet. The normalized account/transaction rows are projections; these records
+        // are the lossless source for future feature migrations and re-export.
         val records = mutableListOf<TallyBackupRecordEntity>()
-        for (collection in collections) {
-            val array = root.optJSONArray(collection) ?: continue
-            for (i in 0 until array.length()) {
-                val value = array.opt(i) ?: continue
-                val obj = value as? JSONObject
-                val recordId = obj?.optString("id")?.takeIf { it.isNotBlank() } ?: i.toString()
-                records += TallyBackupRecordEntity(collection, recordId, value.toString())
+        val keys = root.keys()
+        while (keys.hasNext()) {
+            val collection = keys.next()
+            val value = root.opt(collection) ?: continue
+            when (value) {
+                is JSONArray -> {
+                    for (i in 0 until value.length()) {
+                        val row = value.opt(i) ?: continue
+                        val obj = row as? JSONObject
+                        val recordId = obj?.optString("id")?.takeIf { it.isNotBlank() } ?: i.toString()
+                        records += TallyBackupRecordEntity(collection, recordId, row.toString())
+                    }
+                }
+                is JSONObject -> {
+                    records += TallyBackupRecordEntity(collection, collection, value.toString())
+                }
             }
-        }
-        root.optJSONObject("settings")?.let {
-            records += TallyBackupRecordEntity("settings", "settings", it.toString())
         }
 
         db.withTransaction {
