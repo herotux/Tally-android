@@ -175,13 +175,27 @@ private fun chooseRingRotation(slices: List<RingSlice>, layout: RingLayout, icon
                 slot.centerX,
                 slot.centerY - layout.tileSize / 2f + 4f + iconSize / 2f
             )
-            val dx = iconCenter.x - start.x
-            val dy = iconCenter.y - start.y
-            val length = hypot(dx, dy).coerceAtLeast(1f)
-            val end = Offset(
-                iconCenter.x - dx / length * (iconSize / 2f + 3f),
-                iconCenter.y - dy / length * (iconSize / 2f + 3f)
-            )
+            val bottomY = slot.centerY + layout.tileSize / 2f - 2f
+            val denominator = iconCenter.y - start.y
+            val fraction = if (kotlin.math.abs(denominator) > 0.001f) {
+                (bottomY - start.y) / denominator
+            } else -1f
+            val bottomX = start.x + (iconCenter.x - start.x) * fraction
+            val end = if (
+                fraction > 0f && fraction < 1f &&
+                start.y > bottomY + 2f &&
+                kotlin.math.abs(bottomX - slot.centerX) < layout.tileSize / 2f - 6f
+            ) {
+                Offset(bottomX, bottomY)
+            } else {
+                val dx = iconCenter.x - start.x
+                val dy = iconCenter.y - start.y
+                val length = hypot(dx, dy).coerceAtLeast(1f)
+                Offset(
+                    iconCenter.x - dx / length * (iconSize / 2f + 3f),
+                    iconCenter.y - dy / length * (iconSize / 2f + 3f)
+                )
+            }
             Triple(start, end, circularDistance(angle, slice.tileAngle))
         }
         // Score the same endpoints that are actually drawn, rather than idealized radial endpoints.
