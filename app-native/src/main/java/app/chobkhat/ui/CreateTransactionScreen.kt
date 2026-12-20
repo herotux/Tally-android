@@ -89,7 +89,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                     modifier = Modifier.fillMaxWidth(), placeholder = { Text("مبلغ") },
                     suffix = { Text(source?.currencyCode?.let { if (it == "IRR") "ریال" else it } ?: "ریال") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, shape = RoundedCornerShape(16.dp))
-                AccountPicker("حساب \${if (type == "income") "دریافت" else "مبدأ"}", source?.name ?: "انتخاب حساب", accounts.map { it.name }) { name ->
+                AccountPicker("حساب " + if (type == "income") "دریافت" else "مبدأ", source?.name ?: "انتخاب حساب", accounts.map { it.name }) { name ->
                     sourceId = accounts.firstOrNull { it.name == name }?.id
                     if (destinationId == sourceId) destinationId = accounts.firstOrNull { it.id != sourceId }?.id
                 }
