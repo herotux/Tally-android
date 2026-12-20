@@ -8,6 +8,7 @@ import app.chobkhat.ui.theme.ChobKhatTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashLog.install(applicationContext)
         super.onCreate(savedInstanceState)
         setContent {
             ChobKhatTheme {
