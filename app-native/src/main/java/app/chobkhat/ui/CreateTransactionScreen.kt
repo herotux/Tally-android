@@ -27,6 +27,7 @@ import androidx.room.withTransaction
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.util.Calendar
 import java.util.Date
 import java.util.UUID
@@ -136,13 +137,13 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                                 runCatching {
                                     db.withTransaction {
                                         if (type == "transfer") {
-                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, -amount, dateMillis, "transfer"))
-                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), destination!!.id, title, amount, dateMillis, "transfer"))
+                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, -amount, dateMillis, "transfer", JSONObject().put("category", "جابجایی").toString()))
+                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), destination!!.id, title, amount, dateMillis, "transfer", JSONObject().put("category", "جابجایی").toString()))
                                             db.accounts().adjustBalance(source.id, -amount)
                                             db.accounts().adjustBalance(destination.id, amount)
                                         } else {
                                             val signed = if (type == "income") amount else -amount
-                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, signed, dateMillis, type))
+                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, signed, dateMillis, type, JSONObject().put("category", category).put("description", description.trim()).toString()))
                                             db.accounts().adjustBalance(source.id, signed)
                                         }
                                     }
