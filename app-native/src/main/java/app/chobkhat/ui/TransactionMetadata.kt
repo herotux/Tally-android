@@ -28,5 +28,6 @@ internal fun TransactionEntity.categoryLabel(): String {
             else -> legacy
         }
     }
-    return title.ifBlank { "سایر" }
+    // A transaction description is not a category. Never turn free-form titles into ring slices.
+    return "سایر"
 }
