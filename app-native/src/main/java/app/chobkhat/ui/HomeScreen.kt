@@ -210,6 +210,7 @@ fun HomeScreen(
                 }
             }
         }
+        SmsInboxSection()
         Spacer(Modifier.height(8.dp))
     }
     if (showSummarySheet) {
