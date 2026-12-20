@@ -9,6 +9,24 @@ internal fun TransactionEntity.categoryLabel(): String {
     val saved = payload?.optString("category").orEmpty().trim()
     if (saved.isNotBlank()) return saved
     val legacy = payload?.optString("cat").orEmpty().trim()
-    if (legacy.isNotBlank()) return legacy
+    if (legacy.isNotBlank()) {
+        return when (legacy.lowercase()) {
+            "groceries" -> "مواد غذایی"
+            "food" -> "غذا و رستوران"
+            "transport" -> "حمل‌ونقل"
+            "housing" -> "اجاره و خانه"
+            "bills" -> "قبوض"
+            "shopping" -> "خرید"
+            "education" -> "آموزش"
+            "health" -> "سلامت"
+            "fun" -> "تفریح"
+            "family" -> "خانواده"
+            "other" -> "سایر"
+            "income" -> "درآمد"
+            "gift" -> "هدیه"
+            "otherin" -> "سایر درآمدها"
+            else -> legacy
+        }
+    }
     return title.ifBlank { "سایر" }
 }
