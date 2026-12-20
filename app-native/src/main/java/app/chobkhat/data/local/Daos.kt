@@ -52,3 +52,15 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(transaction: TransactionEntity)
 }
+
+@Dao
+interface SmsInboxDao {
+    @Query("SELECT * FROM sms_inbox WHERE reviewed = 0 ORDER BY receivedAt DESC")
+    fun observeUnreviewed(): Flow<List<SmsInboxEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(message: SmsInboxEntity)
+
+    @Query("UPDATE sms_inbox SET reviewed = 1 WHERE id = :id")
+    suspend fun markReviewed(id: String)
+}
