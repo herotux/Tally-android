@@ -12,7 +12,7 @@ import androidx.room.RoomDatabase
         TallyBackupArchiveEntity::class,
         TallyBackupRecordEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class ChobKhatDatabase : RoomDatabase() {
