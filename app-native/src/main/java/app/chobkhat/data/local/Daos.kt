@@ -90,6 +90,9 @@ interface AccountSmsSenderDao {
     @Query("DELETE FROM account_sms_senders WHERE accountId = :accountId AND sender = :sender")
     suspend fun remove(accountId: String, sender: String)
 
+    @Query("UPDATE account_sms_senders SET enabled = :enabled WHERE accountId = :accountId")
+    suspend fun setEnabled(accountId: String, enabled: Boolean)
+
     @Query("DELETE FROM account_sms_senders")
     suspend fun deleteAll()
 }
