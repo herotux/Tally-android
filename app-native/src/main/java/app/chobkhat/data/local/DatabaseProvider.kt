@@ -64,6 +64,31 @@ object DatabaseProvider {
         }
     }
 
+    private val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS tally_operational_records (
+                    collectionName TEXT NOT NULL,
+                    recordId TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    amount INTEGER,
+                    dateValue TEXT NOT NULL,
+                    accountId TEXT NOT NULL,
+                    person TEXT NOT NULL,
+                    groupId TEXT NOT NULL,
+                    part INTEGER,
+                    parts INTEGER,
+                    direction TEXT NOT NULL,
+                    currency TEXT NOT NULL,
+                    payloadJson TEXT NOT NULL,
+                    PRIMARY KEY(collectionName, recordId)
+                )
+            """.trimIndent())
+        }
+    }
+
     @Volatile
     private var instance: ChobKhatDatabase? = null
 
@@ -73,6 +98,6 @@ object DatabaseProvider {
                 context.applicationContext,
                 ChobKhatDatabase::class.java,
                 "chobkhat.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
         }
 }
