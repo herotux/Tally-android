@@ -113,4 +113,10 @@ interface TallyBackupDao {
 
     @Query("SELECT COUNT(*) FROM tally_backup_records")
     suspend fun countRecords(): Int
+
+    @Query("SELECT * FROM tally_backup_records WHERE collectionName = :collectionName ORDER BY recordId")
+    suspend fun getRecords(collectionName: String): List<TallyBackupRecordEntity>
+
+    @Query("SELECT * FROM tally_backup_records ORDER BY collectionName, recordId")
+    suspend fun getAllRecords(): List<TallyBackupRecordEntity>
 }
