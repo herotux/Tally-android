@@ -129,8 +129,9 @@ fun CategoryRing(
 
             Canvas(Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val innerRadius = 68.dp.toPx()
-                val outerRadius = (radius - tileWidth / 2f - 5f).dp.toPx()
+                // Connect the visible donut edge to the outer edge of each category icon.
+                val innerRadius = 64.5.dp.toPx()
+                val outerRadius = (radius - 25f).dp.toPx()
                 ringLinks.forEach { (index, segmentAngle) ->
                     val tileAngle = -90f + index * 360f / ringCategories.size + ringRotation
                     val segmentRadians = segmentAngle * PI / 180.0
