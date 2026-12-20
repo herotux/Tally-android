@@ -101,7 +101,7 @@ fun AppSettingsScreen(
             onDismissRequest = { pendingJson = null; preview = null },
             title = { Text("بازیابی پشتیبان تالی") },
             text = {
-                Text("اطلاعات فعلی برنامه جایگزین می‌شود.\n\nحساب‌ها: ${details.accounts}\nتراکنش‌ها: ${details.transactions}\nدسته‌ها: ${details.categories}\nوام‌ها: ${details.loans}\nدارایی‌ها: ${details.assets}\n\nاقساط و چک‌ها: ${details.commitments}\nهدف‌های مالی: ${details.financialGoals}\nتغییرات هدف‌ها: ${details.goalMoves}\nکارها: ${details.tasks}\nعادت‌ها: ${details.habits}\nرویدادها: ${details.events}\nدسته‌های سفارشی: ${details.customTypes}\nتنظیمات: ${details.settingsKeys} مورد\n\nنسخه پشتیبان: ${details.formatVersion}\n\nتوجه: همه ردیف‌های این مجموعه‌ها بدون حذف در پایگاه داده نگهداری می‌شوند؛ اما بخش‌هایی که هنوز صفحه و منطق بومی ندارند، فعلاً در برنامه قابل مدیریت نیستند.")
+                Text("اطلاعات فعلی برنامه جایگزین می‌شود.\n\nحساب‌ها: ${details.accounts}\nتراکنش‌ها: ${details.transactions}\nدسته‌ها: ${details.categories}\nوام‌ها: ${details.loans}\nدارایی‌ها: ${details.assets}\n\nاقساط و چک‌ها: ${details.commitments}\nهدف‌های مالی: ${details.financialGoals}\nتغییرات هدف‌ها: ${details.goalMoves}\nکارها: ${details.tasks}\nعادت‌ها: ${details.habits}\nرویدادها: ${details.events}\nدسته‌های سفارشی: ${details.customTypes}\nتنظیمات: ${details.settingsKeys} مورد\n\nنسخه پشتیبان: ${details.formatVersion}\n\nتوجه: ردیف‌های این مجموعه‌ها با فیلدهای اصلی و متن کامل در پایگاه داده ثبت می‌شوند؛ اما بخش‌هایی که هنوز صفحه مدیریت بومی ندارند، فعلاً از داخل برنامه قابل ویرایش نیستند.")
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -111,7 +111,7 @@ fun AppSettingsScreen(
                     scope.launch {
                         try {
                             val result = withContext(Dispatchers.IO) { TallyBackupImporter.restore(db, json) }
-                            onRestoreFinished("بازیابی پایه انجام شد؛ ${result.accounts} حساب و ${result.transactions} تراکنش وارد شد. سایر مجموعه‌ها نیز برای جلوگیری از نابودی اطلاعات در پایگاه داده نگهداری شدند، اما هنوز همگی در بخش‌های بومی برنامه قابل استفاده نیستند.")
+                            onRestoreFinished("${result.accounts} حساب و ${result.transactions} تراکنش بازیابی شد. اطلاعات دسته‌ها، وام‌ها، اقساط، چک‌ها، هدف‌ها، کارها و عادت‌ها نیز به‌صورت ساختاریافته همراه با متن کامل هر ردیف ذخیره شد. بخش‌های فاقد صفحه مدیریت بومی هنوز از داخل برنامه قابل ویرایش نیستند.")
                         } catch (e: Exception) {
                             restoreError = e.message ?: "بازیابی پشتیبان انجام نشد."
                         }
