@@ -38,7 +38,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> hasPermission = granted }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("پیامک‌های بررسی‌نشده", style = MaterialTheme.typography.titleLarge)
+            Text("پیامک‌های تراکنشی بررسی‌نشده", style = MaterialTheme.typography.titleLarge)
             if (messages.isNotEmpty()) Text(messages.size.toString(), color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge)
         }
