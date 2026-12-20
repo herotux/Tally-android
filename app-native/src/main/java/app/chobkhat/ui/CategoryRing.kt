@@ -11,15 +11,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.DirectionsBus
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.ShoppingBag
@@ -34,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +45,9 @@ import androidx.compose.ui.unit.sp
 import app.chobkhat.core.format.formatAmount
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 private data class RingCategory(
@@ -70,7 +71,165 @@ private val ringCategories = listOf(
     RingCategory("سایر", Icons.Outlined.MoreHoriz, Color(0xFF89939C))
 )
 
-/** Category-first home visualization. The ring always represents expenses. */
+private data class RingSlot(val centerX: Float, val centerY: Float, val angle: Float)
+private data class RingLayout(
+    val width: Float,
+    val tileSize: Float,
+    val tileRadius: Float,
+    val donutSize: Float,
+    val centerX: Float,
+    val centerY: Float,
+    val slots: List<RingSlot>
+)
+private data class RingSlice(
+    val categoryIndex: Int,
+    val amount: Long,
+    val sweepFraction: Double,
+    val startFraction: Double,
+    val tileAngle: Double
+)
+private data class RingLeader(val start: Offset, val end: Offset, val color: Color)
+
+private const val TAU = 2.0 * PI
+private const val DONUT_GAP = 0.64
+
+/** Mirrors Tally's responsive ringLayout: category tiles and donut share one measured circle. */
+private fun ringLayout(count: Int, width: Float): RingLayout {
+    val safeWidth = max(240f, width)
+    var tile = 92f
+    while (tile > 34f && (TAU * (safeWidth - tile) / 2.0 / max(1, count)) < tile * 0.96) {
+        tile -= 1f
+    }
+    val radius = (safeWidth - tile) / 2f
+    val center = safeWidth / 2f
+    val slots = List(count) { index ->
+        val angle = -PI / 2.0 + (if (count == 1) 0.0 else (index - 0.5) / count * TAU)
+        RingSlot(
+            centerX = center + radius * cos(angle).toFloat(),
+            centerY = center + radius * sin(angle).toFloat(),
+            angle = normalizeFraction(angle / TAU + 0.25)
+        )
+    }
+    val donut = max(90f, 2f * (radius - DONUT_GAP.toFloat() * tile))
+    return RingLayout(safeWidth, tile, radius, donut, center, center, slots)
+}
+
+private fun normalizeFraction(value: Double): Double = ((value % 1.0) + 1.0) % 1.0
+
+private fun circularDistance(first: Double, second: Double): Double {
+    val difference = normalizeFraction(first - second)
+    return min(difference, 1.0 - difference)
+}
+
+/** Nearest point in a slice, kept just inside its edges to avoid landing in a rounded segment gap. */
+private fun nearestInSlice(angle: Double, start: Double, width: Double): Double {
+    val edge = min(0.01, width / 2.0)
+    val relative = normalizeFraction(angle - start)
+    if (relative >= edge && relative <= width - edge) return angle
+    val first = start + edge
+    val last = start + width - edge
+    return if (circularDistance(angle, first) < circularDistance(angle, last)) first else last
+}
+
+private fun segmentsCross(a: Offset, b: Offset, c: Offset, d: Offset): Boolean {
+    fun cross(p: Offset, q: Offset, r: Offset): Float =
+        (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+    val abC = cross(a, b, c)
+    val abD = cross(a, b, d)
+    val cdA = cross(c, d, a)
+    val cdB = cross(c, d, b)
+    return abC * abD < 0f && cdA * cdB < 0f
+}
+
+/**
+ * Port of Tally's 360-step rotation search. Slices are assigned in tile order; the selected
+ * rotation minimizes the distance between each slice and its tile while heavily penalizing crossings.
+ */
+private fun chooseRingRotation(slices: List<RingSlice>, layout: RingLayout): Double {
+    if (slices.isEmpty()) return 0.0
+    var bestRotation = 0.0
+    var bestCost = Double.POSITIVE_INFINITY
+    val startRadius = layout.donutSize / 2.0 * 0.92
+    val endRadius = layout.tileRadius - 36.0
+    for (step in 0 until 360) {
+        val rotation = step / 360.0
+        val leaders = slices.map { slice ->
+            val angle = nearestInSlice(slice.tileAngle, slice.startFraction + rotation, slice.sweepFraction)
+            val radians = angle * TAU - PI / 2.0
+            val start = Offset(
+                layout.centerX + startRadius.toFloat() * cos(radians).toFloat(),
+                layout.centerY + startRadius.toFloat() * sin(radians).toFloat()
+            )
+            val tileRadians = slice.tileAngle * TAU - PI / 2.0
+            val end = Offset(
+                layout.centerX + endRadius.toFloat() * cos(tileRadians).toFloat(),
+                layout.centerY + endRadius.toFloat() * sin(tileRadians).toFloat()
+            )
+            Triple(start, end, circularDistance(angle, slice.tileAngle))
+        }
+        var cost = leaders.sumOf { it.third * it.third }
+        for (first in leaders.indices) {
+            for (second in first + 1 until leaders.size) {
+                if (segmentsCross(leaders[first].first, leaders[first].second, leaders[second].first, leaders[second].second)) {
+                    cost += 10.0
+                }
+            }
+        }
+        if (cost < bestCost - 1e-12) {
+            bestCost = cost
+            bestRotation = rotation
+        }
+    }
+    return bestRotation
+}
+
+/** Calculates leader endpoints against the actual donut and tile geometry, not fixed radii. */
+private fun buildRingLeaders(
+    slices: List<RingSlice>,
+    layout: RingLayout,
+    rotation: Double,
+    iconSize: Float
+): List<RingLeader> {
+    val outerDonutRadius = layout.donutSize / 2f * 0.92f
+    return slices.mapNotNull { slice ->
+        val angle = nearestInSlice(
+            slice.tileAngle,
+            slice.startFraction + rotation,
+            max(0.001, slice.sweepFraction - 0.002)
+        )
+        val radians = angle * TAU - PI / 2.0
+        val start = Offset(
+            layout.centerX + outerDonutRadius * cos(radians).toFloat(),
+            layout.centerY + outerDonutRadius * sin(radians).toFloat()
+        )
+        val slot = layout.slots[slice.categoryIndex]
+        val iconCenter = Offset(slot.centerX, slot.centerY - layout.tileSize / 2f + 4f + iconSize / 2f)
+        val bottomY = slot.centerY + layout.tileSize / 2f - 2f
+        val denominator = iconCenter.y - start.y
+        val fraction = if (kotlin.math.abs(denominator) > 0.001f) (bottomY - start.y) / denominator else -1f
+        val bottomX = start.x + (iconCenter.x - start.x) * fraction
+        val end = if (
+            fraction > 0f && fraction < 1f &&
+            start.y > bottomY + 2f &&
+            kotlin.math.abs(bottomX - slot.centerX) < layout.tileSize / 2f - 6f
+        ) {
+            Offset(bottomX, bottomY)
+        } else {
+            val dx = iconCenter.x - start.x
+            val dy = iconCenter.y - start.y
+            val length = hypot(dx, dy).coerceAtLeast(1f)
+            val stopRadius = iconSize / 2f + 3f
+            Offset(
+                iconCenter.x - dx / length * stopRadius,
+                iconCenter.y - dy / length * stopRadius
+            )
+        }
+        if (hypot(end.x - start.x, end.y - start.y) < 4f) null
+        else RingLeader(start, end, ringCategories[slice.categoryIndex].color)
+    }
+}
+
+/** Category-first home visualization, with Tally's slice ordering and leader-line optimization. */
 @Composable
 fun CategoryRing(
     expenseAmounts: Map<String, Long>,
@@ -85,166 +244,142 @@ fun CategoryRing(
     val knownTitles = remember { ringCategories.flatMap { listOf(it.title) + it.aliases }.toSet() }
     val categoryAmounts = remember(expenseAmounts) {
         ringCategories.associate { category ->
-            val matchedAmount = (listOf(category.title) + category.aliases)
-                .sumOf { expenseAmounts[it] ?: 0L }
+            val matched = (listOf(category.title) + category.aliases).sumOf { expenseAmounts[it] ?: 0L }
             val amount = if (category.title == "سایر") {
-                matchedAmount + expenseAmounts.filterKeys { it !in knownTitles }.values.sum()
-            } else {
-                matchedAmount
-            }
+                matched + expenseAmounts.filterKeys { it !in knownTitles }.values.sum()
+            } else matched
             category.title to amount
         }
     }
     val visibleTotal = categoryAmounts.values.sum()
-    val ringLinks = remember(categoryAmounts, visibleTotal) {
-        buildList {
-            var startAngle = -90f
-            ringCategories.forEachIndexed { index, category ->
-                val amount = categoryAmounts[category.title] ?: 0L
-                val sweep = if (visibleTotal > 0L) {
-                    amount.toDouble() / visibleTotal.toDouble() * 360.0
-                } else 0.0
-                if (amount > 0L && sweep > 0.0) add(index to (startAngle + sweep.toFloat() / 2f))
-                startAngle += sweep.toFloat()
-            }
-        }
-    }
     val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(306.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
-            val centerX = maxWidth.value / 2f
-            val centerY = maxHeight.value / 2f
-            val radius = (minOf(centerX - 38f, centerY - 38f)).coerceAtLeast(82f)
-            val tileWidth = 72f
-            val tileHeight = 72f
-            val chartSize = 146.dp
-            val ringRotation = remember(ringLinks, radius) {
-                selectRingRotation(ringLinks, ringCategories.size, radius)
-            }
-
-            Canvas(Modifier.fillMaxSize()) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                // Connect the visible donut edge to the outer edge of each category icon.
-                val innerRadius = 64.5.dp.toPx()
-                val outerRadius = (radius - 25f).dp.toPx()
-                ringLinks.forEach { (index, segmentAngle) ->
-                    val tileAngle = -90f + index * 360f / ringCategories.size + ringRotation
-                    val segmentRadians = segmentAngle * PI / 180.0
-                    val tileRadians = tileAngle * PI / 180.0
-                    val start = Offset(
-                        center.x + cos(segmentRadians).toFloat() * innerRadius,
-                        center.y + sin(segmentRadians).toFloat() * innerRadius
-                    )
-                    val end = Offset(
-                        center.x + cos(tileRadians).toFloat() * outerRadius,
-                        center.y + sin(tileRadians).toFloat() * outerRadius
-                    )
-                    drawLine(
-                        color = ringCategories[index].color.copy(alpha = 0.58f),
-                        start = start,
-                        end = end,
-                        strokeWidth = 1.2.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
-            }
-
-            Canvas(
-                modifier = Modifier
-                    .size(chartSize)
-                    .align(Alignment.Center)
-            ) {
-                val stroke = 17.dp.toPx()
-                val inset = stroke / 2f
-                val arcSize = androidx.compose.ui.geometry.Size(
-                    size.width - stroke,
-                    size.height - stroke
-                )
-                drawArc(
-                    color = trackColor,
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = arcSize,
-                    style = Stroke(width = stroke, cap = StrokeCap.Round)
-                )
-                if (visibleTotal > 0L) {
-                    var startAngle = -90f
-                    ringCategories.forEach { category ->
-                        val amount = categoryAmounts[category.title] ?: 0L
-                        if (amount > 0L) {
-                            val sweep = (amount.toDouble() / visibleTotal.toDouble() * 360.0).toFloat()
-                            drawArc(
-                                color = category.color,
-                                startAngle = startAngle,
-                                sweepAngle = sweep,
-                                useCenter = false,
-                                topLeft = Offset(inset, inset),
-                                size = arcSize,
-                                style = Stroke(width = stroke, cap = StrokeCap.Round)
-                            )
-                            startAngle += sweep
-                        }
+            val width = maxWidth.value.coerceAtLeast(240f)
+            val layout = remember(width) { ringLayout(ringCategories.size, width) }
+            val iconSize = min(layout.tileSize * 0.56f, 50f).coerceAtLeast(layout.tileSize * 0.42f)
+            val labelSize = (layout.tileSize * 0.13f).coerceIn(9f, 12f)
+            val slices = remember(categoryAmounts, layout) {
+                val positioned = ringCategories.indices.map { index ->
+                    index to layout.slots[index].angle
+                }.toMap()
+                val positive = ringCategories.indices.mapNotNull { index ->
+                    val amount = categoryAmounts[ringCategories[index].title] ?: 0L
+                    if (amount > 0L && visibleTotal > 0L) {
+                        Triple(index, amount, amount.toDouble() / visibleTotal.toDouble())
+                    } else null
+                }.sortedBy { positioned[it.first] ?: 1.0 }
+                var start = 0.0
+                positive.map { (index, amount, sweep) ->
+                    RingSlice(index, amount, sweep, start, positioned[index] ?: 0.0).also {
+                        start += sweep
                     }
                 }
             }
+            val rotation = remember(slices, layout) { chooseRingRotation(slices, layout) }
+            val leaders = remember(slices, layout, rotation, iconSize) {
+                buildRingLeaders(slices, layout, rotation, iconSize)
+            }
+            val shareByIndex = remember(categoryAmounts, visibleTotal) {
+                ringCategories.map { category ->
+                    val amount = categoryAmounts[category.title] ?: 0L
+                    if (visibleTotal > 0L && amount > 0L) {
+                        (amount.toDouble() * 100.0 / visibleTotal).toInt().coerceAtLeast(1)
+                    } else 0
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(layout.width.dp)) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val densityScale = density
+                    leaders.forEach { leader ->
+                        drawLine(
+                            color = leader.color.copy(alpha = 0.85f),
+                            start = Offset(leader.start.x * densityScale, leader.start.y * densityScale),
+                            end = Offset(leader.end.x * densityScale, leader.end.y * densityScale),
+                            strokeWidth = 1.25.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawCircle(
+                            color = leader.color,
+                            radius = 2.2.dp.toPx(),
+                            center = Offset(leader.start.x * densityScale, leader.start.y * densityScale)
+                        )
+                    }
+                }
 
-            ringCategories.forEachIndexed { index, category ->
-                val angle = (-90.0 + index * 360.0 / ringCategories.size + ringRotation) * PI / 180.0
-                val x = centerX + radius * cos(angle).toFloat() - tileWidth / 2f
-                val y = centerY + radius * sin(angle).toFloat() - tileHeight / 2f
-                val amount = categoryAmounts[category.title] ?: 0L
-                val share = if (visibleTotal > 0L && amount > 0L) {
-                    (amount.toDouble() * 100.0 / visibleTotal).toInt().coerceAtLeast(1)
-                } else 0
-                val iconTint = if (category.color.luminance() < 0.48f) Color.White else Color(0xFF202124)
-
-                Surface(
-                    onClick = { onCategorySelected(category.title) },
+                Canvas(
                     modifier = Modifier
-                        .offset(x = x.dp, y = y.dp)
-                        .size(width = tileWidth.dp, height = tileHeight.dp)
-                        .semantics {
-                            contentDescription = "ثبت هزینه در دسته ${category.title}، سهم ${share} درصد"
-                        },
-                    color = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    shadowElevation = 0.dp,
-                    tonalElevation = 0.dp
+                        .size(layout.donutSize.dp)
+                        .align(Alignment.Center)
                 ) {
+                    val stroke = (layout.donutSize * 0.12f).dp.toPx()
+                    val inset = stroke / 2f
+                    val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+                    drawArc(
+                        color = trackColor,
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = stroke, cap = StrokeCap.Butt)
+                    )
+                    slices.forEach { slice ->
+                        drawArc(
+                            color = ringCategories[slice.categoryIndex].color,
+                            startAngle = (-90.0 + (rotation + slice.startFraction) * 360.0).toFloat(),
+                            sweepAngle = (slice.sweepFraction * 360.0).toFloat(),
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = arcSize,
+                            style = Stroke(width = stroke, cap = StrokeCap.Butt)
+                        )
+                    }
+                }
+
+                ringCategories.forEachIndexed { index, category ->
+                    val slot = layout.slots[index]
+                    val amount = categoryAmounts[category.title] ?: 0L
+                    val share = shareByIndex[index]
+                    val iconTint = if (category.color.luminance() < 0.48f) Color.White else Color(0xFF202124)
                     Column(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .offset(
+                                x = (slot.centerX - layout.tileSize / 2f).dp,
+                                y = (slot.centerY - layout.tileSize / 2f).dp
+                            )
+                            .size(layout.tileSize.dp)
+                            .semantics {
+                                contentDescription = "ثبت هزینه در دسته ${category.title}، سهم ${share} درصد"
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Top
                     ) {
                         Surface(
-                            modifier = Modifier.size(50.dp),
+                            onClick = { onCategorySelected(category.title) },
+                            modifier = Modifier.size(iconSize.dp),
                             shape = CircleShape,
                             color = category.color,
                             contentColor = iconTint,
-                            shadowElevation = 1.dp,
-                            tonalElevation = 0.dp
+                            shadowElevation = 1.dp
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     category.icon,
                                     contentDescription = null,
                                     tint = iconTint,
-                                    modifier = Modifier.size(23.dp)
+                                    modifier = Modifier.size((iconSize * 0.46f).dp)
                                 )
                             }
                         }
                         Text(
                             category.title,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 9.sp,
-                            lineHeight = 11.sp,
+                            fontSize = labelSize.sp,
+                            lineHeight = (labelSize * 1.2f).sp,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
@@ -253,43 +388,43 @@ fun CategoryRing(
                         Text(
                             if (share > 0) "$share٪" else "—",
                             color = category.color,
-                            fontSize = 9.sp,
-                            lineHeight = 10.sp,
+                            fontSize = labelSize.sp,
+                            lineHeight = (labelSize * 1.1f).sp,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center,
                             maxLines = 1
                         )
                     }
                 }
-            }
 
-            Surface(
-                onClick = onCenterModeChange,
-                modifier = Modifier
-                    .size(chartSize - 32.dp)
-                    .align(Alignment.Center)
-                    .semantics { contentDescription = "بازکردن خلاصه مالی نمودار" },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    when (centerMode) {
-                        "in" -> CenterAmount("درآمد این ماه", incomeTotal, currencyUnit)
-                        "both" -> Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text("درآمد", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary)
-                            Text(formatAmount(incomeTotal), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text("هزینه", fontSize = 9.sp, color = MaterialTheme.colorScheme.error)
-                            Text(formatAmount(expenseTotal), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Surface(
+                    onClick = onCenterModeChange,
+                    modifier = Modifier
+                        .size((layout.donutSize - layout.donutSize * 0.32f).dp)
+                        .align(Alignment.Center)
+                        .semantics { contentDescription = "بازکردن خلاصه مالی نمودار" },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        when (centerMode) {
+                            "in" -> CenterAmount("درآمد این ماه", incomeTotal, currencyUnit)
+                            "both" -> Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text("درآمد", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(formatAmount(incomeTotal), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("هزینه", fontSize = 9.sp, color = MaterialTheme.colorScheme.error)
+                                Text(formatAmount(expenseTotal), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            "none" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("دسته‌بندی‌ها", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text("نمایش مبلغ خاموش", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            else -> CenterAmount("هزینه‌های این ماه", expenseTotal, currencyUnit)
                         }
-                        "none" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("دسته‌بندی‌ها", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            Text("نمایش مبلغ خاموش", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        else -> CenterAmount("هزینه‌های این ماه", expenseTotal, currencyUnit)
                     }
                 }
             }
@@ -297,78 +432,10 @@ fun CategoryRing(
         Text(
             "برای ثبت سریع، دسته را لمس کن؛ برای دیدن گزارش بازه‌های زمانی، مرکز نمودار را لمس کن",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
     }
-}
-
-private fun selectRingRotation(
-    links: List<Pair<Int, Float>>,
-    itemCount: Int,
-    radius: Float
-): Float {
-    if (links.isEmpty()) return 0f
-    if (links.size == 1) {
-        val (index, segmentAngle) = links.first()
-        val categoryAngle = -90f + index * 360f / itemCount
-        return ((segmentAngle - categoryAngle + 360f) % 360f)
-    }
-    val innerRadius = 68.0
-    val outerRadius = (radius - 36f).toDouble()
-
-    fun point(angle: Float, distance: Double): Pair<Double, Double> {
-        val radians = angle * PI / 180.0
-        return cos(radians) * distance to sin(radians) * distance
-    }
-    fun intersects(
-        a: Pair<Double, Double>,
-        b: Pair<Double, Double>,
-        c: Pair<Double, Double>,
-        d: Pair<Double, Double>
-    ): Boolean {
-        fun cross(p: Pair<Double, Double>, q: Pair<Double, Double>, r: Pair<Double, Double>) =
-            (q.first - p.first) * (r.second - p.second) -
-                (q.second - p.second) * (r.first - p.first)
-        val abC = cross(a, b, c)
-        val abD = cross(a, b, d)
-        val cdA = cross(c, d, a)
-        val cdB = cross(c, d, b)
-        return abC * abD < 0.0 && cdA * cdB < 0.0
-    }
-    fun angleDistance(first: Float, second: Float): Float {
-        val difference = ((first - second + 540f) % 360f) - 180f
-        return kotlin.math.abs(difference)
-    }
-
-    var bestRotation = 0f
-    var bestCost = Double.POSITIVE_INFINITY
-    for (rotation in 0 until 360) {
-        val segments = links.map { (index, segmentAngle) ->
-            val tileAngle = -90f + index * 360f / itemCount + rotation
-            Triple(
-                point(segmentAngle, innerRadius),
-                point(tileAngle, outerRadius),
-                angleDistance(segmentAngle, tileAngle)
-            )
-        }
-        var cost = segments.sumOf { it.third.toDouble() * it.third.toDouble() }
-        for (first in segments.indices) {
-            for (second in first + 1 until segments.size) {
-                if (intersects(
-                        segments[first].first,
-                        segments[first].second,
-                        segments[second].first,
-                        segments[second].second
-                    )
-                ) cost += 10000.0
-            }
-        }
-        if (cost < bestCost) {
-            bestCost = cost
-            bestRotation = rotation.toFloat()
-        }
-    }
-    return bestRotation
 }
 
 @Composable
