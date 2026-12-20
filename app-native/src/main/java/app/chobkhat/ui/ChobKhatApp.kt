@@ -10,8 +10,10 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -41,6 +43,7 @@ private val destinations = listOf(
 @Composable
 fun ChobKhatApp() {
     var selected by remember { mutableIntStateOf(0) }
+    var showTransactionForm by remember { mutableStateOf(false) }
     var settingsPage by remember { mutableIntStateOf(0) }
     var selectedExpenseCategory by remember { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -56,7 +59,7 @@ fun ChobKhatApp() {
             containerColor = scheme.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                if (settingsPage == 0 && selectedExpenseCategory == null) {
+                if (settingsPage == 0 && selectedExpenseCategory == null && !showTransactionForm) {
                     Surface(color = scheme.surface, border = BorderStroke(1.dp, scheme.outline),
                         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)) {
                         NavigationBar(containerColor = scheme.surface, contentColor = scheme.onSurface, tonalElevation = 0.dp) {
@@ -81,6 +84,15 @@ fun ChobKhatApp() {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when {
+                    showTransactionForm -> CreateTransactionScreen(
+                        onBack = { showTransactionForm = false },
+                        onSaved = {
+                            showTransactionForm = false
+                            selected = 0
+                            scope.launch { snackbarHostState.showSnackbar("تراکنش ثبت شد.") }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
                     selectedExpenseCategory != null -> CreateExpenseScreen(
                         category = selectedExpenseCategory!!,
                         onBack = { selectedExpenseCategory = null },
@@ -105,12 +117,20 @@ fun ChobKhatApp() {
                         onBack = { settingsPage = 1 },
                         modifier = Modifier.fillMaxSize()
                     )
-                    selected == 0 -> HomeScreen(
-                        modifier = Modifier.fillMaxSize(),
-                        centerMode = chartCenterMode,
-                        onExpenseCategorySelected = { selectedExpenseCategory = it },
-                        onSettingsClick = { settingsPage = 1 }
-                    )
+                    selected == 0 -> Box(Modifier.fillMaxSize()) {
+                        HomeScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            centerMode = chartCenterMode,
+                            onExpenseCategorySelected = { selectedExpenseCategory = it },
+                            onSettingsClick = { settingsPage = 1 }
+                        )
+                        FloatingActionButton(
+                            onClick = { showTransactionForm = true },
+                            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomRight).padding(18.dp)
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = "ثبت تراکنش جدید")
+                        }
+                    }
                     else -> FeaturePlaceholder(destinations[selected].title, Modifier.fillMaxSize())
                 }
             }
