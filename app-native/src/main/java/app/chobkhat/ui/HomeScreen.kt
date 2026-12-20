@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -48,7 +49,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     centerMode: String = "out",
     onExpenseCategorySelected: (String) -> Unit = {},
-    onSettingsClick: () -> Unit = {}
+    onSettingsClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showSummarySheet by rememberSaveable { mutableStateOf(false) }
@@ -112,7 +114,7 @@ fun HomeScreen(
     var showBalance by remember { mutableStateOf(true) }
     val expenseAmounts = remember(monthTx) {
         monthTx.filter { it.isExpense() }
-            .groupBy { it.title }
+            .groupBy { it.categoryLabel() }
             .mapValues { (_, items) -> items.sumOf { abs(it.amountMinor) } }
     }
     Column(
@@ -123,7 +125,7 @@ fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        HomeHeader(monthLabel, onSettingsClick)
+        HomeHeader(monthLabel, onSettingsClick, onSearchClick)
 
         BalanceCard(
             balance = balance,
@@ -219,7 +221,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(monthLabel: String, onSettingsClick: () -> Unit) {
+private fun HomeHeader(monthLabel: String, onSettingsClick: () -> Unit, onSearchClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -241,6 +243,9 @@ private fun HomeHeader(monthLabel: String, onSettingsClick: () -> Unit) {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                 Text(monthLabel, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            IconButton(onClick = onSearchClick) {
+                Icon(Icons.Outlined.Search, contentDescription = "جست‌وجوی همه‌چیز")
             }
             IconButton(onClick = onSettingsClick) {
                 Icon(Icons.Outlined.Settings, contentDescription = "تنظیمات برنامه")
