@@ -244,26 +244,38 @@ fun CategoryRing(
     onCategorySelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val categories = remember(expenseAmounts) {
-        val knownTitles = ringCategories.flatMap { listOf(it.title) + it.aliases }.toSet()
-        val customNames = expenseAmounts.keys
-            .map { it.trim() }
-            .filter { it.isNotBlank() && it !in knownTitles }
-            .distinct()
-            .sortedByDescending { expenseAmounts[it] ?: 0L }
+    val normalizedAmounts = remember(expenseAmounts) {
+        expenseAmounts.entries
+            .mapNotNull { (rawName, amount) ->
+                rawName.trim().takeIf { it.isNotEmpty() }?.let { it to amount.coerceAtLeast(0L) }
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, values) -> values.sum() }
+    }
+    val categories = remember(normalizedAmounts) {
         val customPalette = listOf(
             Color(0xFF5C9E91), Color(0xFFB58BC8), Color(0xFFD18A58),
             Color(0xFF6D9CC8), Color(0xFFB97886), Color(0xFF8C9B65)
         )
-        ringCategories.dropLast(1) +
-            customNames.mapIndexed { index, name ->
+        val known = ringCategories.mapNotNull { category ->
+            val amount = (listOf(category.title) + category.aliases)
+                .distinct()
+                .sumOf { normalizedAmounts[it] ?: 0L }
+            category.takeIf { amount > 0L }
+        }
+        val knownNames = ringCategories.flatMap { listOf(it.title) + it.aliases }.toSet()
+        val custom = normalizedAmounts.keys
+            .filter { it !in knownNames && (normalizedAmounts[it] ?: 0L) > 0L }
+            .sortedWith(compareByDescending<String> { normalizedAmounts[it] ?: 0L }.thenBy { it })
+            .mapIndexed { index, name ->
                 RingCategory(name, Icons.Outlined.MoreHoriz, customPalette[index % customPalette.size])
-            } +
-            ringCategories.last()
+            }
+        (known + custom).ifEmpty { listOf(ringCategories.last()) }
     }
-    val categoryAmounts = remember(expenseAmounts, categories) {
+    val categoryAmounts = remember(normalizedAmounts, categories) {
         categories.associate { category ->
-            (listOf(category.title) + category.aliases).sumOf { expenseAmounts[it] ?: 0L }
+            (listOf(category.title) + category.aliases).distinct()
+                .sumOf { normalizedAmounts[it] ?: 0L }
                 .let { category.title to it }
         }
     }
