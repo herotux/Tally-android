@@ -1,5 +1,7 @@
 package app.chobkhat.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,19 +17,58 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.chobkhat.data.local.DatabaseProvider
+import app.chobkhat.data.local.TallyBackupImporter
+import app.chobkhat.data.local.TallyRestoreReport
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun AppSettingsScreen(onBack: () -> Unit, onChartSettingsClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AppSettingsScreen(
+    onBack: () -> Unit,
+    onChartSettingsClick: () -> Unit,
+    onRestoreFinished: (String) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val db = remember(context) { DatabaseProvider.get(context) }
+    val scope = rememberCoroutineScope()
+    var pendingJson by remember { mutableStateOf<String?>(null) }
+    var preview by remember { mutableStateOf<TallyRestoreReport?>(null) }
+    var restoreError by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val text = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                            ?: error("فایل قابل خواندن نیست.")
+                    }
+                    val details = withContext(Dispatchers.Default) { TallyBackupImporter.inspect(text) }
+                    pendingJson = text
+                    preview = details
+                    restoreError = null
+                } catch (e: Exception) {
+                    restoreError = e.message ?: "فایل پشتیبان قابل خواندن نیست."
+                }
+            }
+        }
+    }
+
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -49,7 +90,38 @@ fun AppSettingsScreen(onBack: () -> Unit, onChartSettingsClick: () -> Unit, modi
         SettingsEntry({ Icon(Icons.Outlined.CurrencyExchange, contentDescription = null) },
             "واحد پول و نمایش اعداد", "تنظیم واحد پول و شیوه نمایش مبلغ‌ها", enabled = false)
         SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
-            "پشتیبان‌گیری", "تهیه نسخه پشتیبان و بازیابی اطلاعات", enabled = false)
+            "بازیابی پشتیبان تالی", "انتقال حساب‌ها و تراکنش‌ها از فایل پشتیبان تالی",
+            onClick = { picker.launch(arrayOf("application/json", "text/plain", "*/*")) })
+        restoreError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+
+    val details = preview
+    if (pendingJson != null && details != null) {
+        AlertDialog(
+            onDismissRequest = { pendingJson = null; preview = null },
+            title = { Text("بازیابی پشتیبان تالی") },
+            text = {
+                Text("اطلاعات فعلی برنامه جایگزین می‌شود.\n\nحساب‌ها: ${details.accounts}\nتراکنش‌ها: ${details.transactions}\nدسته‌ها: ${details.categories}\nوام‌ها: ${details.loans}\nدارایی‌ها: ${details.assets}\n\nنسخه پشتیبان: ${details.formatVersion}")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val json = pendingJson ?: return@TextButton
+                    pendingJson = null
+                    preview = null
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) { TallyBackupImporter.restore(db, json) }
+                            onRestoreFinished("بازیابی انجام شد؛ ${result.accounts} حساب و ${result.transactions} تراکنش وارد شد.")
+                        } catch (e: Exception) {
+                            restoreError = e.message ?: "بازیابی پشتیبان انجام نشد."
+                        }
+                    }
+                }) { Text("جایگزینی و بازیابی") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingJson = null; preview = null }) { Text("انصراف") }
+            }
+        )
     }
 }
 
