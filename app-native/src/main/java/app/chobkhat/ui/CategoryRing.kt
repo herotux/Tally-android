@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -188,7 +189,8 @@ private fun buildRingLeaders(
     slices: List<RingSlice>,
     layout: RingLayout,
     rotation: Double,
-    iconSize: Float
+    iconSize: Float,
+    categories: List<RingCategory>
 ): List<RingLeader> {
     val outerDonutRadius = layout.donutSize / 2f * 0.92f
     return slices.mapNotNull { slice ->
@@ -225,7 +227,7 @@ private fun buildRingLeaders(
             )
         }
         if (hypot(end.x - start.x, end.y - start.y) < 4f) null
-        else RingLeader(start, end, ringCategories[slice.categoryIndex].color)
+        else RingLeader(start, end, categories[slice.categoryIndex].color)
     }
 }
 
@@ -241,14 +243,27 @@ fun CategoryRing(
     onCategorySelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val knownTitles = remember { ringCategories.flatMap { listOf(it.title) + it.aliases }.toSet() }
-    val categoryAmounts = remember(expenseAmounts) {
-        ringCategories.associate { category ->
-            val matched = (listOf(category.title) + category.aliases).sumOf { expenseAmounts[it] ?: 0L }
-            val amount = if (category.title == "سایر") {
-                matched + expenseAmounts.filterKeys { it !in knownTitles }.values.sum()
-            } else matched
-            category.title to amount
+    val categories = remember(expenseAmounts) {
+        val knownTitles = ringCategories.flatMap { listOf(it.title) + it.aliases }.toSet()
+        val customNames = expenseAmounts.keys
+            .map { it.trim() }
+            .filter { it.isNotBlank() && it !in knownTitles }
+            .distinct()
+            .sortedByDescending { expenseAmounts[it] ?: 0L }
+        val customPalette = listOf(
+            Color(0xFF5C9E91), Color(0xFFB58BC8), Color(0xFFD18A58),
+            Color(0xFF6D9CC8), Color(0xFFB97886), Color(0xFF8C9B65)
+        )
+        ringCategories.dropLast(1) +
+            customNames.mapIndexed { index, name ->
+                RingCategory(name, Icons.Outlined.MoreHoriz, customPalette[index % customPalette.size])
+            } +
+            ringCategories.last()
+    }
+    val categoryAmounts = remember(expenseAmounts, categories) {
+        categories.associate { category ->
+            (listOf(category.title) + category.aliases).sumOf { expenseAmounts[it] ?: 0L }
+                .let { category.title to it }
         }
     }
     val visibleTotal = categoryAmounts.values.sum()
@@ -259,15 +274,15 @@ fun CategoryRing(
             modifier = Modifier.fillMaxWidth()
         ) {
             val width = maxWidth.value.coerceAtLeast(240f)
-            val layout = remember(width) { ringLayout(ringCategories.size, width) }
+            val layout = remember(width) { ringLayout(categories.size, width) }
             val iconSize = min(layout.tileSize * 0.56f, 50f).coerceAtLeast(layout.tileSize * 0.42f)
             val labelSize = (layout.tileSize * 0.13f).coerceIn(9f, 12f)
             val slices = remember(categoryAmounts, layout) {
-                val positioned = ringCategories.indices.map { index ->
+                val positioned = categories.indices.map { index ->
                     index to layout.slots[index].angle
                 }.toMap()
                 val positive = ringCategories.indices.mapNotNull { index ->
-                    val amount = categoryAmounts[ringCategories[index].title] ?: 0L
+                    val amount = categoryAmounts[categories[index].title] ?: 0L
                     if (amount > 0L && visibleTotal > 0L) {
                         Triple(index, amount, amount.toDouble() / visibleTotal.toDouble())
                     } else null
@@ -281,10 +296,10 @@ fun CategoryRing(
             }
             val rotation = remember(slices, layout) { chooseRingRotation(slices, layout) }
             val leaders = remember(slices, layout, rotation, iconSize) {
-                buildRingLeaders(slices, layout, rotation, iconSize)
+                buildRingLeaders(slices, layout, rotation, iconSize, categories)
             }
             val shareByIndex = remember(categoryAmounts, visibleTotal) {
-                ringCategories.map { category ->
+                categories.map { category ->
                     val amount = categoryAmounts[category.title] ?: 0L
                     if (visibleTotal > 0L && amount > 0L) {
                         (amount.toDouble() * 100.0 / visibleTotal).toInt().coerceAtLeast(1)
@@ -329,7 +344,7 @@ fun CategoryRing(
                     )
                     slices.forEach { slice ->
                         drawArc(
-                            color = ringCategories[slice.categoryIndex].color,
+                            color = categories[slice.categoryIndex].color,
                             startAngle = (-90.0 + (rotation + slice.startFraction) * 360.0).toFloat(),
                             sweepAngle = (slice.sweepFraction * 360.0).toFloat(),
                             useCenter = false,
@@ -340,7 +355,7 @@ fun CategoryRing(
                     }
                 }
 
-                ringCategories.forEachIndexed { index, category ->
+                categories.forEachIndexed { index, category ->
                     val slot = layout.slots[index]
                     val amount = categoryAmounts[category.title] ?: 0L
                     val share = shareByIndex[index]
