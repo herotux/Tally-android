@@ -19,7 +19,7 @@ import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.ShoppingBag
@@ -61,7 +61,7 @@ private val ringCategories = listOf(
     RingCategory("غذا و رستوران", Icons.Outlined.Restaurant, Color(0xFFE87955), listOf("خوراک")),
     RingCategory("حمل‌ونقل", Icons.Outlined.DirectionsBus, Color(0xFF5799D5), listOf("رفت‌وآمد")),
     RingCategory("اجاره و خانه", Icons.Outlined.Home, Color(0xFF8A83CE), listOf("خانه")),
-    RingCategory("قبوض", Icons.Outlined.ReceiptLong, Color(0xFF43A99B)),
+    RingCategory("قبوض", Icons.AutoMirrored.Outlined.ReceiptLong, Color(0xFF43A99B)),
     RingCategory("خرید", Icons.Outlined.ShoppingBag, Color(0xFFCF78A5)),
     RingCategory("آموزش", Icons.Outlined.School, Color(0xFF7197C9)),
     RingCategory("سلامت", Icons.Outlined.LocalHospital, Color(0xFFD66C72)),
