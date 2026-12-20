@@ -1,6 +1,8 @@
 package app.chobkhat.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -36,7 +38,7 @@ fun HomeLayoutSettingsScreen(onBack:()->Unit,modifier:Modifier=Modifier){
  var visible by remember{mutableStateOf(prefs.getStringSet("home_visible_sections",defaults.toSet())?.toSet()?:defaults.toSet())}
  fun saveOrder(v:List<String>){order=v;prefs.edit().putString("home_section_order",v.joinToString(",")).apply()}
  fun saveVisible(v:Set<String>){visible=v;prefs.edit().putStringSet("home_visible_sections",v).apply()}
- Column(modifier.fillMaxSize().padding(horizontal=20.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+ Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){
    IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Outlined.ArrowBack,contentDescription="بازگشت")}
    Column{Text("چیدمان صفحه خانه",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("بخش‌ها را روشن یا خاموش کن و ترتیبشان را تغییر بده.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
