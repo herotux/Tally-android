@@ -44,6 +44,7 @@ private val destinations = listOf(
 fun ChobKhatApp() {
     var selected by remember { mutableIntStateOf(0) }
     var showTransactionForm by remember { mutableStateOf(false) }
+    var showGlobalSearch by remember { mutableStateOf(false) }
     var settingsPage by remember { mutableIntStateOf(0) }
     var selectedExpenseCategory by remember { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -59,7 +60,7 @@ fun ChobKhatApp() {
             containerColor = scheme.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                if (settingsPage == 0 && selectedExpenseCategory == null && !showTransactionForm) {
+                if (settingsPage == 0 && selectedExpenseCategory == null && !showTransactionForm && !showGlobalSearch) {
                     Surface(color = scheme.surface, border = BorderStroke(1.dp, scheme.outline),
                         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)) {
                         NavigationBar(containerColor = scheme.surface, contentColor = scheme.onSurface, tonalElevation = 0.dp) {
@@ -84,6 +85,7 @@ fun ChobKhatApp() {
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when {
+                    showGlobalSearch -> GlobalSearchScreen(onBack = { showGlobalSearch = false }, modifier = Modifier.fillMaxSize())
                     showTransactionForm -> CreateTransactionScreen(
                         onBack = { showTransactionForm = false },
                         onSaved = {
@@ -120,13 +122,15 @@ fun ChobKhatApp() {
                         onBack = { settingsPage = 1 },
                         modifier = Modifier.fillMaxSize()
                     )
+                    selected == 1 -> TransactionsScreen(modifier = Modifier.fillMaxSize())
                     selected == 2 -> AccountManagementScreen(modifier = Modifier.fillMaxSize())
                     selected == 0 -> Box(Modifier.fillMaxSize()) {
                         HomeScreen(
                             modifier = Modifier.fillMaxSize(),
                             centerMode = chartCenterMode,
                             onExpenseCategorySelected = { selectedExpenseCategory = it },
-                            onSettingsClick = { settingsPage = 1 }
+                            onSettingsClick = { settingsPage = 1 },
+                            onSearchClick = { showGlobalSearch = true }
                         )
                         FloatingActionButton(
                             onClick = { showTransactionForm = true },
