@@ -14,6 +14,14 @@ data class TallyRestoreReport(
     val categories: Int,
     val loans: Int,
     val assets: Int,
+    val commitments: Int,
+    val financialGoals: Int,
+    val goalMoves: Int,
+    val tasks: Int,
+    val habits: Int,
+    val events: Int,
+    val customTypes: Int,
+    val settingsKeys: Int,
     val formatVersion: Int
 )
 
@@ -29,6 +37,14 @@ object TallyBackupImporter {
             categories = root.optJSONArray("cats")?.length() ?: 0,
             loans = root.optJSONArray("loans")?.length() ?: 0,
             assets = root.optJSONArray("assets")?.length() ?: 0,
+            commitments = root.optJSONArray("commitments")?.length() ?: 0,
+            financialGoals = root.optJSONArray("financialGoals")?.length() ?: 0,
+            goalMoves = root.optJSONArray("goalMoves")?.length() ?: 0,
+            tasks = root.optJSONArray("tasks")?.length() ?: 0,
+            habits = root.optJSONArray("habits")?.length() ?: 0,
+            events = root.optJSONArray("events")?.length() ?: 0,
+            customTypes = root.optJSONArray("types")?.length() ?: 0,
+            settingsKeys = root.optJSONObject("settings")?.length() ?: 0,
             formatVersion = root.optInt("v", 1)
         )
     }
@@ -44,10 +60,10 @@ object TallyBackupImporter {
             for (i in 0 until accountArray.length()) {
                 val item = accountArray.optJSONObject(i) ?: continue
                 val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
-                if (!accountIds.add(id)) continue
+                val uniqueId = uniqueId(id, accountIds)
                 add(
                     AccountEntity(
-                        id = id,
+                        id = uniqueId,
                         name = item.optString("name").ifBlank { "حساب واردشده" },
                         balanceMinor = item.optString("opening").toLongOrNull()
                             ?: item.optDouble("opening", 0.0).toLong(),
@@ -58,10 +74,12 @@ object TallyBackupImporter {
                 )
             }
         }
+        val transactionIds = mutableSetOf<String>()
         val transactions = buildList {
             for (i in 0 until txnArray.length()) {
                 val item = txnArray.optJSONObject(i) ?: continue
-                val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+                val originalId = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+                val id = uniqueId(originalId, transactionIds)
                 val accountId = item.optString("account").takeIf { it in accountIds } ?: continue
                 val date = item.optString("date")
                 val timestamp = item.optLong("ts", 0L).takeIf { it > 0L } ?: parseDate(date) ?: continue
@@ -143,6 +161,17 @@ object TallyBackupImporter {
             )
         }
         return report.copy(accounts = accounts.size, transactions = transactions.size)
+    }
+
+    private fun uniqueId(base: String, used: MutableSet<String>): String {
+        if (used.add(base)) return base
+        var suffix = 1
+        var candidate: String
+        do {
+            candidate = "$base#$suffix"
+            suffix++
+        } while (!used.add(candidate))
+        return candidate
     }
 
     private fun parseDate(value: String): Long? = try {
