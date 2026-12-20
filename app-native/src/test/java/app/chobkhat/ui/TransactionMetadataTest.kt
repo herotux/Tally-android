@@ -2,8 +2,11 @@ package app.chobkhat.ui
 
 import app.chobkhat.data.local.TransactionEntity
 import org.junit.Assert.assertEquals
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.junit.Test
 
+@RunWith(RobolectricTestRunner::class)
 class TransactionMetadataTest {
     private fun transaction(title: String, payload: String) = TransactionEntity(
         id = "test",
