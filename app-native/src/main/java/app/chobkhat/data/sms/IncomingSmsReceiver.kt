@@ -20,22 +20,27 @@ class IncomingSmsReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent)
-                if (parts.isNotEmpty()) {
-                    val sender = parts.first().displayOriginatingAddress.orEmpty()
-                    val body = parts.joinToString(separator = "") { it.messageBody.orEmpty() }
-                    val receivedAt = parts.minOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
-                    val transactionHints = listOf("برداشت", "واریز", "خرید", "مانده", "کارت", "حساب", "انتقال", "تراکنش", "مبلغ")
-                    val looksLikeTransaction = transactionHints.any { body.contains(it, ignoreCase = true) }
-                    if (body.isNotBlank() && looksLikeTransaction) {
-                        DatabaseProvider.get(context).smsInbox().insert(
-                            SmsInboxEntity(
-                                id = "$sender:$receivedAt:" + UUID.randomUUID().toString(),
-                                sender = sender,
-                                body = body,
-                                receivedAt = receivedAt
-                            )
+                if (parts.isEmpty()) return@launch
+                val sender = parts.first().displayOriginatingAddress.orEmpty().trim()
+                val body = parts.joinToString(separator = "") { it.messageBody.orEmpty() }
+                val receivedAt = parts.minOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
+                val hints = listOf("برداشت", "واریز", "خرید", "مانده", "کارت", "حساب", "انتقال", "تراکنش", "مبلغ")
+                if (sender.isBlank() || body.isBlank() || hints.none { body.contains(it, ignoreCase = true) }) return@launch
+
+                val db = DatabaseProvider.get(context)
+                // Never collect a bank sender globally: the sender must have been explicitly linked to an account.
+                val linkedAccounts = db.accountSmsSenders().findAccountsForSender(sender)
+                linkedAccounts.forEach { link ->
+                    db.smsInbox().insert(
+                        SmsInboxEntity(
+                            id = UUID.nameUUIDFromBytes("$sender:$receivedAt:${link.accountId}".toByteArray()).toString(),
+                            sender = sender,
+                            body = body,
+                            receivedAt = receivedAt,
+                            accountId = link.accountId,
+                            source = "sms"
                         )
-                    }
+                    )
                 }
             } finally {
                 pending.finish()
