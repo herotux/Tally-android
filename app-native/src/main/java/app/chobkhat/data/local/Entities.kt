@@ -21,3 +21,12 @@ data class TransactionEntity(
     val occurredAtEpochMillis: Long,
     val kind: String
 )
+
+@Entity(tableName = "sms_inbox")
+data class SmsInboxEntity(
+    @PrimaryKey val id: String,
+    val sender: String,
+    val body: String,
+    val receivedAt: Long,
+    val reviewed: Boolean = false
+)
