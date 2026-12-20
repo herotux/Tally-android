@@ -34,8 +34,8 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     val db = remember(context) { DatabaseProvider.get(context) }
     val scope = rememberCoroutineScope()
     val messages by db.smsInbox().observeUnreviewed().collectAsState(initial = emptyList())
-    val hasPermission = context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var hasPermission by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> hasPermission = granted }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("پیامک‌های بررسی‌نشده", style = MaterialTheme.typography.titleLarge)
