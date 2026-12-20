@@ -106,6 +106,9 @@ fun ChobKhatApp() {
                     settingsPage == 1 -> AppSettingsScreen(
                         onBack = { settingsPage = 0 },
                         onChartSettingsClick = { settingsPage = 2 },
+                        onRestoreFinished = { message ->
+                            scope.launch { snackbarHostState.showSnackbar(message) }
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                     settingsPage == 2 -> ChartSettingsScreen(
@@ -117,6 +120,7 @@ fun ChobKhatApp() {
                         onBack = { settingsPage = 1 },
                         modifier = Modifier.fillMaxSize()
                     )
+                    selected == 2 -> AccountManagementScreen(modifier = Modifier.fillMaxSize())
                     selected == 0 -> Box(Modifier.fillMaxSize()) {
                         HomeScreen(
                             modifier = Modifier.fillMaxSize(),
