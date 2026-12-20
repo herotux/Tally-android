@@ -27,7 +27,7 @@ class IncomingSmsReceiver : BroadcastReceiver() {
                     if (body.isNotBlank()) {
                         DatabaseProvider.get(context).smsInbox().insert(
                             SmsInboxEntity(
-                                id = "$sender:$receivedAt:\${UUID.randomUUID()}",
+                                id = "$sender:$receivedAt:" + UUID.randomUUID().toString(),
                                 sender = sender,
                                 body = body,
                                 receivedAt = receivedAt
