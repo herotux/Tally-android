@@ -127,92 +127,108 @@ fun HomeScreen(
     ) {
         HomeHeader(monthLabel, onSettingsClick, onSearchClick)
 
-        BalanceCard(
-            balance = balance,
-            unit = unit,
-            accountCount = currencyAccounts.size,
-            visible = showBalance,
-            onToggleVisibility = { showBalance = !showBalance }
+        val homeSections: Map<String, @Composable () -> Unit> = mapOf(
+            "balance" to {
+                    BalanceCard(
+                        balance = balance,
+                        unit = unit,
+                        accountCount = currencyAccounts.size,
+                        visible = showBalance,
+                        onToggleVisibility = { showBalance = !showBalance }
+                    )
+            },
+            "chart" to {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionHeading("هزینه‌ها بر اساس دسته", "این ماه")
+                        CategoryRing(
+                            expenseAmounts = expenseAmounts,
+                            incomeTotal = income,
+                            expenseTotal = expense,
+                            currencyUnit = unit,
+                            centerMode = centerMode,
+                            onCenterModeChange = { showSummarySheet = true },
+                            onCategorySelected = onExpenseCategorySelected,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+            },
+            "monthly" to {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeading("خلاصه این ماه", monthLabel)
+                        MonthlyFlowCard(income, expense, unit)
+                    }
+            },
+            "weekly" to {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeading("روند هزینه‌ها", "هفت روز گذشته")
+                        WeeklySpendingCard(weekTx, weekExpense, unit)
+                    }
+            },
+            "accounts" to {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeading("حساب‌های من", "${currencyAccounts.size} حساب")
+                        if (currencyAccounts.isEmpty()) {
+                            EmptyPanel(
+                                Icons.Outlined.AccountBalanceWallet,
+                                "هنوز حسابی ثبت نشده",
+                                "با افزودن حساب، موجودی آن را در این بخش می‌بینی."
+                            )
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Column(Modifier.padding(horizontal = 16.dp)) {
+                                    currencyAccounts.take(3).forEachIndexed { index, account ->
+                                        AccountRow(account, unit, showBalance)
+                                        if (index < minOf(currencyAccounts.size, 3) - 1) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+            },
+            "recent" to {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeading("تراکنش‌های اخیر", "آخرین فعالیت‌های مالی")
+                        if (recent.isEmpty()) {
+                            EmptyPanel(
+                                Icons.AutoMirrored.Outlined.ReceiptLong,
+                                "هنوز تراکنشی ثبت نشده",
+                                "پس از ثبت اولین درآمد یا هزینه، فعالیت‌ها اینجا نمایش داده می‌شوند."
+                            )
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Column(Modifier.padding(horizontal = 16.dp)) {
+                                    recent.forEachIndexed { index, tx ->
+                                        TransactionRow(tx, unit)
+                                        if (index < recent.lastIndex) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+            },
+            "sms" to {
+                    SmsInboxSection()
+            }
         )
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeading("هزینه‌ها بر اساس دسته", "این ماه")
-            CategoryRing(
-                expenseAmounts = expenseAmounts,
-                incomeTotal = income,
-                expenseTotal = expense,
-                currencyUnit = unit,
-                centerMode = centerMode,
-                onCenterModeChange = { showSummarySheet = true },
-                onCategorySelected = onExpenseCategorySelected,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeading("خلاصه این ماه", monthLabel)
-            MonthlyFlowCard(income, expense, unit)
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeading("روند هزینه‌ها", "هفت روز گذشته")
-            WeeklySpendingCard(weekTx, weekExpense, unit)
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeading("حساب‌های من", "${currencyAccounts.size} حساب")
-            if (currencyAccounts.isEmpty()) {
-                EmptyPanel(
-                    Icons.Outlined.AccountBalanceWallet,
-                    "هنوز حسابی ثبت نشده",
-                    "با افزودن حساب، موجودی آن را در این بخش می‌بینی."
-                )
-            } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(Modifier.padding(horizontal = 16.dp)) {
-                        currencyAccounts.take(3).forEachIndexed { index, account ->
-                            AccountRow(account, unit, showBalance)
-                            if (index < minOf(currencyAccounts.size, 3) - 1) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeading("تراکنش‌های اخیر", "آخرین فعالیت‌های مالی")
-            if (recent.isEmpty()) {
-                EmptyPanel(
-                    Icons.AutoMirrored.Outlined.ReceiptLong,
-                    "هنوز تراکنشی ثبت نشده",
-                    "پس از ثبت اولین درآمد یا هزینه، فعالیت‌ها اینجا نمایش داده می‌شوند."
-                )
-            } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(Modifier.padding(horizontal = 16.dp)) {
-                        recent.forEachIndexed { index, tx ->
-                            TransactionRow(tx, unit)
-                            if (index < recent.lastIndex) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        SmsInboxSection()
+        val prefs = context.getSharedPreferences("chobkhat_preferences", android.content.Context.MODE_PRIVATE)
+        val savedOrder = prefs.getString("home_section_order", "balance,chart,monthly,weekly,accounts,recent,sms")!!.split(",").filter { it in homeSections }.distinct()
+        val sectionOrder = savedOrder + homeSections.keys.filter { it !in savedOrder }
+        val visibleSections = prefs.getStringSet("home_visible_sections", setOf("balance", "chart", "monthly", "weekly", "accounts", "recent", "sms")) ?: emptySet()
+        sectionOrder.filter { it in visibleSections }.forEach { section -> homeSections[section]?.invoke() }
         Spacer(Modifier.height(8.dp))
     }
     if (showSummarySheet) {
