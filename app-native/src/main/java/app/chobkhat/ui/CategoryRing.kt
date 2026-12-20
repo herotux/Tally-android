@@ -59,7 +59,7 @@ private data class RingCategory(
 private val ringCategories = listOf(
     RingCategory("مواد غذایی", Icons.Outlined.ShoppingBasket, Color(0xFFE6A23C)),
     RingCategory("غذا و رستوران", Icons.Outlined.Restaurant, Color(0xFFE87955), listOf("خوراک")),
-    RingCategory("حمل‌ونقل", Icons.Outlined.DirectionsBus, Color(0xFF5799D5)),
+    RingCategory("حمل‌ونقل", Icons.Outlined.DirectionsBus, Color(0xFF5799D5), listOf("رفت‌وآمد")),
     RingCategory("اجاره و خانه", Icons.Outlined.Home, Color(0xFF8A83CE), listOf("خانه")),
     RingCategory("قبوض", Icons.Outlined.ReceiptLong, Color(0xFF43A99B)),
     RingCategory("خرید", Icons.Outlined.ShoppingBag, Color(0xFFCF78A5)),
