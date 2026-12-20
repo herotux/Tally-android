@@ -71,6 +71,9 @@ interface SmsInboxDao {
 
     @Query("UPDATE sms_inbox SET reviewed = 1 WHERE id = :id")
     suspend fun markReviewed(id: String)
+
+    @Query("DELETE FROM sms_inbox")
+    suspend fun deleteAll()
 }
 
 @Dao
