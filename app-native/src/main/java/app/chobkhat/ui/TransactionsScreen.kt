@@ -101,7 +101,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                 Text(tx.title.ifBlank { if (transfer) "جابجایی" else "بدون عنوان" }, fontWeight = FontWeight.SemiBold,
                                     maxLines = 1)
                                 Text(
-                                    "${accountNames[tx.accountId] ?: "حساب حذف‌شده"}  •  " +
+                                    "${accountNames[tx.accountId] ?: "حساب حذف‌شده"}  •  ${tx.categoryLabel()}  •  " +
                                         SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(tx.occurredAtEpochMillis)),
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
