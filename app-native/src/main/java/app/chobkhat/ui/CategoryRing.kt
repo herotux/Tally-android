@@ -384,30 +384,54 @@ fun CategoryRing(
                         }
                     },
                     update = { chart ->
-                        val maxAmount = slices.maxOfOrNull { it.amount }?.toDouble()?.coerceAtLeast(1.0) ?: 1.0
-                        val entries = if (slices.isEmpty()) {
-                            listOf(PieEntry(1f, ""))
-                        } else {
-                            slices.map { slice ->
-                                PieEntry(
-                                    (slice.amount.toDouble() / maxAmount).toFloat(),
-                                    categories[slice.categoryIndex].title
-                                )
+                        // Imported backups can contain amounts spanning almost the full Long range.
+                        // Scale relative to the largest slice and keep every MPAndroidChart value
+                        // finite and strictly positive (Float underflow can otherwise create zero slices).
+                        try {
+                            val maxAmount = slices.maxOfOrNull { it.amount }
+                                ?.toDouble()
+                                ?.takeIf { it.isFinite() && it > 0.0 }
+                                ?: 1.0
+                            val entries = if (slices.isEmpty()) {
+                                listOf(PieEntry(1f, ""))
+                            } else {
+                                slices.mapNotNull { slice ->
+                                    val category = categories.getOrNull(slice.categoryIndex)
+                                        ?: return@mapNotNull null
+                                    val amount = slice.amount.toDouble()
+                                    if (!amount.isFinite() || amount <= 0.0) {
+                                        null
+                                    } else {
+                                        val ratio = (amount / maxAmount)
+                                            .takeIf { it.isFinite() && it > 0.0 }
+                                            ?: 0.000001
+                                        PieEntry(ratio.toFloat().coerceIn(0.000001f, 1f), category.title)
+                                    }
+                                }.ifEmpty { listOf(PieEntry(1f, "")) }
                             }
+                            val colors = if (slices.isEmpty() || entries.size == 1 && entries[0].label.isEmpty()) {
+                                listOf(emptyRingColor)
+                            } else {
+                                slices.mapNotNull { categories.getOrNull(it.categoryIndex)?.color?.toArgb() }
+                                    .ifEmpty { listOf(emptyRingColor) }
+                            }
+                            val dataSet = PieDataSet(entries, "").apply {
+                                setColors(colors)
+                                sliceSpace = 0f
+                                selectionShift = 0f
+                                setDrawValues(false)
+                            }
+                            chart.data = PieData(dataSet)
+                            chart.rotationAngle = ((270.0 + rotation * 360.0) % 360.0).toFloat()
+                                .takeIf { it.isFinite() } ?: 270f
+                            chart.notifyDataSetChanged()
+                            chart.invalidate()
+                        } catch (error: RuntimeException) {
+                            // A malformed imported category must never take down the home screen.
+                            android.util.Log.e("CategoryRing", "Unable to render imported category data", error)
+                            runCatching { chart.clear() }
+                            runCatching { chart.invalidate() }
                         }
-                        val dataSet = PieDataSet(entries, "").apply {
-                            setColors(
-                                if (slices.isEmpty()) listOf(emptyRingColor)
-                                else slices.map { categories[it.categoryIndex].color.toArgb() }
-                            )
-                            sliceSpace = 0f
-                            selectionShift = 0f
-                            setDrawValues(false)
-                        }
-                        chart.data = PieData(dataSet)
-                        chart.rotationAngle = (270.0 + rotation * 360.0).toFloat() % 360f
-                        chart.notifyDataSetChanged()
-                        chart.invalidate()
                     }
                 )
 
