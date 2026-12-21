@@ -106,6 +106,68 @@ private fun validSheba(value: String): Boolean {
     return remainder == 1
 }
 
+private data class AccountBankDefinition(
+    val id: String,
+    val iban: String?,
+    val bins: List<String>,
+    val parentId: String? = null
+)
+
+private val accountBankRegistry = listOf(
+    AccountBankDefinition("melli", "017", listOf("603799", "636214")),
+    AccountBankDefinition("mellat", "012", listOf("610433", "991975")),
+    AccountBankDefinition("tejarat", "018", listOf("627353", "585983")),
+    AccountBankDefinition("saderat", "019", listOf("603769")),
+    AccountBankDefinition("sepah", "015", listOf("589210", "627381", "639599", "636949", "639370")),
+    AccountBankDefinition("refah", "013", listOf("589463")),
+    AccountBankDefinition("maskan", "014", listOf("628023")),
+    AccountBankDefinition("keshavarzi", "016", listOf("603770", "639217")),
+    AccountBankDefinition("sanat-madan", "011", listOf("627961")),
+    AccountBankDefinition("post", "021", listOf("627760")),
+    AccountBankDefinition("tosee-saderat", "020", listOf("627648", "207177")),
+    AccountBankDefinition("tosee-taavon", "022", listOf("502908")),
+    AccountBankDefinition("tosee-credit", "051", listOf("628157")),
+    AccountBankDefinition("parsian", "054", listOf("622106", "639194", "627884")),
+    AccountBankDefinition("pasargad", "057", listOf("502229", "639347")),
+    AccountBankDefinition("karafarin", "053", listOf("627488", "502910")),
+    AccountBankDefinition("saman", "056", listOf("621986")),
+    AccountBankDefinition("blu", null, listOf("62198618", "62198619"), "saman"),
+    AccountBankDefinition("eghtesad-novin", "055", listOf("627412")),
+    AccountBankDefinition("sarmayeh", "058", listOf("639607")),
+    AccountBankDefinition("sina", "059", listOf("639346")),
+    AccountBankDefinition("mehr-iran", "060", listOf("606373")),
+    AccountBankDefinition("shahr", "061", listOf("502806", "504706")),
+    AccountBankDefinition("gardeshgari", "064", listOf("505416", "505426")),
+    AccountBankDefinition("dey", "066", listOf("502938")),
+    AccountBankDefinition("iran-zamin", "069", listOf("505785")),
+    AccountBankDefinition("resalat", "070", listOf("504172")),
+    AccountBankDefinition("melal", "075", listOf("606256")),
+    AccountBankDefinition("khavarmianeh", "078", listOf("585947")),
+    AccountBankDefinition("iran-venezuela", "095", emptyList()),
+    AccountBankDefinition("central-bank", "010", listOf("636795"))
+)
+
+private fun bankIdFromCard(card: String): String? {
+    val digits = accountDigits(card)
+    return accountBankRegistry.flatMap { bank -> bank.bins.map { it to bank } }
+        .sortedByDescending { it.first.length }
+        .firstOrNull { (prefix, _) -> digits.startsWith(prefix) }?.second?.id
+}
+
+private fun bankIdFromSheba(sheba: String): String? {
+    val compact = sheba.trim().uppercase().replace(" ", "")
+    if (!validSheba(compact)) return null
+    val code = compact.substring(4, 7)
+    return accountBankRegistry.firstOrNull { it.iban == code }?.id
+}
+
+private fun compatibleBankIds(first: String, second: String): Boolean {
+    if (first == second) return true
+    val a = accountBankRegistry.firstOrNull { it.id == first }
+    val b = accountBankRegistry.firstOrNull { it.id == second }
+    return a?.parentId == second || b?.parentId == first
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountManagementScreen(modifier: Modifier = Modifier) {
@@ -669,50 +731,14 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         accountType == "bank" && card.isNotBlank() && !validBankCard(card) -> accountFormError = "شماره کارت معتبر نیست."
                         accountType == "bank" && sheba.isNotBlank() && !validSheba(sheba) -> accountFormError = "شماره شبا معتبر نیست."
                         else -> {
-                            val detectedBank = when {
-                                card.startsWith("62198618") -> "blu"
-                                card.startsWith("603799") || card.startsWith("636214") -> "melli"
-                                card.startsWith("610433") -> "mellat"
-                                card.startsWith("627353") || card.startsWith("585983") -> "tejarat"
-                                card.startsWith("603769") -> "saderat"
-                                card.startsWith("589210") || card.startsWith("627381") -> "sepah"
-                                card.startsWith("502229") || card.startsWith("639347") -> "pasargad"
-                                card.startsWith("622106") || card.startsWith("639194") -> "parsian"
-                                card.startsWith("621986") -> "saman"
-                                sheba.length == 26 && sheba.startsWith("IR") -> when (sheba.substring(4, 7)) {
-                                    "017", "062" -> "melli"
-                                    "012" -> "mellat"
-                                    "018" -> "tejarat"
-                                    "019" -> "saderat"
-                                    "015" -> "sepah"
-                                    "013" -> "refah"
-                                    "014" -> "maskan"
-                                    "016" -> "keshavarzi"
-                                    "011" -> "sanat-madan"
-                                    "021" -> "post"
-                                    "020" -> "tosee-saderat"
-                                    "022" -> "tosee-taavon"
-                                    "054" -> "parsian"
-                                    "057" -> "pasargad"
-                                    "053" -> "karafarin"
-                                    "056" -> "saman"
-                                    "055" -> "eghtesad-novin"
-                                    "058" -> "sarmayeh"
-                                    "059" -> "sina"
-                                    "060" -> "mehr-iran"
-                                    "061" -> "shahr"
-                                    "064" -> "gardeshgari"
-                                    "066" -> "dey"
-                                    "069" -> "iran-zamin"
-                                    "070" -> "resalat"
-                                    "075" -> "melal"
-                                    "078" -> "khavarmianeh"
-                                    "095" -> "iran-venezuela"
-                                    "010" -> "central-bank"
-                                    else -> ""
-                                }
-                                else -> ""
+                            val cardBank = if (card.isBlank()) null else bankIdFromCard(card)
+                            val shebaBank = if (sheba.isBlank()) null else bankIdFromSheba(sheba)
+                            if (cardBank != null && shebaBank != null && !compatibleBankIds(cardBank, shebaBank)) {
+                                accountFormError = "بانک شماره کارت و شبا با یکدیگر مطابقت ندارند."
+                                return@Button
                             }
+                            val detectedBank = cardBank ?: shebaBank ?: ""
+
                             val old = accounts.firstOrNull { it.id == editingAccountId }
                             val opening = balance.toLongOrNull() ?: 0L
                             val signedBalance = if (accountType == "card") -kotlin.math.abs(opening) else opening
