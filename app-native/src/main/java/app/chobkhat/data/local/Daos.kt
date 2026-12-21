@@ -63,7 +63,15 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(transactions: List<TransactionEntity>)
 
-    @Query("UPDATE transactions SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
+    @Query("""
+        UPDATE transactions
+        SET accountId = CASE WHEN accountId = :sourceAccountId THEN :targetAccountId ELSE accountId END,
+            payloadJson = replace(
+                replace(payloadJson, '"account":"' || :sourceAccountId || '"', '"account":"' || :targetAccountId || '"'),
+                '"to":"' || :sourceAccountId || '"', '"to":"' || :targetAccountId || '"'
+            )
+        WHERE accountId = :sourceAccountId OR payloadJson LIKE '%' || '"to":"' || :sourceAccountId || '"' || '%'
+    """)
     suspend fun moveAccountTransactions(sourceAccountId: String, targetAccountId: String): Int
 
     @Query("DELETE FROM transactions")
@@ -150,8 +158,34 @@ interface TallyBackupDao {
     @Query("SELECT * FROM tally_operational_records WHERE collectionName = :collectionName ORDER BY dateValue, recordId")
     suspend fun getOperationalRecords(collectionName: String): List<TallyOperationalRecordEntity>
 
-    @Query("UPDATE tally_operational_records SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
+    @Query("""
+        UPDATE tally_operational_records
+        SET accountId = :targetAccountId,
+            payloadJson = replace(payloadJson, '"account":"' || :sourceAccountId || '"', '"account":"' || :targetAccountId || '"')
+        WHERE accountId = :sourceAccountId
+    """)
     suspend fun moveOperationalAccountReferences(sourceAccountId: String, targetAccountId: String): Int
+
+    @Query("""
+        UPDATE tally_backup_records
+        SET payloadJson = replace(
+            replace(payloadJson, '"account":"' || :sourceAccountId || '"', '"account":"' || :targetAccountId || '"'),
+            '"to":"' || :sourceAccountId || '"', '"to":"' || :targetAccountId || '"'
+        )
+        WHERE payloadJson LIKE '%' || '"account":"' || :sourceAccountId || '"' || '%'
+           OR payloadJson LIKE '%' || '"to":"' || :sourceAccountId || '"' || '%'
+    """)
+    suspend fun moveRawBackupAccountReferences(sourceAccountId: String, targetAccountId: String): Int
+
+    @Query("""
+        UPDATE tally_backup_archive
+        SET rawJson = replace(
+            replace(rawJson, '"account":"' || :sourceAccountId || '"', '"account":"' || :targetAccountId || '"'),
+            '"to":"' || :sourceAccountId || '"', '"to":"' || :targetAccountId || '"'
+        )
+        WHERE id = 1
+    """)
+    suspend fun moveArchiveAccountReferences(sourceAccountId: String, targetAccountId: String): Int
 
     @Query("SELECT * FROM tally_operational_records ORDER BY collectionName, dateValue DESC")
     fun observeAllOperationalRecords(): Flow<List<TallyOperationalRecordEntity>>
@@ -199,7 +233,12 @@ interface FinancialLoanDao {
     @Query("DELETE FROM financial_loans")
     suspend fun deleteAll()
 
-    @Query("UPDATE financial_loans SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
+    @Query("""
+        UPDATE financial_loans
+        SET accountId = :targetAccountId,
+            payloadJson = replace(payloadJson, '"account":"' || :sourceAccountId || '"', '"account":"' || :targetAccountId || '"')
+        WHERE accountId = :sourceAccountId
+    """)
     suspend fun moveAccountLoans(sourceAccountId: String, targetAccountId: String): Int
 
     @Query("DELETE FROM financial_loans WHERE id = :id")
@@ -229,7 +268,12 @@ interface FinancialLoanEntryDao {
     @Query("DELETE FROM financial_loan_entries WHERE id = :id")
     suspend fun delete(id: String)
 
-    @Query("UPDATE financial_loan_entries SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
+    @Query("""
+        UPDATE financial_loan_entries
+        SET accountId = :targetAccountId,
+            payloadJson = replace(payloadJson, '"account":"' || :sourceAccountId || '"', '"account":"' || :targetAccountId || '"')
+        WHERE accountId = :sourceAccountId
+    """)
     suspend fun moveAccountEntries(sourceAccountId: String, targetAccountId: String): Int
 
     @Query("DELETE FROM financial_loan_entries WHERE loanId = :loanId")
