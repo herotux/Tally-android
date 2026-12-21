@@ -133,6 +133,38 @@ object DatabaseProvider {
         }
     }
 
+
+    private val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS financial_commitments (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    kind TEXT NOT NULL,
+                    direction TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    person TEXT NOT NULL,
+                    amountMinor INTEGER NOT NULL,
+                    currencyCode TEXT NOT NULL,
+                    dueDate TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    checkNumber TEXT NOT NULL,
+                    bankName TEXT NOT NULL,
+                    groupId TEXT NOT NULL,
+                    part INTEGER NOT NULL,
+                    parts INTEGER NOT NULL,
+                    note TEXT NOT NULL,
+                    settlementAccountId TEXT NOT NULL,
+                    settledAt TEXT NOT NULL,
+                    transactionId TEXT NOT NULL,
+                    payloadJson TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitments_dueDate ON financial_commitments(dueDate)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitments_groupId ON financial_commitments(groupId)")
+        }
+    }
+
     @Volatile
     private var instance: ChobKhatDatabase? = null
 
@@ -142,6 +174,6 @@ object DatabaseProvider {
                 context.applicationContext,
                 ChobKhatDatabase::class.java,
                 "chobkhat.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { instance = it }
         }
 }
