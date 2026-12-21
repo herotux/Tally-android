@@ -630,7 +630,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
-                    val currencyLocked = editingAccountId != null && transactions.any { it.accountId == editingAccountId }
+                    val currencyLocked = editingAccountId != null && transactions.any { it.accountId == editingAccountId || it.payloadJson.contains(editingAccountId!!) }
                     Text("واحد پول", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("IRR" to "ریال", "IRT" to "تومان", "USD" to "دلار", "EUR" to "یورو").forEach { (code, title) ->
@@ -806,8 +806,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 val foreground = if (androidx.compose.ui.graphics.Color(cardColor).luminance() > .52f) androidx.compose.ui.graphics.Color(0xFF17211E) else androidx.compose.ui.graphics.Color.White
                 Surface(shape = RoundedCornerShape(20.dp), color = androidx.compose.ui.graphics.Color(cardColor)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (meta?.optString("accountType") == "bank" && meta?.optString("bankLogoId").orEmpty().isNotBlank()) {
-                            BankLogo(meta?.optString("bankLogoId").orEmpty(), Modifier.size(48.dp))
+                        if (meta?.optString("accountType") == "bank" && meta?.optString("bankLogoId").orEmpty().ifBlank { meta?.optString("bankId").orEmpty() }.isNotBlank()) {
+                            BankLogo(meta?.optString("bankLogoId").orEmpty().ifBlank { meta?.optString("bankId").orEmpty() }, Modifier.size(48.dp))
                         } else if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.headlineMedium)
                         else Icon(when (meta?.optString("chobkhatIcon")) {
                             "bank" -> Icons.Outlined.AccountBalance
@@ -897,12 +897,15 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         accountColor = cardColor
                         customAccountColors = buildList {
                             val stored = meta?.optJSONArray("chobkhatCustomColors")
-                            if (stored != null) for (index in 0 until stored.length()) stored.optString(index).takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}")) }?.let(::add)
+                            if (stored != null) for (index in 0 until stored.length()) {
+                                val value = stored.optString(index)
+                                if (value.matches(Regex("#[0-9A-Fa-f]{6}"))) add(value.uppercase())
+                            }
                         }
                         bankCardNumber = bankCard
                         bankSheba = bankShebaValue
                         bankAccountNumber = bankAccountValue
-                        bankLogoId = meta?.optString("bankLogoId").orEmpty()
+                        bankLogoId = meta?.optString("bankLogoId").orEmpty().ifBlank { meta?.optString("bankId").orEmpty() }
                         accountFormError = null
                         showNewAccount = true
                     }) { Text("ویرایش حساب") }
@@ -927,35 +930,12 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         }
                     }
                 }
-                Text("شخصی‌سازی حساب", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                val detailPalette = listOf("#15A06F", "#C98500", "#0A91B8", "#7C9A0D", "#A646C9", "#E0578C", "#4B5FD6", "#E0504F", "#2A78D6", "#DF5F2B", "#00897B", "#B0671F", "#5F7389", "#C2185B", "#689F38", "#6A3FB5", "#0288D1", "#A1887F")
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    detailPalette.chunked(9).forEach { group ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            group.forEach { hex ->
-                                val color = android.graphics.Color.parseColor(hex)
-                                Surface(Modifier.size(32.dp).clickable {
-                                    val updated = org.json.JSONObject(account.payloadJson).put("chobkhatColor", hex)
-                                    val changed = account.copy(payloadJson = updated.toString())
-                                    scope.launch { db.accounts().upsert(changed) }
-                                    selectedAccount = changed
-                                }, shape = CircleShape, color = androidx.compose.ui.graphics.Color(color),
-                                    border = androidx.compose.foundation.BorderStroke(if (cardColor == color) 3.dp else 1.dp, MaterialTheme.colorScheme.outline)) {}
-                            }
-                        }
-                    }
-                }
-                Text("شکلک حساب", style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accountEmojiOptions.forEach { emoji ->
-                        Surface(Modifier.size(40.dp).clickable {
-                            val updated = org.json.JSONObject(account.payloadJson).put("chobkhatEmoji", emoji)
-                            val changed = account.copy(payloadJson = updated.toString())
-                            scope.launch { db.accounts().upsert(changed) }
-                            selectedAccount = changed
-                        }, shape = RoundedCornerShape(12.dp), color = if (meta?.optString("chobkhatEmoji") == emoji) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
-                            Box(contentAlignment = Alignment.Center) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
-                        }
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("دریافت خودکار تراکنش‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("تنظیم پیامک و اعلان بانکی برای این حساب",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
