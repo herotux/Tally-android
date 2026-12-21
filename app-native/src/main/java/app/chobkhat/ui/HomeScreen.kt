@@ -178,9 +178,12 @@ fun HomeScreen(
     }
     val now = remember { System.currentTimeMillis() }
     var selectedPeriod by rememberSaveable { mutableStateOf(HomePeriod.MONTH) }
-    var periodOffset by rememberSaveable { mutableIntStateOf(0) }
-    val selectedRange = remember(selectedPeriod, periodOffset, now) {
-        homeDateRange(selectedPeriod, periodOffset, now)
+    var periodAnchor by rememberSaveable { mutableLongStateOf(now) }
+    var rangeStart by rememberSaveable { mutableLongStateOf(now) }
+    var rangeEnd by rememberSaveable { mutableLongStateOf(now) }
+    var showPeriodDialog by rememberSaveable { mutableStateOf(false) }
+    val selectedRange = remember(selectedPeriod, periodAnchor, rangeStart, rangeEnd) {
+        homeDateRange(selectedPeriod, periodAnchor, rangeStart, rangeEnd)
     }
     val monthStart = selectedRange.start
     val monthEnd = selectedRange.end
@@ -230,26 +233,49 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         HomeHeader(monthLabel, onSettingsClick, onSearchClick)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                HomePeriod.values().forEachIndexed { index, period ->
-                    SegmentedButton(
-                        selected = selectedPeriod == period,
-                        onClick = { selectedPeriod = period; periodOffset = 0 },
-                        shape = SegmentedButtonDefaults.itemShape(index, HomePeriod.values().size)
-                    ) { Text(period.label, fontSize = 11.sp) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconButton(onClick = {
+                val cal = IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply { timeInMillis = periodAnchor }
+                when (selectedPeriod) {
+                    HomePeriod.DAY -> cal.add(IcuCalendar.DAY_OF_MONTH, -1)
+                    HomePeriod.RANGE -> {
+                        val span = ((rangeEnd - rangeStart) / 86_400_000L + 1).toInt()
+                        rangeStart = IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply { timeInMillis = rangeStart; add(IcuCalendar.DAY_OF_MONTH, -span) }.timeInMillis
+                        rangeEnd = IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply { timeInMillis = rangeEnd; add(IcuCalendar.DAY_OF_MONTH, -span) }.timeInMillis
+                    }
+                    HomePeriod.MONTH -> cal.add(IcuCalendar.MONTH, -1)
+                    HomePeriod.YEAR -> cal.add(IcuCalendar.YEAR, -1)
+                }
+                periodAnchor = cal.timeInMillis
+            }) { Icon(Icons.Outlined.ChevronRight, contentDescription = "بازه قبلی") }
+            Surface(modifier = Modifier.weight(1f).clickable { showPeriodDialog = true }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Text(monthLabel, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.width(7.dp))
+                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "انتخاب بازه زمانی", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { periodOffset-- }) {
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = "بازه قبلی")
+            IconButton(enabled = selectedRange.end < now, onClick = {
+                val cal = IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply { timeInMillis = periodAnchor }
+                when (selectedPeriod) {
+                    HomePeriod.DAY -> cal.add(IcuCalendar.DAY_OF_MONTH, 1)
+                    HomePeriod.RANGE -> {
+                        val span = ((rangeEnd - rangeStart) / 86_400_000L + 1).toInt()
+                        rangeStart = IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply { timeInMillis = rangeStart; add(IcuCalendar.DAY_OF_MONTH, span) }.timeInMillis
+                        rangeEnd = IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply { timeInMillis = rangeEnd; add(IcuCalendar.DAY_OF_MONTH, span) }.timeInMillis
+                    }
+                    HomePeriod.MONTH -> cal.add(IcuCalendar.MONTH, 1)
+                    HomePeriod.YEAR -> cal.add(IcuCalendar.YEAR, 1)
                 }
-                Text(monthLabel, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                IconButton(onClick = { if (periodOffset < 0) periodOffset++ }, enabled = periodOffset < 0) {
-                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "بازه بعدی")
-                }
-            }
+                periodAnchor = minOf(cal.timeInMillis, now)
+            }) { Icon(Icons.Outlined.ChevronLeft, contentDescription = "بازه بعدی") }
+        }
+        if (showPeriodDialog) {
+            HomePeriodDialog(period = selectedPeriod, anchor = periodAnchor, rangeStart = rangeStart, rangeEnd = rangeEnd,
+                onDismiss = { showPeriodDialog = false },
+                onApply = { newPeriod, anchor, start, end ->
+                    selectedPeriod = newPeriod; periodAnchor = anchor; rangeStart = start; rangeEnd = end; showPeriodDialog = false
+                })
         }
 
         val homeSections: Map<String, @Composable () -> Unit> = mapOf(
