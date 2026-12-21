@@ -245,11 +245,6 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
                 runCatching {
                     db.withTransaction {
                         val current = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
-                        val liveEntries = db.financialLoanEntries().getForLoan(current.id)
-                        val liveTotal = liveEntries.filter { it.entryKind == "draw" }.sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
-                        val livePaid = liveEntries.filter { it.entryKind != "draw" }.sumOf { it.amountMinor }
-                        val liveRemaining = (liveTotal - livePaid).coerceAtLeast(0L)
-                        require(current.status == "open" && amount in 1..liveRemaining)
                         require(account.currencyCode == current.currencyCode)
                         val entryId = UUID.randomUUID().toString()
                         val signed = if (current.kind == "lend") -amount else amount
@@ -274,7 +269,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
                 runCatching {
                     db.withTransaction {
                         val current = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
-                        require(amount in 1..loanLeft(loan.id))
+                        val liveEntries = db.financialLoanEntries().getForLoan(current.id)
+                        val liveTotal = liveEntries.filter { it.entryKind == "draw" }.sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
+                        val livePaid = liveEntries.filter { it.entryKind != "draw" }.sumOf { it.amountMinor }
+                        val liveRemaining = (liveTotal - livePaid).coerceAtLeast(0L)
+                        require(current.status == "open" && amount in 1..liveRemaining)
                         require(account.currencyCode == current.currencyCode)
                         val txnId = UUID.randomUUID().toString()
                         val signed = if (current.kind == "lend") amount else -amount
