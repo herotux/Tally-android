@@ -144,6 +144,7 @@ fun ChobKhatApp() {
                         HomeScreen(
                             modifier = Modifier.fillMaxSize(),
                             centerMode = chartCenterMode,
+                            highlightedCategory = selectedExpenseCategory,
                             onExpenseCategorySelected = { category ->
                                 val enabled = preferences.getBoolean("category_haptic_enabled", true)
                                 if (enabled) {
