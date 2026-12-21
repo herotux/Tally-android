@@ -42,6 +42,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -149,6 +150,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var financialAmount by remember { mutableStateOf("") }
     var financialCounterpartyId by remember { mutableStateOf<String?>(null) }
     val selectedAccountId = selectedAccount?.id.orEmpty()
+    val accountDetailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedSenders by db.accountSmsSenders().observeForAccount(selectedAccountId).collectAsState(initial = emptyList())
 
     fun loadSenders() {
@@ -707,7 +709,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
 
     val account = selectedAccount
     if (account != null) {
-        ModalBottomSheet(onDismissRequest = { selectedAccount = null }) {
+        ModalBottomSheet(sheetState = accountDetailSheetState, onDismissRequest = { selectedAccount = null }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val meta = runCatching { org.json.JSONObject(account.payloadJson) }.getOrNull()
