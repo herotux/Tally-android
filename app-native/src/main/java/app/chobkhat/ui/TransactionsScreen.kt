@@ -105,7 +105,6 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                             Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(tx.title.ifBlank { if (transfer) "جابجایی" else "بدون عنوان" }, fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1)
                                 val metadata = remember(tx.payloadJson) { runCatching { JSONObject(tx.payloadJson) }.getOrNull() }
                                 val counterpartyName = counterpartyNames[metadata?.optString("counterpartyId").orEmpty()]
                                 if (!counterpartyName.isNullOrBlank()) {
