@@ -74,6 +74,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val accountEmojiOptions = listOf(
+    "💳", "🏦", "💵", "💰", "👛", "🪙", "💎", "📈", "🎯", "🚗", "🏠", "✈️", "🛍️", "🎁", "📦",
+    "💻", "📱", "⌚", "📷", "🎧", "🎮", "⚽", "🏀", "🎨", "🎵", "📚", "✏️", "🎓", "🧰", "🔧",
+    "🏥", "💊", "🩺", "🐾", "🌱", "🌳", "🌸", "☀️", "🌙", "⭐", "🔥", "💡", "🔑", "🔒", "🛡️",
+    "🛒", "🍎", "🍽️", "☕", "🍰", "🎂", "🧳", "🏕️", "⛽", "🚕", "🚙", "🚲", "🛵", "🚆", "🚀",
+    "🏡", "🏢", "🏬", "🏭", "🏦", "🏨", "🏫", "🏛️", "🎁", "🧸", "👶", "👨‍👩‍👧", "💍", "💐", "🪴"
+)
+
 private data class SmsSenderPreview(val address: String, val body: String, val date: Long)
 
 private fun accountDigits(value: String): String = value.mapNotNull { ch ->
@@ -200,6 +208,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var accountIcon by remember { mutableStateOf("wallet") }
     var accountEmoji by remember { mutableStateOf("") }
     var customColorHex by remember { mutableStateOf("") }
+    var customAccountColors by remember { mutableStateOf<List<String>>(emptyList()) }
     var search by remember { mutableStateOf("") }
     var deviceSenders by remember { mutableStateOf<List<SmsSenderPreview>>(emptyList()) }
     var chosen by remember { mutableStateOf(setOf<String>()) }
@@ -265,7 +274,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 accountName = ""; currency = "IRR"; balance = "0"
                 accountType = "bank"; accountIcon = "bank"; accountEmoji = ""
                 bankCardNumber = ""; bankSheba = ""; bankAccountNumber = ""; bankLogoId = ""
-                accountColor = 0xFF176B5B.toInt(); accountFormError = null
+                accountColor = 0xFF176B5B.toInt(); customAccountColors = emptyList(); accountFormError = null
                 showNewAccount = true
             }) { Text("حساب جدید") }
         }
@@ -621,12 +630,16 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                    val currencyLocked = editingAccountId != null && transactions.any { it.accountId == editingAccountId }
                     Text("واحد پول", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("IRR" to "ریال", "IRT" to "تومان", "USD" to "دلار", "EUR" to "یورو").forEach { (code, title) ->
-                            FilterChip(selected = currency == code, onClick = { currency = code }, label = { Text(title) })
+                            FilterChip(selected = currency == code, enabled = !currencyLocked,
+                                onClick = { currency = code }, label = { Text(title) })
                         }
                     }
+                    if (currencyLocked) Text("واحد پول حسابی که تراکنش دارد قابل تغییر نیست؛ برای حفظ ارزش سوابق مالی، حساب جداگانه بساز.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(balance, { balance = accountDigits(it) }, modifier = Modifier.fillMaxWidth(),
                         singleLine = true, label = { Text(if (accountType == "card") "بدهی فعلی کارت" else "موجودی آغازین") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
@@ -678,8 +691,9 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     }
                     Text("رنگ حساب", style = MaterialTheme.typography.labelLarge)
                     val accountPalette = listOf("#15A06F", "#C98500", "#0A91B8", "#7C9A0D", "#A646C9", "#E0578C", "#4B5FD6", "#E0504F", "#2A78D6", "#DF5F2B", "#00897B", "#B0671F", "#5F7389", "#C2185B", "#689F38", "#6A3FB5", "#0288D1", "#A1887F")
+                    val availableColors = (accountPalette + customAccountColors).distinct()
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        accountPalette.chunked(9).forEach { group ->
+                        availableColors.chunked(9).forEach { group ->
                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 group.forEach { hex ->
                                     val color = android.graphics.Color.parseColor(hex)
@@ -696,7 +710,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             singleLine = true, label = { Text("رنگ دلخواه؛ مانند #12A4C7") })
                         TextButton(onClick = {
                             runCatching { android.graphics.Color.parseColor(customColorHex.trim()) }
-                                .onSuccess { accountColor = it }
+                                .onSuccess { accountColor = it; customAccountColors = (customAccountColors + customColorHex.trim().uppercase()).distinct().takeLast(36) }
                                 .onFailure { accountFormError = "کد رنگ معتبر نیست." }
                         }) { Text("اعمال") }
                     }
@@ -707,8 +721,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                 label = { Text(when (key) { "bank" -> "بانک"; "card" -> "کارت"; else -> "کیف پول" }) })
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("💳", "🏦", "💵", "💰", "👛", "🪙", "💎", "📈", "🎯", "🚗", "🏠", "✈️", "🛍️", "🎁", "📦").forEach { emoji ->
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accountEmojiOptions.forEach { emoji ->
                             Surface(Modifier.size(40.dp).clickable { accountEmoji = emoji }, shape = RoundedCornerShape(12.dp),
                                 color = if (accountEmoji == emoji) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                 border = androidx.compose.foundation.BorderStroke(if (accountEmoji == emoji) 2.dp else 1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -746,7 +760,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                 .put("accountType", accountType)
                                 .put("chobkhatColor", String.format("#%06X", 0xFFFFFF and accountColor))
                                 .put("chobkhatIcon", accountIcon)
-                                .put("chobkhatEmoji", accountEmoji)
+                                 .put("chobkhatEmoji", accountEmoji)
+                                .put("chobkhatCustomColors", org.json.JSONArray(customAccountColors))
                                 .put("bankId", detectedBank.ifBlank { bankLogoId })
                                 .put("bankLogoId", bankLogoId.ifBlank { detectedBank })
                                 .put("bankCardNumber", card).put("bankCardLast4", card.takeLast(4))
@@ -880,6 +895,10 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         accountIcon = meta?.optString("chobkhatIcon").orEmpty().ifBlank { "wallet" }
                         accountEmoji = meta?.optString("chobkhatEmoji").orEmpty()
                         accountColor = cardColor
+                        customAccountColors = buildList {
+                            val stored = meta?.optJSONArray("chobkhatCustomColors")
+                            if (stored != null) for (index in 0 until stored.length()) stored.optString(index).takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}")) }?.let(::add)
+                        }
                         bankCardNumber = bankCard
                         bankSheba = bankShebaValue
                         bankAccountNumber = bankAccountValue
@@ -928,7 +947,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }
                 Text("شکلک حساب", style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("💳", "🏦", "💵", "💰", "👛", "🪙", "💎", "📈", "🎯", "🚗", "🏠", "✈️", "🛍️", "🎁", "📦").forEach { emoji ->
+                    accountEmojiOptions.forEach { emoji ->
                         Surface(Modifier.size(40.dp).clickable {
                             val updated = org.json.JSONObject(account.payloadJson).put("chobkhatEmoji", emoji)
                             val changed = account.copy(payloadJson = updated.toString())
