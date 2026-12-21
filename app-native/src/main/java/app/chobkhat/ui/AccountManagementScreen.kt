@@ -619,6 +619,36 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         Text(formatAmount(account.balanceMinor) + " " + account.currencyCode, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = foreground)
                     }
                 }
+                val bankCard = meta?.optString("bankCardNumber").orEmpty()
+                val bankShebaValue = meta?.optString("bankIban").orEmpty()
+                val bankAccountValue = meta?.optString("bankAccountNumber").orEmpty()
+                if (bankCard.isNotBlank() || bankShebaValue.isNotBlank() || bankAccountValue.isNotBlank()) {
+                    Text("شناسه‌های بانکی", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    if (bankCard.isNotBlank()) Text("شماره کارت: \$bankCard")
+                    if (bankShebaValue.isNotBlank()) Text("شماره شبا: \$bankShebaValue")
+                    if (bankAccountValue.isNotBlank()) Text("شماره حساب: \$bankAccountValue")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        editingAccountId = account.id
+                        accountName = account.name
+                        currency = account.currencyCode
+                        balance = kotlin.math.abs(account.balanceMinor).toString()
+                        accountType = meta?.optString("accountType").orEmpty().ifBlank { "bank" }
+                        accountIcon = meta?.optString("chobkhatIcon").orEmpty().ifBlank { "wallet" }
+                        accountColor = cardColor
+                        bankCardNumber = bankCard
+                        bankSheba = bankShebaValue
+                        bankAccountNumber = bankAccountValue
+                        bankLogoId = meta?.optString("bankLogoId").orEmpty()
+                        accountFormError = null
+                        showNewAccount = true
+                    }) { Text("ویرایش حساب") }
+                    OutlinedButton(onClick = {
+                        scope.launch { db.accounts().upsert(account.copy(archived = true)) }
+                        selectedAccount = null
+                    }) { Text("بایگانی") }
+                }
                 Text("رنگ کارت و نشان حساب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(0xFF176B5B.toInt(), 0xFF315C9B.toInt(), 0xFF8A5C9E.toInt(), 0xFFB36B35.toInt(), 0xFF46545F.toInt()).forEach { color ->
