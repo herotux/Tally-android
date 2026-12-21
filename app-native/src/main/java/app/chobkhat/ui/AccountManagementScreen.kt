@@ -214,6 +214,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     val accounts by db.accounts().observeAll().collectAsState(initial = emptyList())
     val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
     var selectedAccount by remember { mutableStateOf<AccountEntity?>(null) }
+    var showAccountHistory by remember { mutableStateOf<AccountEntity?>(null) }
     var showArchivedAccounts by remember { mutableStateOf(false) }
     var showBalanceCorrection by remember { mutableStateOf(false) }
     var correctionBalance by remember { mutableStateOf("") }
@@ -360,6 +361,15 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
         } else error = "برای دریافت پیامک بانکی و دیدن شماره‌های فرستنده، هر دو اجازه لازم است."
     }
 
+    showAccountHistory?.let { historyAccount ->
+        AccountHistoryScreen(
+            account = historyAccount,
+            onBack = { showAccountHistory = null },
+            modifier = modifier
+        )
+        return
+    }
+
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -430,8 +440,12 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         ) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) {
-                                        Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.titleLarge)
+                                    val bankBadge = meta?.optString("bankLogoId").orEmpty()
+                                        .ifBlank { meta?.optString("bankId").orEmpty() }
+                                    if (bankBadge.isNotBlank()) {
+                                        BankLogo(bankBadge, Modifier.size(46.dp))
+                                    } else if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) {
+                                        Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.headlineMedium)
                                     } else {
                                         Icon(
                                             when (meta?.optString("chobkhatIcon")) {
@@ -439,13 +453,11 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                                 "card" -> Icons.Outlined.CreditCard
                                                 else -> Icons.Outlined.AccountBalanceWallet
                                             },
-                                            contentDescription = null, tint = foreground
+                                            contentDescription = null, tint = foreground,
+                                            modifier = Modifier.size(30.dp)
                                         )
                                     }
                                     Spacer(Modifier.weight(1f))
-                                    val bankBadge = meta?.optString("bankLogoId").orEmpty().ifBlank { meta?.optString("bankId").orEmpty() }
-                                    if (bankBadge.isNotBlank()) BankLogo(bankBadge, Modifier.size(30.dp))
-                                    Text(account.currencyCode, color = foreground.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium)
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(account.name, color = foreground, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -958,8 +970,10 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 val foreground = if (androidx.compose.ui.graphics.Color(cardColor).luminance() > .52f) androidx.compose.ui.graphics.Color(0xFF17211E) else androidx.compose.ui.graphics.Color.White
                 Surface(shape = RoundedCornerShape(20.dp), color = androidx.compose.ui.graphics.Color(cardColor)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (meta?.optString("accountType") == "bank" && meta?.optString("bankLogoId").orEmpty().ifBlank { meta?.optString("bankId").orEmpty() }.isNotBlank()) {
-                            BankLogo(meta?.optString("bankLogoId").orEmpty().ifBlank { meta?.optString("bankId").orEmpty() }, Modifier.size(48.dp))
+                        val detailBankLogo = meta?.optString("bankLogoId").orEmpty()
+                            .ifBlank { meta?.optString("bankId").orEmpty() }
+                        if (meta?.optString("accountType") == "bank" && detailBankLogo.isNotBlank()) {
+                            BankLogo(detailBankLogo, Modifier.size(56.dp))
                         } else if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.headlineMedium)
                         else Icon(when (meta?.optString("chobkhatIcon")) {
                             "bank" -> Icons.Outlined.AccountBalance
@@ -967,7 +981,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             else -> Icons.Outlined.AccountBalanceWallet
                         }, contentDescription = null, tint = foreground)
                         Text(account.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = foreground)
-                        Text(formatAmount(account.balanceMinor) + " " + account.currencyCode, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = foreground)
+                        Text(formatAmount(account.balanceMinor), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = foreground)
                     }
                 }
                 val bankCard = meta?.optString("bankCardNumber").orEmpty()
@@ -1063,24 +1077,29 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         showNewAccount = true
                     }) { Text("ویرایش حساب") }
                 }
-                val accountHistory = transactions.filter { it.accountId == account.id }.sortedByDescending { it.occurredAtEpochMillis }
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("تاریخچه حساب", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("${accountHistory.size} تراکنش", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val accountHistoryCount = transactions.count { it.accountId == account.id }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        selectedAccount = null
+                        showAccountHistory = account
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("تاریخچه حساب", fontWeight = FontWeight.Bold)
+                            Text("$accountHistoryCount تراکنش؛ مشاهده گردش کامل حساب",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (accountHistory.isEmpty()) Text("هنوز تراکنشی برای این حساب ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                        else accountHistory.forEachIndexed { index, tx ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(tx.title.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.Medium)
-                                    Text(android.icu.text.SimpleDateFormat("d MMMM yyyy", android.icu.util.ULocale("fa_IR@calendar=persian")).format(java.util.Date(tx.occurredAtEpochMillis)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Text(formatAmount(tx.amountMinor), fontWeight = FontWeight.SemiBold)
-                            }
-                            if (index != accountHistory.lastIndex) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
+                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = "مشاهده تاریخچه")
                     }
                 }
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
