@@ -248,10 +248,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
         text = { Text(it) }, confirmButton = { TextButton(onClick = { notice = null }) { Text("باشه") } }) }
 }
 
-@Composable
 private fun currencyTotals(rows: List<Pair<String, Long>>): String = rows.groupBy { it.first }
     .map { (currency, values) -> formatAmount(values.sumOf { it.second }) + " " + if (currency == "IRR") "ریال" else currency }
     .joinToString(" / ").ifBlank { "۰" }
+@Composable
 private fun FinanceSummary(title: String, amount: String, modifier: Modifier, color: androidx.compose.ui.graphics.Color) {
     Surface(modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(12.dp)) {
