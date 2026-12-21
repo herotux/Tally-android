@@ -814,29 +814,35 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         }
                     }
                 }
-                Text("رنگ کارت و نشان حساب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(0xFF176B5B.toInt(), 0xFF315C9B.toInt(), 0xFF8A5C9E.toInt(), 0xFFB36B35.toInt(), 0xFF46545F.toInt()).forEach { color ->
-                        Surface(
-                            modifier = Modifier.size(32.dp).clickable {
-                                val updated = org.json.JSONObject(account.payloadJson)
-                                    .put("chobkhatColor", String.format("#%06X", 0xFFFFFF and color))
-                                scope.launch { db.accounts().upsert(account.copy(payloadJson = updated.toString())) }
-                            },
-                            shape = CircleShape, color = androidx.compose.ui.graphics.Color(color)
-                        ) {}
+                Text("شخصی‌سازی حساب", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                val detailPalette = listOf("#15A06F", "#C98500", "#0A91B8", "#7C9A0D", "#A646C9", "#E0578C", "#4B5FD6", "#E0504F", "#2A78D6", "#DF5F2B", "#00897B", "#B0671F", "#5F7389", "#C2185B", "#689F38", "#6A3FB5", "#0288D1", "#A1887F")
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    detailPalette.chunked(9).forEach { group ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            group.forEach { hex ->
+                                val color = android.graphics.Color.parseColor(hex)
+                                Surface(Modifier.size(32.dp).clickable {
+                                    val updated = org.json.JSONObject(account.payloadJson).put("chobkhatColor", hex)
+                                    val changed = account.copy(payloadJson = updated.toString())
+                                    scope.launch { db.accounts().upsert(changed) }
+                                    selectedAccount = changed
+                                }, shape = CircleShape, color = androidx.compose.ui.graphics.Color(color),
+                                    border = androidx.compose.foundation.BorderStroke(if (cardColor == color) 3.dp else 1.dp, MaterialTheme.colorScheme.outline)) {}
+                            }
+                        }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("wallet", "bank", "card").forEach { key ->
-                        FilterChip(
-                            selected = meta?.optString("chobkhatIcon") == key,
-                            onClick = {
-                                val updated = org.json.JSONObject(account.payloadJson).put("chobkhatIcon", key)
-                                scope.launch { db.accounts().upsert(account.copy(payloadJson = updated.toString())) }
-                            },
-                            label = { Text(when (key) { "bank" -> "بانک"; "card" -> "کارت"; else -> "کیف پول" }) }
-                        )
+                Text("شکلک حساب", style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("💳", "🏦", "💵", "💰", "👛", "🪙", "💎", "📈", "🎯", "🚗", "🏠", "✈️", "🛍️", "🎁", "📦").forEach { emoji ->
+                        Surface(Modifier.size(40.dp).clickable {
+                            val updated = org.json.JSONObject(account.payloadJson).put("chobkhatEmoji", emoji)
+                            val changed = account.copy(payloadJson = updated.toString())
+                            scope.launch { db.accounts().upsert(changed) }
+                            selectedAccount = changed
+                        }, shape = RoundedCornerShape(12.dp), color = if (meta?.optString("chobkhatEmoji") == emoji) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+                            Box(contentAlignment = Alignment.Center) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
+                        }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
