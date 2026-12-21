@@ -1153,7 +1153,10 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         selectedAccount = account.copy(archived = false)
                     }) { Text("بازگردانی از بایگانی") }
                     else TextButton(onClick = {
-                        scope.launch { db.accounts().upsert(account.copy(archived = true)) }
+                        scope.launch {
+                            db.accounts().upsert(account.copy(archived = true))
+                            db.accountSmsSenders().setEnabled(account.id, false)
+                        }
                         selectedAccount = account.copy(archived = true)
                     }) { Text("بایگانی") }
                     TextButton(onClick = { selectedAccount = null }) { Text("بستن") }
