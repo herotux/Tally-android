@@ -162,6 +162,72 @@ object TallyBackupImporter {
             }
         }
 
+        // Build typed financial projections alongside the untouched raw Tally rows.
+        val assetRows = mutableListOf<FinancialAssetEntity>()
+        val assetArray = root.optJSONArray("assets") ?: JSONArray()
+        for (i in 0 until assetArray.length()) {
+            val item = assetArray.optJSONObject(i) ?: continue
+            val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+            assetRows += FinancialAssetEntity(
+                id = id,
+                name = item.optString("name").ifBlank { "دارایی" },
+                valueMinor = decimal(item.opt("value"))?.longExactOrNull() ?: 0L,
+                currencyCode = item.optString("currency").ifBlank { "IRR" },
+                icon = item.optString("i").ifBlank { "diamond" },
+                emoji = item.optString("e"),
+                color = item.optString("c").ifBlank { "#A646C9" },
+                note = item.optString("note"),
+                payloadJson = item.toString()
+            )
+        }
+
+        val loanRows = mutableListOf<FinancialLoanEntity>()
+        val loanIds = mutableSetOf<String>()
+        val loanArray = root.optJSONArray("loans") ?: JSONArray()
+        for (i in 0 until loanArray.length()) {
+            val item = loanArray.optJSONObject(i) ?: continue
+            val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+            if (!loanIds.add(id)) continue
+            val accountId = accountIdMap[item.optString("account")].orEmpty()
+            val accountCurrency = accounts.firstOrNull { it.id == accountId }?.currencyCode ?: "IRR"
+            loanRows += FinancialLoanEntity(
+                id = id,
+                kind = item.optString("kind").ifBlank { "lend" },
+                person = item.optString("person"),
+                accountId = accountId,
+                currencyCode = accountCurrency,
+                dateValue = item.optString("date"),
+                note = item.optString("note"),
+                status = item.optString("status").ifBlank { "open" },
+                payloadJson = item.toString(),
+                createdAt = item.optLong("ts", System.currentTimeMillis())
+            )
+        }
+
+        val loanEntryRows = mutableListOf<FinancialLoanEntryEntity>()
+        for (i in 0 until txnArray.length()) {
+            val item = txnArray.optJSONObject(i) ?: continue
+            if (item.optString("type") != "loan") continue
+            val loanId = item.optString("loan")
+            if (loanId.isBlank() || loanId !in loanIds) continue
+            val amount = decimal(item.opt("amount"))?.longExactOrNull() ?: continue
+            val accountId = accountIdMap[item.optString("account")].orEmpty()
+            loanEntryRows += FinancialLoanEntryEntity(
+                id = item.optString("id").ifBlank { "loan-entry-$i" },
+                loanId = loanId,
+                entryKind = if (item.optBoolean("principal", false)) "draw" else "payment",
+                amountMinor = amount,
+                accountId = accountId,
+                dateValue = item.optString("date"),
+                dueDate = item.optString("due"),
+                feeMinor = decimal(item.opt("fee"))?.longExactOrNull() ?: 0L,
+                extraMinor = decimal(item.opt("onTop"))?.longExactOrNull() ?: 0L,
+                note = item.optString("note"),
+                payloadJson = item.toString(),
+                createdAt = item.optLong("ts", System.currentTimeMillis())
+            )
+        }
+
         // Validate and build everything before the transaction. Any failure inside the transaction
         // rolls back the previous notebook rather than leaving a half-restored database.
         db.withTransaction {
@@ -175,6 +241,12 @@ object TallyBackupImporter {
             db.transactions().insertAll(transactions)
             db.tallyBackup().saveRecords(rawRecords)
             db.tallyBackup().saveOperationalRecords(operationalRecords)
+            db.financialAssets().deleteAll()
+            db.financialLoans().deleteAll()
+            db.financialLoanEntries().deleteAll()
+            assetRows.forEach { db.financialAssets().upsert(it) }
+            loanRows.forEach { db.financialLoans().upsert(it) }
+            db.financialLoanEntries().insertAll(loanEntryRows)
             db.tallyBackup().saveArchive(
                 TallyBackupArchiveEntity(
                     rawJson = cleanJson,
