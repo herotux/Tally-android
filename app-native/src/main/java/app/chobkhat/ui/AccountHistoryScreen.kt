@@ -33,9 +33,7 @@ import app.chobkhat.core.format.formatAmount
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun AccountHistoryScreen(
@@ -51,7 +49,7 @@ fun AccountHistoryScreen(
             .sortedByDescending { it.occurredAtEpochMillis }
     }
     val persianDate = remember {
-        SimpleDateFormat("d MMMM yyyy", Locale("fa", "IR"))
+        android.icu.text.SimpleDateFormat("d MMMM yyyy", android.icu.util.ULocale("fa_IR@calendar=persian"))
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -109,7 +107,7 @@ fun AccountHistoryScreen(
 }
 
 @Composable
-private fun AccountHistoryRow(item: TransactionEntity, dateFormat: SimpleDateFormat) {
+private fun AccountHistoryRow(item: TransactionEntity, dateFormat: android.icu.text.SimpleDateFormat) {
     val isIncome = item.kind.contains("income", true) || item.kind.contains("deposit", true) ||
         (item.amountMinor > 0 && !item.kind.contains("expense", true))
     val amountColor = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
