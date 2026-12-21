@@ -1,0 +1,463 @@
+package app.chobkhat.ui
+
+import android.icu.text.SimpleDateFormat
+import android.icu.util.Calendar
+import android.icu.util.ULocale
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.room.withTransaction
+import app.chobkhat.core.format.formatAmount
+import app.chobkhat.data.local.*
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.util.Date
+import java.util.UUID
+
+private val financeLocale = ULocale("fa_IR@calendar=persian")
+private fun financeToday(): String = SimpleDateFormat("yyyy-MM-dd", financeLocale).format(Date())
+private fun financeNextMonth(value: String, offset: Int): String = runCatching {
+    val p = value.split("-").map { it.toInt() }
+    val c = Calendar.getInstance(financeLocale)
+    c.clear()
+    c.set(p[0], p[1] - 1, p[2], 12, 0, 0)
+    c.add(Calendar.MONTH, offset)
+    SimpleDateFormat("yyyy-MM-dd", financeLocale).format(c.time)
+}.getOrDefault(value)
+private fun financeDateLabel(value: String): String = runCatching {
+    val p = value.split("-").map { it.toInt() }
+    val c = Calendar.getInstance(financeLocale)
+    c.clear()
+    c.set(p[0], p[1] - 1, p[2], 12, 0, 0)
+    SimpleDateFormat("d MMMM yyyy", financeLocale).format(c.time)
+}.getOrDefault(value)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val db = remember(context) { DatabaseProvider.get(context) }
+    val scope = rememberCoroutineScope()
+    val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
+    val commitments by db.financialCommitments().observeAll().collectAsState(initial = emptyList())
+    val loans by db.financialLoans().observeAll().collectAsState(initial = emptyList())
+    val loanEntries by db.financialLoanEntries().observeAll().collectAsState(initial = emptyList())
+    var tab by remember { mutableIntStateOf(0) }
+    var showEditor by remember { mutableStateOf(false) }
+    var editCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
+    var selectedCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
+    var settleCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
+    var selectedLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
+    var showLoanEditor by remember { mutableStateOf(false) }
+    var loanKind by remember { mutableStateOf("lend") }
+    var paymentLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    val today = remember { financeToday() }
+
+    fun loanTotal(id: String): Long {
+        val rows = loanEntries.filter { it.loanId == id }
+        return rows.filter { it.entryKind == "draw" }.sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
+    }
+    fun loanPaid(id: String): Long = loanEntries.filter { it.loanId == id && it.entryKind != "draw" }.sumOf { it.amountMinor }
+    fun loanLeft(id: String): Long = (loanTotal(id) - loanPaid(id)).coerceAtLeast(0)
+
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "بازگشت") }
+            Column(Modifier.weight(1f)) {
+                Text("اقساط، چک، بدهی و طلب", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("سررسیدها، پرداخت‌ها و دریافت‌ها", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("اقساط", "چک‌ها", "بدهی و طلب").forEachIndexed { index, label ->
+                SegmentedButton(selected = tab == index, onClick = { tab = index },
+                    shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
+            }
+        }
+        if (tab < 2) {
+            val kind = if (tab == 0) "installment" else "check"
+            val rows = commitments.filter { it.kind == kind }.sortedWith(compareBy<FinancialCommitmentEntity> { it.dueDate }.thenBy { it.title })
+            val pay = rows.filter { it.status == "open" && it.direction == "pay" }.sumOf { it.amountMinor }
+            val receive = rows.filter { it.status == "open" && it.direction == "receive" }.sumOf { it.amountMinor }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FinanceSummary("پرداختنی", pay, Modifier.weight(1f), MaterialTheme.colorScheme.error)
+                FinanceSummary("دریافتنی", receive, Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+            }
+            Button(onClick = { editCommitment = null; showEditor = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.Add, contentDescription = null); Spacer(Modifier.width(6.dp))
+                Text(if (tab == 0) "ساخت برنامه اقساط" else "ثبت چک")
+            }
+            if (rows.isEmpty()) FinanceEmpty(if (tab == 0) "برنامه قسطی ثبت نشده است." else "چکی ثبت نشده است.")
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(rows, key = { it.id }) { row ->
+                    CommitmentCard(row, today) { selectedCommitment = row }
+                }
+            }
+        } else {
+            val lend = loans.filter { it.kind == "lend" && loanLeft(it.id) > 0 }
+            val borrow = loans.filter { it.kind == "borrow" && loanLeft(it.id) > 0 }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FinanceSummary("طلب‌ها", lend.sumOf { loanLeft(it.id) }, Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+                FinanceSummary("بدهی‌ها", borrow.sumOf { loanLeft(it.id) }, Modifier.weight(1f), MaterialTheme.colorScheme.error)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { loanKind = "lend"; showLoanEditor = true }, modifier = Modifier.weight(1f)) { Text("ثبت طلب") }
+                OutlinedButton(onClick = { loanKind = "borrow"; showLoanEditor = true }, modifier = Modifier.weight(1f)) { Text("ثبت بدهی") }
+            }
+            if (loans.isEmpty()) FinanceEmpty("بدهی یا طلبی ثبت نشده است.")
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(loans, key = { it.id }) { loan ->
+                    LoanCard(loan, loanLeft(loan.id), loanEntries.count { it.loanId == loan.id }) { selectedLoan = loan }
+                }
+            }
+        }
+    }
+
+    if (showEditor) CommitmentEditor(editCommitment, if (tab == 0) "installment" else "check",
+        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, checkNo, bank, note ->
+        scope.launch {
+            runCatching {
+                db.withTransaction {
+                    val old = editCommitment
+                    if (old != null) {
+                        require(old.status == "open")
+                        db.financialCommitments().upsert(old.copy(title = title, direction = direction, person = person,
+                            amountMinor = amount, currencyCode = currency, dueDate = due, checkNumber = checkNo,
+                            bankName = bank, note = note))
+                    } else {
+                        val group = if (tab == 0) UUID.randomUUID().toString() else ""
+                        val number = if (tab == 0) count.coerceIn(1, 360) else 1
+                        val newRows = (0 until number).map { i ->
+                            val dueDate = if (tab == 0) financeNextMonth(due, i) else due
+                            FinancialCommitmentEntity(UUID.randomUUID().toString(), if (tab == 0) "installment" else "check",
+                                direction, title, person, amount, currency, dueDate,
+                                checkNumber = checkNo, bankName = bank, groupId = group,
+                                part = if (group.isNotBlank()) i + 1 else 0, parts = if (group.isNotBlank()) number else 0,
+                                note = note, payloadJson = JSONObject().put("kind", if (tab == 0) "installment" else "check")
+                                    .put("direction", direction).put("title", title).put("person", person)
+                                    .put("amount", amount).put("currency", currency).put("due", dueDate)
+                                    .put("checkNo", checkNo).put("bank", bank).put("note", note).toString())
+                        }
+                        db.financialCommitments().upsertAll(newRows)
+                    }
+                }
+            }.onSuccess { showEditor = false; editCommitment = null }
+                .onFailure { notice = it.message ?: "ذخیره ناموفق بود." }
+        }
+    }
+
+    selectedCommitment?.let { item ->
+        CommitmentActions(item, onDismiss = { selectedCommitment = null },
+            onSettle = { settleCommitment = item; selectedCommitment = null },
+            onReturn = { scope.launch { db.financialCommitments().upsert(item.copy(status = "returned")) }; selectedCommitment = null },
+            onReopen = { scope.launch { db.financialCommitments().upsert(item.copy(status = "open")) }; selectedCommitment = null },
+            onEdit = { editCommitment = item; selectedCommitment = null; showEditor = true },
+            onDelete = { scope.launch { db.financialCommitments().delete(item.id) }; selectedCommitment = null })
+    }
+
+    settleCommitment?.let { item ->
+        AccountSettlement(item, accounts, onDismiss = { settleCommitment = null }) { account ->
+            scope.launch {
+                runCatching {
+                    db.withTransaction {
+                        val current = db.financialCommitments().get(item.id) ?: error("مورد پیدا نشد.")
+                        require(current.status == "open")
+                        require(account.currencyCode == current.currencyCode)
+                        val signed = if (current.direction == "receive") current.amountMinor else -current.amountMinor
+                        val txnId = UUID.randomUUID().toString()
+                        db.transactions().upsert(TransactionEntity(txnId, account.id,
+                            (if (current.kind == "check") "وصول چک: " else "تسویه قسط: ") + current.title,
+                            signed, System.currentTimeMillis(), if (signed > 0) "income" else "expense",
+                            JSONObject().put("commitmentId", current.id).toString()))
+                        db.accounts().adjustBalance(account.id, signed)
+                        db.financialCommitments().upsert(current.copy(status = "done", settlementAccountId = account.id,
+                            settledAt = financeToday(), transactionId = txnId))
+                    }
+                }.onSuccess { settleCommitment = null }.onFailure { notice = it.message ?: "تسویه ناموفق بود." }
+            }
+        }
+    }
+
+    if (showLoanEditor) LoanCreateDialog(loanKind, accounts, onDismiss = { showLoanEditor = false }) { person, amount, account, due, note ->
+        scope.launch {
+            runCatching {
+                db.withTransaction {
+                    val id = UUID.randomUUID().toString()
+                    val entryId = UUID.randomUUID().toString()
+                    val signed = if (loanKind == "lend") -amount else amount
+                    val now = System.currentTimeMillis()
+                    db.financialLoans().upsert(FinancialLoanEntity(id, loanKind, person, account.id, account.currencyCode,
+                        financeToday(), note, "open", JSONObject().put("due", due).toString(), now))
+                    db.financialLoanEntries().upsert(FinancialLoanEntryEntity(entryId, id, "draw", amount, account.id,
+                        financeToday(), due, note = note, createdAt = now))
+                    db.transactions().upsert(TransactionEntity(entryId, account.id,
+                        (if (loanKind == "lend") "قرض به " else "قرض از ") + person, signed, now, "loan_draw",
+                        JSONObject().put("loanId", id).put("entryKind", "draw").toString()))
+                    db.accounts().adjustBalance(account.id, signed)
+                }
+            }.onSuccess { showLoanEditor = false }.onFailure { notice = it.message ?: "ثبت ناموفق بود." }
+        }
+    }
+
+    selectedLoan?.let { loan ->
+        LoanActions(loan, loanEntries.filter { it.loanId == loan.id }, loanLeft(loan.id),
+            onDismiss = { selectedLoan = null }, onPayment = { paymentLoan = loan; selectedLoan = null })
+    }
+    paymentLoan?.let { loan ->
+        LoanPayment(loan, loanLeft(loan.id), accounts, onDismiss = { paymentLoan = null }) { amount, account, date, note ->
+            scope.launch {
+                runCatching {
+                    db.withTransaction {
+                        val current = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
+                        require(amount in 1..loanLeft(loan.id))
+                        require(account.currencyCode == current.currencyCode)
+                        val txnId = UUID.randomUUID().toString()
+                        val signed = if (current.kind == "lend") amount else -amount
+                        db.financialLoanEntries().upsert(FinancialLoanEntryEntity(txnId, current.id, "payment",
+                            amount, account.id, date, note = note))
+                        db.transactions().upsert(TransactionEntity(txnId, account.id,
+                            (if (current.kind == "lend") "دریافت از " else "بازپرداخت به ") + current.person,
+                            signed, System.currentTimeMillis(), if (signed > 0) "income" else "expense",
+                            JSONObject().put("loanId", current.id).put("entryKind", "payment").put("date", date).toString()))
+                        db.accounts().adjustBalance(account.id, signed)
+                        if (loanPaid(current.id) + amount >= loanTotal(current.id)) db.financialLoans().setStatus(current.id, "cleared")
+                    }
+                }.onSuccess { paymentLoan = null }.onFailure { notice = it.message ?: "ثبت پرداخت ناموفق بود." }
+            }
+        }
+    }
+    notice?.let { AlertDialog(onDismissRequest = { notice = null }, title = { Text("پیام") },
+        text = { Text(it) }, confirmButton = { TextButton(onClick = { notice = null }) { Text("باشه") } }) }
+}
+
+@Composable
+private fun FinanceSummary(title: String, amount: Long, modifier: Modifier, color: androidx.compose.ui.graphics.Color) {
+    Surface(modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(Modifier.padding(12.dp)) {
+            Text(title, color = color, style = MaterialTheme.typography.labelMedium)
+            Text(formatAmount(amount), color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+@Composable
+private fun FinanceEmpty(label: String) {
+    Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+@Composable
+private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, onClick: () -> Unit) {
+    val late = item.status == "open" && item.dueDate < today
+    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp),
+        color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (item.kind == "check") Icons.Outlined.ReceiptLong else Icons.Outlined.Event, contentDescription = null)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(item.title, fontWeight = FontWeight.SemiBold)
+                Text(listOf(item.person, if (item.part > 0) "قسط " + item.part + " از " + item.parts else "",
+                    financeDateLabel(item.dueDate), item.checkNumber, item.bankName).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(when (item.status) { "done" -> "تسویه‌شده"; "returned" -> "برگشت‌خورده"; "cancelled" -> "لغوشده"; else -> if (late) "سررسید گذشته" else "باز" },
+                    color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.labelSmall)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(formatAmount(item.amountMinor), fontWeight = FontWeight.Bold)
+                Text(if (item.direction == "pay") "پرداخت" else "دریافت", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+@Composable
+private fun LoanCard(loan: FinancialLoanEntity, remaining: Long, count: Int, onClick: () -> Unit) {
+    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp),
+        color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.SwapHoriz, contentDescription = null)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(loan.person, fontWeight = FontWeight.SemiBold)
+                Text((if (loan.kind == "lend") "طلب از " else "بدهی به ") + loan.person + " · " + count + " رویداد",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(formatAmount(remaining), fontWeight = FontWeight.Bold)
+                Text(if (remaining == 0L) "تسویه‌شده" else "مانده", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+@Composable
+private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, onDismiss: () -> Unit,
+    onSave: (String, String, String, Long, String, String, Int, String, String, String) -> Unit) {
+    var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
+    var direction by remember(initial) { mutableStateOf(initial?.direction ?: "pay") }
+    var person by remember(initial) { mutableStateOf(initial?.person.orEmpty()) }
+    var amount by remember(initial) { mutableStateOf(initial?.amountMinor?.toString().orEmpty()) }
+    var currency by remember(initial) { mutableStateOf(initial?.currencyCode ?: "IRR") }
+    var due by remember(initial) { mutableStateOf(initial?.dueDate ?: financeToday()) }
+    var count by remember(initial) { mutableStateOf((initial?.parts ?: 12).toString()) }
+    var checkNo by remember(initial) { mutableStateOf(initial?.checkNumber.orEmpty()) }
+    var bank by remember(initial) { mutableStateOf(initial?.bankName.orEmpty()) }
+    var note by remember(initial) { mutableStateOf(initial?.note.orEmpty()) }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (kind == "check") "ثبت چک" else "برنامه اقساط") },
+        text = { Column(Modifier.heightIn(max = 500.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row { FilterChip(direction == "pay", { direction = "pay" }, label = { Text("پرداختنی") }); Spacer(Modifier.width(8.dp)); FilterChip(direction == "receive", { direction = "receive" }, label = { Text("دریافتنی") }) }
+            OutlinedTextField(title, { title = it }, label = { Text("عنوان") }, singleLine = true)
+            OutlinedTextField(person, { person = it }, label = { Text("طرف حساب") }, singleLine = true)
+            OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            OutlinedTextField(currency, { currency = it.uppercase().take(8) }, label = { Text("واحد پول") }, singleLine = true)
+            OutlinedTextField(due, { due = it.take(10) }, label = { Text("سررسید (سال-ماه-روز شمسی)") }, singleLine = true)
+            if (kind == "installment" && initial == null) OutlinedTextField(count, { count = it.filter(Char::isDigit).take(3) }, label = { Text("تعداد اقساط") }, singleLine = true)
+            if (kind == "check") {
+                OutlinedTextField(checkNo, { checkNo = it }, label = { Text("شماره چک") }, singleLine = true)
+                OutlinedTextField(bank, { bank = it }, label = { Text("بانک") }, singleLine = true)
+            }
+            OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, minLines = 2)
+            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+        } },
+        confirmButton = { TextButton(onClick = {
+            val n = amount.toLongOrNull()
+            val parts = count.toIntOrNull() ?: 0
+            when {
+                title.isBlank() -> error = "عنوان را وارد کن."
+                n == null || n <= 0 -> error = "مبلغ معتبر وارد کن."
+                currency.isBlank() -> error = "واحد پول را وارد کن."
+                !Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due) -> error = "تاریخ را به شکل سال-ماه-روز وارد کن."
+                kind == "installment" && initial == null && parts !in 1..360 -> error = "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
+                else -> onSave(title.trim(), direction, person.trim(), n, currency, due, if (parts == 0) 1 else parts, checkNo.trim(), bank.trim(), note.trim())
+            }
+        }) { Text("ذخیره") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+@Composable
+private fun CommitmentActions(item: FinancialCommitmentEntity, onDismiss: () -> Unit, onSettle: () -> Unit,
+    onReturn: () -> Unit, onReopen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(item.title) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(if (item.kind == "check") "چک " + if (item.direction == "pay") "صادرشده" else "دریافتی" else "قسط " + if (item.direction == "pay") "پرداختنی" else "دریافتنی")
+            Text("مبلغ: " + formatAmount(item.amountMinor) + " " + item.currencyCode)
+            Text("سررسید: " + financeDateLabel(item.dueDate))
+            if (item.person.isNotBlank()) Text("طرف حساب: " + item.person)
+            if (item.checkNumber.isNotBlank()) Text("شماره چک: " + item.checkNumber)
+            if (item.bankName.isNotBlank()) Text("بانک: " + item.bankName)
+            if (item.note.isNotBlank()) Text(item.note)
+            Text("وضعیت: " + item.status)
+        } },
+        confirmButton = { Row {
+            if (item.status == "open") TextButton(onClick = onSettle) { Text(if (item.direction == "pay") "پرداخت" else "وصول") }
+            if (item.status == "returned") TextButton(onClick = onReopen) { Text("بازگشایی") }
+            if (item.kind == "check" && item.direction == "receive" && item.status == "open") TextButton(onClick = onReturn) { Text("برگشت چک") }
+        } },
+        dismissButton = { Row {
+            if (item.status == "open") TextButton(onClick = onEdit) { Text("ویرایش") }
+            TextButton(onClick = onDelete) { Text("حذف") }
+        } })
+}
+@Composable
+private fun AccountSettlement(item: FinancialCommitmentEntity, accounts: List<AccountEntity>, onDismiss: () -> Unit,
+    onConfirm: (AccountEntity) -> Unit) {
+    var accountId by remember { mutableStateOf(accounts.firstOrNull { it.currencyCode == item.currencyCode }?.id.orEmpty()) }
+    var expanded by remember { mutableStateOf(false) }
+    val matching = accounts.filter { it.currencyCode == item.currencyCode }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (item.direction == "pay") "ثبت پرداخت" else "ثبت دریافت") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(item.title + " · " + formatAmount(item.amountMinor))
+            Box {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(matching.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب") }
+                DropdownMenu(expanded, { expanded = false }) {
+                    matching.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { accountId = a.id; expanded = false }) }
+                }
+            }
+        } },
+        confirmButton = { TextButton(enabled = matching.any { it.id == accountId }, onClick = { matching.firstOrNull { it.id == accountId }?.let(onConfirm) }) { Text("ثبت در تراکنش‌ها") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+@Composable
+private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDismiss: () -> Unit,
+    onSave: (String, Long, AccountEntity, String, String) -> Unit) {
+    var person by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var accountId by remember { mutableStateOf(accounts.firstOrNull()?.id.orEmpty()) }
+    var due by remember { mutableStateOf(financeToday()) }
+    var note by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (kind == "lend") "ثبت طلب" else "ثبت بدهی") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            OutlinedTextField(person, { person = it }, label = { Text("طرف حساب") }, singleLine = true)
+            OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            Box {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(accounts.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب") }
+                DropdownMenu(expanded, { expanded = false }) { accounts.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { accountId = a.id; expanded = false }) } }
+            }
+            OutlinedTextField(due, { due = it.take(10) }, label = { Text("سررسید (شمسی)") }, singleLine = true)
+            OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
+            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+        } },
+        confirmButton = { TextButton(onClick = {
+            val n = amount.toLongOrNull()
+            val account = accounts.firstOrNull { it.id == accountId }
+            when { person.isBlank() -> error = "نام طرف حساب را وارد کن."; n == null || n <= 0 -> error = "مبلغ معتبر وارد کن."; account == null -> error = "حساب را انتخاب کن."; else -> onSave(person.trim(), n, account, due, note.trim()) }
+        }) { Text("ثبت") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+@Composable
+private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEntryEntity>, remaining: Long,
+    onDismiss: () -> Unit, onPayment: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text((if (loan.kind == "lend") "طلب از " else "بدهی به ") + loan.person) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("مانده: " + formatAmount(remaining), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            entries.sortedBy { it.dateValue }.forEach { e ->
+                Text((if (e.entryKind == "draw") "مبلغ اولیه" else "پرداخت") + " · " + financeDateLabel(e.dateValue) + " · " + formatAmount(e.amountMinor))
+            }
+        } },
+        confirmButton = { Row {
+            if (remaining > 0) TextButton(onClick = onPayment) { Text(if (loan.kind == "lend") "ثبت دریافت" else "بازپرداخت") }
+            TextButton(onClick = onDismiss) { Text("بستن") }
+        } })
+}
+@Composable
+private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, accounts: List<AccountEntity>, onDismiss: () -> Unit,
+    onSave: (Long, AccountEntity, String, String) -> Unit) {
+    var amount by remember { mutableStateOf(remaining.toString()) }
+    var accountId by remember { mutableStateOf(accounts.firstOrNull { it.currencyCode == loan.currencyCode }?.id.orEmpty()) }
+    var date by remember { mutableStateOf(financeToday()) }
+    var note by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+    val matching = accounts.filter { it.currencyCode == loan.currencyCode }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (loan.kind == "lend") "دریافت از طرف حساب" else "بازپرداخت بدهی") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("مانده: " + formatAmount(remaining))
+            OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ پرداخت") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            Box {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(matching.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب") }
+                DropdownMenu(expanded, { expanded = false }) { matching.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { accountId = a.id; expanded = false }) } }
+            }
+            OutlinedTextField(date, { date = it.take(10) }, label = { Text("تاریخ پرداخت شمسی") }, singleLine = true)
+            OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
+        } },
+        confirmButton = { TextButton(enabled = amount.toLongOrNull() in 1..remaining && matching.any { it.id == accountId },
+            onClick = { val a = matching.firstOrNull { it.id == accountId }; val n = amount.toLongOrNull(); if (a != null && n != null) onSave(n, a, date, note) }) { Text("ثبت پرداخت") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
