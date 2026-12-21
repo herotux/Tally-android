@@ -185,7 +185,7 @@ private fun AccountPicker(title: String, selected: String, options: List<String>
     }
 }
 
-private fun parseTransactionHashtags(raw: String): org.json.JSONArray {
+internal fun parseTransactionHashtags(raw: String): org.json.JSONArray {
     val result = org.json.JSONArray()
     raw.split(Regex("[\\\\s،,;；]+"))
         .map { it.trim().removePrefix("#").trim() }
