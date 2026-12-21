@@ -296,8 +296,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
         if (captured && photoUri != null) {
             runCatching {
                 val image = InputImage.fromFilePath(context, photoUri)
-                TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                    .process(image)
+                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                recognizer.process(image)
                     .addOnSuccessListener { result ->
                         val candidates = result.textBlocks.flatMap { block ->
                             block.lines.map { line -> accountDigits(line.text) }
@@ -324,14 +324,17 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         } else {
                             Toast.makeText(context, "شماره کارت یا شبای خوانا پیدا نشد؛ تصویر را واضح‌تر و مستقیم بگیر.", Toast.LENGTH_LONG).show()
                         }
-                        photoUri.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                        recognizer.close()
+                        runCatching { context.contentResolver.delete(photoUri, null, null) }
                     }
                     .addOnFailureListener {
                         Toast.makeText(context, "خواندن تصویر ناموفق بود. دوباره عکس بگیر.", Toast.LENGTH_LONG).show()
+                        recognizer.close()
                         runCatching { context.contentResolver.delete(photoUri, null, null) }
                     }
             }.onFailure {
                 Toast.makeText(context, "بازکردن تصویر برای تشخیص شماره کارت ناموفق بود.", Toast.LENGTH_LONG).show()
+                runCatching { context.contentResolver.delete(photoUri, null, null) }
             }
         }
         if (!captured && photoUri != null) runCatching { context.contentResolver.delete(photoUri, null, null) }
@@ -865,7 +868,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         singleLine = true,
                         label = { Text("جست‌وجوی شکلک؛ مانند خانه، خودرو یا پول") }
                     )
-                    accountEmojiOptions.filter { emojiSearch.isBlank() || accountEmojiTags[it].orEmpty().contains(emojiSearch.trim(), ignoreCase = true) }.chunked(7).forEach { group ->
+                    accountEmojiOptions.filter { emojiSearch.isBlank() || accountEmojiTags[it].orEmpty().contains(emojiSearch.trim(), ignoreCase = true) }.chunked(6).forEach { group ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             group.forEach { emoji ->
                                 Surface(Modifier.size(40.dp).clickable { accountEmoji = emoji }, shape = RoundedCornerShape(12.dp),
