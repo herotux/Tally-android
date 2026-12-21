@@ -906,13 +906,14 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     }
 
     if (showShareDialog && account != null) {
+        val shareMeta = runCatching { org.json.JSONObject(account.payloadJson) }.getOrNull()
         AlertDialog(
             onDismissRequest = { showShareDialog = false },
             title = { Text("اشتراک‌گذاری اطلاعات حساب") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("مواردی را که می‌خواهی ارسال شوند انتخاب کن.")
-                    if (meta?.optString("bankCardNumber").orEmpty().isNotBlank()) {
+                    if (shareMeta?.optString("bankCardNumber").orEmpty().isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = shareCard, onCheckedChange = { shareCard = it })
                             Text("شماره کارت")
