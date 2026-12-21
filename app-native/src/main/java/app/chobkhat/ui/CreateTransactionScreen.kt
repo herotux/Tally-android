@@ -43,6 +43,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
     var type by remember { mutableStateOf(initialType) }
     var amountText by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var selectedCounterpartyId by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf("خوراک") }
     var sourceId by remember { mutableStateOf<String?>(null) }
     var destinationId by remember { mutableStateOf<String?>(null) }
@@ -116,6 +117,12 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                     placeholder = { Text("توضیحات") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null) },
                     singleLine = true, shape = RoundedCornerShape(16.dp))
                 if (type != "transfer") {
+                    CounterpartyPicker(
+                        database = db,
+                        selectedId = selectedCounterpartyId,
+                        onSelected = { selectedCounterpartyId = it?.id },
+                        label = if (type == "expense") "طرف‌حساب / فروشنده (اختیاری)" else "طرف‌حساب / پرداخت‌کننده (اختیاری)"
+                    )
                     Text("دسته‌بندی", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         transactionCategories.take(4).forEach { item -> FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item) }) }
@@ -143,7 +150,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                                             db.accounts().adjustBalance(destination.id, amount)
                                         } else {
                                             val signed = if (type == "income") amount else -amount
-                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, signed, dateMillis, type, JSONObject().put("category", category).put("description", description.trim()).toString()))
+                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, signed, dateMillis, type, JSONObject().put("category", category).put("description", description.trim()).put("counterpartyId", selectedCounterpartyId.orEmpty()).toString()))
                                             db.accounts().adjustBalance(source.id, signed)
                                         }
                                     }
