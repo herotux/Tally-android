@@ -37,6 +37,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import app.chobkhat.core.format.formatAmount
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -52,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.AccountSmsSenderEntity
+import app.chobkhat.data.local.TallyOperationalRecordEntity
+import app.chobkhat.data.local.TallyBackupRecordEntity
 import app.chobkhat.data.local.DatabaseProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,6 +82,10 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var manualSender by remember { mutableStateOf("") }
     var showSenderPicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val financialRecords by db.tallyBackup().observeAllOperationalRecords().collectAsState(initial = emptyList())
+    var financialRecordType by remember { mutableStateOf<String?>(null) }
+    var financialTitle by remember { mutableStateOf("") }
+    var financialAmount by remember { mutableStateOf("") }
     val selectedAccountId = selectedAccount?.id.orEmpty()
     val selectedSenders by db.accountSmsSenders().observeForAccount(selectedAccountId).collectAsState(initial = emptyList())
 
@@ -166,7 +173,90 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+        val receivables = financialRecords.filter { it.collectionName == "loans" }
+        val assets = financialRecords.filter { it.collectionName == "assets" }
+        FinancialRecordsSection(
+            title = "بدهی دیگران به شما",
+            subtitle = "پولی که دیگران به شما بدهکارند",
+            action = "+ قرض دادن",
+            records = receivables,
+            onAdd = { financialRecordType = "loans"; financialTitle = ""; financialAmount = "" }
+        )
+        FinancialRecordsSection(
+            title = "دارایی‌های دیگر",
+            subtitle = "چیزهایی که مالک آن‌ها هستید، مانند خودرو یا طلا",
+            action = "افزودن دارایی",
+            records = assets,
+            onAdd = { financialRecordType = "assets"; financialTitle = ""; financialAmount = "" }
+        )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+
+    if (financialRecordType != null) {
+        AlertDialog(
+            onDismissRequest = { financialRecordType = null },
+            title = { Text(if (financialRecordType == "loans") "ثبت قرض داده‌شده" else "افزودن دارایی") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = financialTitle,
+                        onValueChange = { financialTitle = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(if (financialRecordType == "loans") "نام شخص یا توضیح" else "نام دارایی") }
+                    )
+                    OutlinedTextField(
+                        value = financialAmount,
+                        onValueChange = { financialAmount = it.filter(Char::isDigit) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("مبلغ یا ارزش (ریال)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val title = financialTitle.trim()
+                    val amount = financialAmount.toLongOrNull()
+                    val type = financialRecordType ?: return@TextButton
+                    if (title.isNotBlank() && amount != null && amount > 0L) {
+                        val id = java.util.UUID.randomUUID().toString()
+                        val payload = org.json.JSONObject()
+                            .put("id", id)
+                            .put("title", title)
+                            .put("amount", amount)
+                            .put("type", if (type == "loans") "receivable" else "asset")
+                            .put("direction", if (type == "loans") "to_me" else "owned")
+                            .toString()
+                        scope.launch {
+                            db.tallyBackup().saveOperationalRecords(listOf(
+                                TallyOperationalRecordEntity(
+                                    collectionName = type,
+                                    recordId = id,
+                                    title = title,
+                                    kind = if (type == "loans") "receivable" else "asset",
+                                    status = "active",
+                                    amount = amount,
+                                    dateValue = System.currentTimeMillis().toString(),
+                                    accountId = "",
+                                    person = if (type == "loans") title else "",
+                                    groupId = "",
+                                    part = null,
+                                    parts = null,
+                                    direction = if (type == "loans") "to_me" else "owned",
+                                    currency = "IRR",
+                                    payloadJson = payload
+                                )
+                            ))
+                            db.tallyBackup().saveRecords(listOf(TallyBackupRecordEntity(type, id, payload)))
+                            financialRecordType = null
+                        }
+                    }
+                }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { financialRecordType = null }) { Text("انصراف") } }
+        )
     }
 
     if (showNewAccount) {
@@ -380,6 +470,47 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         chosen = emptySet(); search = ""
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("ثبت شماره‌های انتخاب‌شده") }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun FinancialRecordsSection(
+    title: String,
+    subtitle: String,
+    action: String,
+    records: List<TallyOperationalRecordEntity>,
+    onAdd: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (records.isEmpty()) {
+                    Text("هنوز موردی ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                } else {
+                    records.forEach { record ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(record.title.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.SemiBold)
+                                Text(if (record.collectionName == "loans") "طلب از دیگران" else "دارایی ثبت‌شده",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(formatAmount(record.amount ?: 0L), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text(action) }
             }
         }
     }
