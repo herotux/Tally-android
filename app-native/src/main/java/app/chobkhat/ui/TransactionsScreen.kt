@@ -108,8 +108,14 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                 items(visible, key = { it.id }) { tx ->
                     val income = tx.isIncome()
+                    val adjustment = tx.kind.equals("balance_adjustment", true) || tx.kind.equals("adjust", true)
                     val transfer = tx.kind.equals("transfer", true) || tx.kind.contains("جابجایی")
-                    val color = when { income -> MaterialTheme.colorScheme.primary; tx.isExpense() -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.tertiary }
+                    val color = when {
+                        income -> MaterialTheme.colorScheme.primary
+                        tx.isExpense() -> MaterialTheme.colorScheme.error
+                        adjustment -> MaterialTheme.colorScheme.secondary
+                        else -> MaterialTheme.colorScheme.tertiary
+                    }
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(15.dp),
@@ -119,13 +125,13 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Surface(Modifier.size(42.dp), shape = RoundedCornerShape(12.dp), color = color.copy(alpha = .12f)) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(when { transfer -> Icons.Outlined.SwapHoriz; income -> Icons.Outlined.ArrowDownward; else -> Icons.Outlined.ArrowUpward },
+                                    Icon(when { adjustment -> Icons.Outlined.AccountBalanceWallet; transfer -> Icons.Outlined.SwapHoriz; income -> Icons.Outlined.ArrowDownward; else -> Icons.Outlined.ArrowUpward },
                                         contentDescription = null, tint = color)
                                 }
                             }
                             Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(tx.title.ifBlank { if (transfer) "جابجایی" else "بدون عنوان" }, fontWeight = FontWeight.SemiBold)
+                                Text(tx.title.ifBlank { when { adjustment -> "اصلاح موجودی"; transfer -> "جابجایی"; else -> "بدون عنوان" } }, fontWeight = FontWeight.SemiBold)
                                 val metadata = remember(tx.payloadJson) { runCatching { JSONObject(tx.payloadJson) }.getOrNull() }
                                 val counterpartyName = counterpartyNames[metadata?.optString("counterpartyId").orEmpty()]
                                 if (!counterpartyName.isNullOrBlank()) {
@@ -147,7 +153,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                             Column(horizontalAlignment = Alignment.End) {
                                 Text((if (income) "+ " else if (tx.isExpense()) "− " else "") + formatAmount(abs(tx.amountMinor)),
                                     color = color, fontWeight = FontWeight.Bold)
-                                Text(if (income) "دریافت" else if (tx.isExpense()) "پرداخت" else "جابجایی",
+                                Text(when { income -> "دریافت"; tx.isExpense() -> "پرداخت"; adjustment -> "اصلاح موجودی"; else -> "جابجایی" },
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
