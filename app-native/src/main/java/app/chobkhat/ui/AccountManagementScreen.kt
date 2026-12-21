@@ -811,10 +811,13 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = {
                         scope.launch {
-                            val hasTransactions = transactions.any { it.accountId == account.id }
+                            val hasTransactions = transactions.any {
+                                it.accountId == account.id || it.payloadJson.contains(account.id)
+                            }
                             if (hasTransactions) {
-                                error = "این حساب تراکنش دارد؛ برای حفظ سوابق، ابتدا آن را بایگانی کن."
+                                error = "این حساب در سوابق مالی استفاده شده است؛ برای حفظ تاریخچه، آن را بایگانی کن."
                             } else {
+                                db.accountSmsSenders().deleteForAccount(account.id)
                                 db.accounts().delete(account.id)
                                 selectedAccount = null
                             }
