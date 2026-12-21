@@ -148,7 +148,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
                         require(old.status == "open")
                         db.financialCommitments().upsert(old.copy(title = title, direction = direction, person = person,
                             amountMinor = amount, currencyCode = currency, dueDate = due, checkNumber = checkNo,
-                            bankName = bank, note = note))
+                            bankName = bank, note = note,
+                            payloadJson = JSONObject(old.payloadJson).put("title", title).put("direction", direction)
+                                .put("person", person).put("amount", amount).put("currency", currency)
+                                .put("due", due).put("checkNo", checkNo).put("bank", bank).put("note", note).toString()))
                     } else {
                         val group = if (tab == 0) UUID.randomUUID().toString() else ""
                         val number = if (tab == 0) count.coerceIn(1, 360) else 1
@@ -382,7 +385,7 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, onDismiss: () -> 
         } },
         dismissButton = { Row {
             if (item.status == "open") TextButton(onClick = onEdit) { Text("ویرایش") }
-            TextButton(onClick = onDelete) { Text("حذف") }
+            if (item.status == "open" || item.status == "returned") TextButton(onClick = onDelete) { Text("حذف") }
         } })
 }
 @Composable
