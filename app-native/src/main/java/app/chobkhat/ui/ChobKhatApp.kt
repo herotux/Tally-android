@@ -41,7 +41,7 @@ private data class MainDestination(val title: String, val icon: androidx.compose
 private val destinations = listOf(
     MainDestination("خانه", Icons.Outlined.Home),
     MainDestination("تراکنش‌ها", Icons.Outlined.SwapHoriz),
-    MainDestination("حساب‌ها", Icons.Outlined.AccountBalanceWallet),
+    MainDestination("دارایی", Icons.Outlined.AccountBalanceWallet),
     MainDestination("برنامه", Icons.Outlined.Flag),
     MainDestination("گزارش‌ها", Icons.Outlined.Analytics)
 )
