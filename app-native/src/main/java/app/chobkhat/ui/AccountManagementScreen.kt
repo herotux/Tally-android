@@ -177,20 +177,40 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
-        val receivables = financialRecords.filter { it.collectionName == "loans" }
+        val loanRecords = financialRecords.filter { it.collectionName == "loans" }
+        val receivables = loanRecords.filter {
+            it.kind.equals("lend", true) ||
+                it.kind.equals("receivable", true) ||
+                it.direction.equals("to_me", true)
+        }
+        val payables = loanRecords.filter {
+            it.kind.equals("borrow", true) ||
+                it.kind.equals("payable", true) ||
+                it.direction.equals("from_me", true)
+        }
         val assets = financialRecords.filter { it.collectionName == "assets" }
         FinancialRecordsSection(
             title = "بدهی دیگران به شما",
-            subtitle = "پولی که دیگران به شما بدهکارند",
+            subtitle = "قرض‌هایی که به دیگران داده‌اید و باید به شما برگردانند",
             action = "+ قرض دادن",
             records = receivables,
+            recordLabel = "طلب از دیگران",
             onAdd = { financialRecordType = "loans"; financialTitle = ""; financialAmount = "" }
+        )
+        FinancialRecordsSection(
+            title = "بدهی شما به دیگران",
+            subtitle = "قرض‌هایی که از دیگران گرفته‌اید و باید پس بدهید",
+            action = "+ ثبت قرض گرفته‌شده",
+            records = payables,
+            recordLabel = "بدهی به دیگران",
+            onAdd = { financialRecordType = "borrowed"; financialTitle = ""; financialAmount = "" }
         )
         FinancialRecordsSection(
             title = "دارایی‌های دیگر",
             subtitle = "چیزهایی که مالک آن‌ها هستید، مانند خودرو یا طلا",
             action = "افزودن دارایی",
             records = assets,
+            recordLabel = "دارایی ثبت‌شده",
             onAdd = { financialRecordType = "assets"; financialTitle = ""; financialAmount = "" }
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -207,7 +227,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         onValueChange = { financialTitle = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text(if (financialRecordType == "loans") "نام شخص یا توضیح" else "نام دارایی") }
+                        label = { Text(if (financialRecordType == "loans" || financialRecordType == "borrowed") "نام شخص یا توضیح" else "نام دارایی") }
                     )
                     OutlinedTextField(
                         value = financialAmount,
@@ -230,8 +250,9 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             .put("id", id)
                             .put("title", title)
                             .put("amount", amount)
-                            .put("type", if (type == "loans") "receivable" else "asset")
-                            .put("direction", if (type == "loans") "to_me" else "owned")
+                            .put("kind", if (type == "borrowed") "borrow" else if (type == "loans") "lend" else "asset")
+                            .put("type", if (type == "borrowed") "payable" else if (type == "loans") "receivable" else "asset")
+                            .put("direction", if (type == "borrowed") "from_me" else if (type == "loans") "to_me" else "owned")
                             .toString()
                         scope.launch {
                             db.tallyBackup().saveOperationalRecords(listOf(
@@ -239,16 +260,16 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                     collectionName = type,
                                     recordId = id,
                                     title = title,
-                                    kind = if (type == "loans") "receivable" else "asset",
+                                    kind = if (type == "borrowed") "borrow" else if (type == "loans") "lend" else "asset",
                                     status = "active",
                                     amount = amount,
                                     dateValue = System.currentTimeMillis().toString(),
                                     accountId = "",
-                                    person = if (type == "loans") title else "",
+                                    person = if (type == "loans" || type == "borrowed") title else "",
                                     groupId = "",
                                     part = null,
                                     parts = null,
-                                    direction = if (type == "loans") "to_me" else "owned",
+                                    direction = if (type == "borrowed") "from_me" else if (type == "loans") "to_me" else "owned",
                                     currency = "IRR",
                                     payloadJson = payload
                                 )
@@ -486,6 +507,7 @@ private fun FinancialRecordsSection(
     subtitle: String,
     action: String,
     records: List<TallyOperationalRecordEntity>,
+    recordLabel: String,
     onAdd: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -506,7 +528,7 @@ private fun FinancialRecordsSection(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(record.title.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.SemiBold)
-                                Text(if (record.collectionName == "loans") "طلب از دیگران" else "دارایی ثبت‌شده",
+                                Text(recordLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
