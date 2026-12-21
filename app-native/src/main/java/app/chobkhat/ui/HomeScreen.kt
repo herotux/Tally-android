@@ -4,6 +4,7 @@ import android.icu.text.SimpleDateFormat
 import android.icu.util.Calendar as IcuCalendar
 import android.icu.util.ULocale
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -155,7 +156,7 @@ private fun HomePeriodDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { val chosenPeriod = tab; val start = if (tab == HomePeriod.RANGE) minOf(pickedStart, pickedEnd) else pickedStart; val end = if (tab == HomePeriod.RANGE) maxOf(pickedStart, pickedEnd) else pickedStart; onApply(chosenPeriod, start, start, end) }) { Text("اعمال بازه") } },
+        confirmButton = { TextButton(enabled = tab != HomePeriod.RANGE || rangeFirst, onClick = { val chosenPeriod = tab; val start = if (tab == HomePeriod.RANGE) minOf(pickedStart, pickedEnd) else pickedStart; val end = if (tab == HomePeriod.RANGE) maxOf(pickedStart, pickedEnd) else pickedStart; onApply(chosenPeriod, start, start, end) }) { Text("اعمال بازه") } },
         dismissButton = { Row { TextButton(onClick = { onApply(HomePeriod.DAY, today, today, today) }) { Text("امروز") }; TextButton(onClick = onDismiss) { Text("انصراف") } } }
     )
 }
