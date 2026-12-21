@@ -116,11 +116,11 @@ private fun ringLayout(count: Int, width: Float): RingLayout {
     val donut = max(90f, 2f * (radius - DONUT_GAP.toFloat() * tile))
     val iconSize = min(tile * 0.56f, 50f).coerceAtLeast(tile * 0.42f)
     // A taller, narrower card lets Persian category names wrap to two lines.
-    val tileHeight = tile + 14f
-    val labelWidth = tile * 0.80f
+    val tileHeight = tile + 24f
+    val labelWidth = tile * 0.82f
     // Move icons slightly outward to give leader lines more breathing room.
-    val desiredIconOrbitRadius = donut * 0.40f + iconSize / 2f + 14f
-    val chartHeight = safeWidth + 40f
+    val desiredIconOrbitRadius = donut * 0.40f + iconSize / 2f + 30f
+    val chartHeight = safeWidth + 64f
     val centerY = chartHeight / 2f
     val maximumIconOrbitRadius = max(
         0f,
@@ -386,7 +386,7 @@ fun CategoryRing(
                             color = leader.color.copy(alpha = 0.85f),
                             start = Offset(leader.start.x * densityScale, leader.start.y * densityScale),
                             end = Offset(leader.end.x * densityScale, leader.end.y * densityScale),
-                            strokeWidth = 1.5.dp.toPx(),
+                            strokeWidth = 1.8.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                         drawCircle(
