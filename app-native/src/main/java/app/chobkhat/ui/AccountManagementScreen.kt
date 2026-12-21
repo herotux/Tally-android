@@ -595,8 +595,11 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         color = androidx.compose.ui.graphics.Color(accountColor)) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (accountType == "bank" && bankLogoId.isNotBlank()) {
-                                BankLogo(bankLogoId, Modifier.size(54.dp))
+                            val previewBankId = bankLogoId.ifBlank {
+                                bankIdFromCard(bankCardNumber) ?: bankIdFromSheba(bankSheba).orEmpty()
+                            }
+                            if (accountType == "bank" && previewBankId.isNotBlank()) {
+                                BankLogo(previewBankId, Modifier.size(54.dp))
                             } else if (accountEmoji.isNotBlank()) {
                                 Text(accountEmoji, style = MaterialTheme.typography.headlineLarge)
                             } else {
