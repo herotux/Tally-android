@@ -195,7 +195,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 showNewAccount = true
             }) { Text("حساب جدید") }
         }
-        val netWorthAccounts = accounts.filter { it.currencyCode.equals("IRR", true) }.sumOf { it.balanceMinor }
+        val netWorthAccounts = accounts.filter { !it.archived && it.currencyCode.equals("IRR", true) }.sumOf { it.balanceMinor }
         val netWorthLoans = financialRecords.filter { it.collectionName == "loans" && !it.status.equals("closed", true) && !it.status.equals("paid", true) }
         val netWorthReceivables = netWorthLoans.filter {
             it.kind.equals("lend", true) || it.kind.equals("receivable", true) || it.direction.equals("to_me", true)
@@ -663,7 +663,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     val account = selectedAccount
     if (account != null) {
         ModalBottomSheet(onDismissRequest = { selectedAccount = null }) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val meta = runCatching { org.json.JSONObject(account.payloadJson) }.getOrNull()
                 val cardColor = runCatching {
@@ -722,7 +722,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(tx.title, fontWeight = FontWeight.Medium)
-                            Text(java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa", "IR")).format(java.util.Date(tx.occurredAtEpochMillis)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(android.icu.text.SimpleDateFormat("d MMMM yyyy", android.icu.util.ULocale("fa_IR@calendar=persian")).format(java.util.Date(tx.occurredAtEpochMillis)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(formatAmount(tx.amountMinor), fontWeight = FontWeight.SemiBold)
                     }
@@ -886,7 +886,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                     app.chobkhat.data.local.TransactionEntity(
                                         id = java.util.UUID.randomUUID().toString(),
                                         accountId = account.id,
-                                        title = "اصلاح موجودی حساب",
+                                        title = if (correctionNote.isBlank()) "اصلاح موجودی حساب" else "اصلاح موجودی: ${correctionNote.trim()}",
                                         amountMinor = delta,
                                         occurredAtEpochMillis = now,
                                         kind = "balance_adjustment",
