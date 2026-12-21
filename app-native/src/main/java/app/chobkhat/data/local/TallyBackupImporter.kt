@@ -228,6 +228,41 @@ object TallyBackupImporter {
             )
         }
 
+        val commitmentRows = mutableListOf<FinancialCommitmentEntity>()
+        val commitmentArray = root.optJSONArray("commitments") ?: JSONArray()
+        val usedCommitmentIds = mutableSetOf<String>()
+        for (i in 0 until commitmentArray.length()) {
+            val item = commitmentArray.optJSONObject(i) ?: continue
+            val originalId = item.optString("id").takeIf { it.isNotBlank() } ?: "commitment-$i"
+            val id = uniqueId(originalId, usedCommitmentIds)
+            val amount = decimal(item.opt("amount"))?.longExactOrNull() ?: continue
+            val kind = item.optString("kind").ifBlank { "installment" }
+            if (kind !in setOf("installment", "check")) continue
+            val direction = item.optString("direction").ifBlank { "pay" }
+            if (direction !in setOf("pay", "receive")) continue
+            commitmentRows += FinancialCommitmentEntity(
+                id = id,
+                kind = kind,
+                direction = direction,
+                title = item.optString("title").ifBlank { if (kind == "check") "چک واردشده" else "قسط واردشده" },
+                person = item.optString("person"),
+                amountMinor = amount,
+                currencyCode = item.optString("currency").ifBlank { "IRR" },
+                dueDate = item.optString("due"),
+                status = item.optString("status").ifBlank { "open" },
+                checkNumber = item.optString("checkNo"),
+                bankName = item.optString("bank"),
+                groupId = item.optString("groupId"),
+                part = item.optInt("part", 0),
+                parts = item.optInt("parts", 0),
+                note = item.optString("note"),
+                settledAt = item.optString("settledDate"),
+                transactionId = item.optString("txnId"),
+                payloadJson = item.toString(),
+                createdAt = item.optLong("ts", System.currentTimeMillis())
+            )
+        }
+
         // Validate and build everything before the transaction. Any failure inside the transaction
         // rolls back the previous notebook rather than leaving a half-restored database.
         db.withTransaction {
@@ -247,6 +282,8 @@ object TallyBackupImporter {
             assetRows.forEach { db.financialAssets().upsert(it) }
             loanRows.forEach { db.financialLoans().upsert(it) }
             db.financialLoanEntries().insertAll(loanEntryRows)
+            db.financialCommitments().deleteAll()
+            db.financialCommitments().upsertAll(commitmentRows)
             db.tallyBackup().saveArchive(
                 TallyBackupArchiveEntity(
                     rawJson = cleanJson,
