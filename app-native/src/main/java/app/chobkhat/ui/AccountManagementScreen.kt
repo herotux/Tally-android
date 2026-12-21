@@ -37,7 +37,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import app.chobkhat.core.format.formatAmount
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -271,7 +270,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                     Text("رنگ کارت", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(0xFF176B5B, 0xFF315C9B, 0xFF8A5C9E, 0xFFB36B35, 0xFF46545F).forEach { color ->
+                        listOf(0xFF176B5B.toInt(), 0xFF315C9B.toInt(), 0xFF8A5C9E.toInt(), 0xFFB36B35.toInt(), 0xFF46545F.toInt()).forEach { color ->
                             Surface(
                                 modifier = Modifier.size(34.dp).clickable { accountColor = color },
                                 shape = RoundedCornerShape(50),
@@ -352,7 +351,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }
                 Text("رنگ کارت و نشان حساب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(0xFF176B5B, 0xFF315C9B, 0xFF8A5C9E, 0xFFB36B35, 0xFF46545F).forEach { color ->
+                    listOf(0xFF176B5B.toInt(), 0xFF315C9B.toInt(), 0xFF8A5C9E.toInt(), 0xFFB36B35.toInt(), 0xFF46545F.toInt()).forEach { color ->
                         Surface(
                             modifier = Modifier.size(32.dp).clickable {
                                 val updated = org.json.JSONObject(account.payloadJson)
