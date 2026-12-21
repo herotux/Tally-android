@@ -298,3 +298,28 @@ interface CounterpartyDao {
     @Query("DELETE FROM counterparties")
     suspend fun deleteAll()
 }
+
+
+@Dao
+interface FinancialCommitmentDao {
+    @Query("SELECT * FROM financial_commitments ORDER BY dueDate, createdAt")
+    fun observeAll(): Flow<List<FinancialCommitmentEntity>>
+
+    @Query("SELECT * FROM financial_commitments WHERE id = :id LIMIT 1")
+    suspend fun get(id: String): FinancialCommitmentEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: FinancialCommitmentEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<FinancialCommitmentEntity>)
+
+    @Query("DELETE FROM financial_commitments")
+    suspend fun deleteAll()
+
+    @Query("DELETE FROM financial_commitments WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("UPDATE financial_commitments SET status = :status WHERE id = :id")
+    suspend fun setStatus(id: String, status: String)
+}
