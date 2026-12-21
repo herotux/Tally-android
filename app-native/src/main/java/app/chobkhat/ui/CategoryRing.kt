@@ -435,6 +435,7 @@ fun CategoryRing(
                     val iconTint = if (category.color.luminance() < 0.48f) Color.White else Color(0xFF202124)
                     Column(
                         modifier = Modifier
+                            .align(Alignment.TopStart)
                             .absoluteOffset(
                                 x = (slot.centerX - layout.tileSize / 2f).dp,
                                 y = (slot.centerY - layout.tileSize / 2f).dp
