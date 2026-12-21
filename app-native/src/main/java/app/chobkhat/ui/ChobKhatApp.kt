@@ -94,15 +94,20 @@ fun ChobKhatApp() {
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when {
                     showGlobalSearch -> GlobalSearchScreen(onBack = { showGlobalSearch = false }, modifier = Modifier.fillMaxSize())
-                    showTransactionForm -> CreateTransactionScreen(
-                        onBack = { showTransactionForm = false },
-                        onSaved = {
-                            showTransactionForm = false
-                            selected = 0
-                            scope.launch { snackbarHostState.showSnackbar("تراکنش ثبت شد.") }
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    showTransactionForm -> ModalBottomSheet(
+                        onDismissRequest = { showTransactionForm = false },
+                        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        CreateTransactionScreen(
+                            onBack = { showTransactionForm = false },
+                            onSaved = {
+                                showTransactionForm = false
+                                selected = 0
+                                scope.launch { snackbarHostState.showSnackbar("تراکنش ثبت شد.") }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 900.dp)
+                        )
+                    }
                     selectedExpenseCategory != null -> ModalBottomSheet(
                         onDismissRequest = { selectedExpenseCategory = null },
                         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
