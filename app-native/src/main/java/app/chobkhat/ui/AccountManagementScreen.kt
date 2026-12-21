@@ -177,7 +177,14 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 Text("مدیریت حساب و پیامک‌های بانکی", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Button(onClick = { showNewAccount = true }) { Text("حساب جدید") }
+            Button(onClick = {
+                editingAccountId = null
+                accountName = ""; currency = "IRR"; balance = "0"
+                accountType = "bank"; accountIcon = "bank"
+                bankCardNumber = ""; bankSheba = ""; bankAccountNumber = ""; bankLogoId = ""
+                accountColor = 0xFF176B5B.toInt(); accountFormError = null
+                showNewAccount = true
+            }) { Text("حساب جدید") }
         }
         val netWorthAccounts = accounts.filter { it.currencyCode.equals("IRR", true) }.sumOf { it.balanceMinor }
         val netWorthLoans = financialRecords.filter { it.collectionName == "loans" && !it.status.equals("closed", true) && !it.status.equals("paid", true) }
@@ -460,65 +467,129 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     if (showNewAccount) {
         AlertDialog(
             onDismissRequest = { showNewAccount = false },
-            title = { Text("افزودن حساب") },
+            title = { Text(if (editingAccountId == null) "افزودن حساب" else "ویرایش حساب") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(accountName, { accountName = it }, label = { Text("نام حساب") }, singleLine = true)
-                    OutlinedTextField(currency, { currency = it.uppercase().take(3) }, label = { Text("واحد پول") }, singleLine = true)
-                    OutlinedTextField(balance, { balance = it.filter(Char::isDigit) }, label = { Text("موجودی آغازین") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    Text("رنگ کارت", style = MaterialTheme.typography.labelLarge)
+                Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(accountName, { accountName = it.take(30) }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("نام حساب") }, singleLine = true)
+                    Text("نوع حساب", style = MaterialTheme.typography.labelLarge)
+                    listOf("bank" to "حساب بانکی", "cash" to "نقدی", "card" to "کارت اعتباری",
+                        "savings" to "پس‌انداز", "custom" to "حساب دلخواه").chunked(2).forEach { group ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            group.forEach { (key, title) ->
+                                FilterChip(selected = accountType == key, onClick = {
+                                    accountType = key
+                                    accountIcon = when (key) { "bank" -> "bank"; "card" -> "card"; else -> "wallet" }
+                                }, label = { Text(title) })
+                            }
+                        }
+                    }
+                    Text("واحد پول", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("IRR" to "ریال", "IRT" to "تومان", "USD" to "دلار", "EUR" to "یورو").forEach { (code, title) ->
+                            FilterChip(selected = currency == code, onClick = { currency = code }, label = { Text(title) })
+                        }
+                    }
+                    OutlinedTextField(balance, { balance = accountDigits(it) }, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text(if (accountType == "card") "بدهی فعلی کارت" else "موجودی آغازین") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    if (accountType == "bank") {
+                        Text("شناسه‌های بانکی (اختیاری)", style = MaterialTheme.typography.titleSmall)
+                        OutlinedTextField(bankCardNumber, { bankCardNumber = accountDigits(it).take(16) },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("شماره کارت ۱۶ رقمی") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        OutlinedTextField(bankSheba, { bankSheba = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(26) },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("شماره شبا") })
+                        OutlinedTextField(bankAccountNumber, { bankAccountNumber = accountDigits(it).take(20) },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("شماره حساب") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        Text("نشان بانک", style = MaterialTheme.typography.labelLarge)
+                        val bankChoices = listOf("" to "خودکار", "melli" to "ملی", "mellat" to "ملت",
+                            "tejarat" to "تجارت", "saderat" to "صادرات", "sepah" to "سپه",
+                            "pasargad" to "پاسارگاد", "parsian" to "پارسیان", "saman" to "سامان",
+                            "blu" to "بلو", "refah" to "رفاه", "maskan" to "مسکن",
+                            "keshavarzi" to "کشاورزی", "shahr" to "شهر", "other" to "سایر")
+                        bankChoices.chunked(3).forEach { group ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                group.forEach { (key, title) ->
+                                    FilterChip(selected = bankLogoId == key, onClick = { bankLogoId = key },
+                                        label = { Text(title) })
+                                }
+                            }
+                        }
+                    }
+                    Text("رنگ حساب", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(0xFF176B5B.toInt(), 0xFF315C9B.toInt(), 0xFF8A5C9E.toInt(), 0xFFB36B35.toInt(), 0xFF46545F.toInt()).forEach { color ->
-                            Surface(
-                                modifier = Modifier.size(34.dp).clickable { accountColor = color },
-                                shape = RoundedCornerShape(50),
-                                color = androidx.compose.ui.graphics.Color(color),
+                        listOf(0xFF176B5B.toInt(), 0xFF315C9B.toInt(), 0xFF8A5C9E.toInt(),
+                            0xFFB36B35.toInt(), 0xFF46545F.toInt(), 0xFF9B4D65.toInt()).forEach { color ->
+                            Surface(Modifier.size(34.dp).clickable { accountColor = color },
+                                shape = CircleShape, color = androidx.compose.ui.graphics.Color(color),
                                 border = androidx.compose.foundation.BorderStroke(
                                     if (accountColor == color) 3.dp else 1.dp,
                                     if (accountColor == color) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
-                                )
-                            ) {}
+                                )) {}
                         }
                     }
                     Text("نشان حساب", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("wallet", "bank", "card").forEach { key ->
-                            FilterChip(
-                                selected = accountIcon == key,
-                                onClick = { accountIcon = key },
-                                label = { Text(when (key) { "bank" -> "بانک"; "card" -> "کارت"; else -> "کیف پول" }) },
-                                leadingIcon = {
-                                    Icon(when (key) {
-                                        "bank" -> Icons.Outlined.AccountBalance
-                                        "card" -> Icons.Outlined.CreditCard
-                                        else -> Icons.Outlined.AccountBalanceWallet
-                                    }, contentDescription = null)
-                                }
-                            )
+                            FilterChip(selected = accountIcon == key, onClick = { accountIcon = key },
+                                label = { Text(when (key) { "bank" -> "بانک"; "card" -> "کارت"; else -> "کیف پول" }) })
                         }
                     }
+                    accountFormError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (accountName.isNotBlank()) {
-                        val item = AccountEntity(
-                            id = java.util.UUID.randomUUID().toString(),
-                            name = accountName.trim(),
-                            balanceMinor = balance.toLongOrNull() ?: 0L,
-                            currencyCode = currency.ifBlank { "IRR" },
-                            payloadJson = org.json.JSONObject()
+                    val name = accountName.trim()
+                    val card = accountDigits(bankCardNumber)
+                    val sheba = bankSheba.trim().uppercase().replace(" ", "")
+                    when {
+                        name.isBlank() -> accountFormError = "نام حساب را وارد کن."
+                        accountType == "bank" && card.isNotBlank() && !validBankCard(card) -> accountFormError = "شماره کارت معتبر نیست."
+                        accountType == "bank" && sheba.isNotBlank() && !validSheba(sheba) -> accountFormError = "شماره شبا معتبر نیست."
+                        else -> {
+                            val detectedBank = when {
+                                card.startsWith("62198618") -> "blu"
+                                card.startsWith("603799") || card.startsWith("636214") -> "melli"
+                                card.startsWith("610433") -> "mellat"
+                                card.startsWith("627353") || card.startsWith("585983") -> "tejarat"
+                                card.startsWith("603769") -> "saderat"
+                                card.startsWith("589210") || card.startsWith("627381") -> "sepah"
+                                card.startsWith("502229") || card.startsWith("639347") -> "pasargad"
+                                card.startsWith("622106") || card.startsWith("639194") -> "parsian"
+                                card.startsWith("621986") -> "saman"
+                                else -> ""
+                            }
+                            val old = accounts.firstOrNull { it.id == editingAccountId }
+                            val opening = balance.toLongOrNull() ?: 0L
+                            val signedBalance = if (accountType == "card") -kotlin.math.abs(opening) else opening
+                            val payload = org.json.JSONObject(old?.payloadJson ?: "{}")
+                                .put("accountType", accountType)
                                 .put("chobkhatColor", String.format("#%06X", 0xFFFFFF and accountColor))
                                 .put("chobkhatIcon", accountIcon)
-                                .toString()
-                        )
-                        scope.launch {
-                            db.accounts().upsert(item)
-                            selectedAccount = item
-                            accountName = ""; balance = "0"; currency = "IRR"
-                            accountColor = 0xFF176B5B.toInt(); accountIcon = "wallet"
-                            showNewAccount = false
+                                .put("bankId", detectedBank.ifBlank { bankLogoId })
+                                .put("bankLogoId", bankLogoId.ifBlank { detectedBank })
+                                .put("bankCardNumber", card).put("bankCardLast4", card.takeLast(4))
+                                .put("bankIban", sheba).put("bankIbanLast4", accountDigits(sheba).takeLast(4))
+                                .put("bankAccountNumber", accountDigits(bankAccountNumber))
+                                .put("bankAccountLast4", accountDigits(bankAccountNumber).takeLast(4))
+                            val item = AccountEntity(
+                                id = editingAccountId ?: java.util.UUID.randomUUID().toString(),
+                                name = name,
+                                balanceMinor = if (editingAccountId == null) signedBalance else (old?.balanceMinor ?: signedBalance),
+                                currencyCode = currency,
+                                archived = false,
+                                payloadJson = payload.toString()
+                            )
+                            scope.launch {
+                                db.accounts().upsert(item)
+                                selectedAccount = item
+                                showNewAccount = false
+                                accountFormError = null
+                            }
                         }
                     }
                 }) { Text("ذخیره") }
