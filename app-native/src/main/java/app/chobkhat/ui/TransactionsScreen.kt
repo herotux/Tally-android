@@ -3,6 +3,7 @@ package app.chobkhat.ui
 import android.icu.text.SimpleDateFormat
 import android.icu.util.ULocale
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,10 +40,17 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
     val counterparties by db.counterparties().observeAll().collectAsState(initial = emptyList())
     var filter by rememberSaveable { mutableStateOf(TransactionFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
+    var selectedPeriod by rememberSaveable { mutableStateOf<HomePeriod?>(null) }
+    var periodAnchor by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    var rangeStart by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    var rangeEnd by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    var showPeriodDialog by rememberSaveable { mutableStateOf(false) }
+    val selectedRange = selectedPeriod?.let { homeDateRange(it, periodAnchor, rangeStart, rangeEnd) }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val counterpartyNames = remember(counterparties) { counterparties.associate { it.id to it.name } }
-    val visible = remember(transactions, accountNames, counterpartyNames, filter, query) {
+    val visible = remember(transactions, accountNames, counterpartyNames, filter, query, selectedRange) {
         transactions.filter { tx ->
+            val matchesPeriod = selectedRange == null || (tx.occurredAtEpochMillis >= selectedRange.start && tx.occurredAtEpochMillis < selectedRange.end)
             val kind = tx.kind.lowercase()
             val matchesType = when (filter) {
                 TransactionFilter.ALL -> true
@@ -53,7 +61,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
             val metadata = runCatching { JSONObject(tx.payloadJson) }.getOrNull()
             val counterpartyName = counterpartyNames[metadata?.optString("counterpartyId").orEmpty()].orEmpty()
             val text = listOf(tx.title, tx.kind, tx.categoryLabel(), tx.amountMinor.toString(), formatAmount(tx.amountMinor), accountNames[tx.accountId].orEmpty(), counterpartyName, tx.payloadJson).joinToString(" ")
-            matchesType && (query.isBlank() || text.contains(query.trim(), ignoreCase = true))
+            matchesPeriod && matchesType && (query.isBlank() || text.contains(query.trim(), ignoreCase = true))
         }
     }
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -68,6 +76,19 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
             shape = RoundedCornerShape(14.dp)
         )
         Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(modifier = Modifier.weight(1f).clickable { showPeriodDialog = true }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Text(selectedRange?.label ?: "همه زمان‌ها  ▾", modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
+            }
+            if (selectedPeriod != null) TextButton(onClick = { selectedPeriod = null }) { Text("پاک کردن") }
+        }
+        if (showPeriodDialog) {
+            HomePeriodDialog(period = selectedPeriod ?: HomePeriod.MONTH, anchor = selectedRange?.start ?: periodAnchor,
+                rangeStart = if (selectedPeriod == HomePeriod.RANGE) rangeStart else periodAnchor,
+                rangeEnd = if (selectedPeriod == HomePeriod.RANGE) rangeEnd else periodAnchor,
+                onDismiss = { showPeriodDialog = false },
+                onApply = { newPeriod, anchor, start, end -> selectedPeriod = newPeriod; periodAnchor = anchor; rangeStart = start; rangeEnd = end; showPeriodDialog = false })
+        }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             TransactionFilter.values().forEachIndexed { index, item ->
                 SegmentedButton(
