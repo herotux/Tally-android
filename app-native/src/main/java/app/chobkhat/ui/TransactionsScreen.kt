@@ -41,7 +41,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
     var query by rememberSaveable { mutableStateOf("") }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val counterpartyNames = remember(counterparties) { counterparties.associate { it.id to it.name } }
-    val visible = remember(transactions, accountNames, filter, query) {
+    val visible = remember(transactions, accountNames, counterpartyNames, filter, query) {
         transactions.filter { tx ->
             val kind = tx.kind.lowercase()
             val matchesType = when (filter) {
