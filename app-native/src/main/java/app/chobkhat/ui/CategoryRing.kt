@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -114,7 +114,7 @@ private fun ringLayout(count: Int, width: Float): RingLayout {
     // Keep the visible icon centers on a true circle around the donut. Positioning
     // the tile centers on a circle is not sufficient because the icon sits at the
     // top of each tile, which otherwise creates different visual gaps by direction.
-    val iconOrbitRadius = donut * 0.40f + iconSize / 2f + 12f
+    val iconOrbitRadius = donut * 0.40f + iconSize / 2f + 8f
     val slots = List(count) { index ->
         val angle = -PI / 2.0 + (if (count == 1) 0.0 else (index - 0.5) / count * TAU)
         val iconCenterX = center + iconOrbitRadius * cos(angle).toFloat()
@@ -431,8 +431,8 @@ fun CategoryRing(
                     val iconTint = if (category.color.luminance() < 0.48f) Color.White else Color(0xFF202124)
                     Column(
                         modifier = Modifier
-                            .absoluteOffset(
-                                x = (slot.centerX - layout.tileSize / 2f).dp,
+                            .offset(
+                                x = (layout.centerX - slot.centerX).dp,
                                 y = (slot.centerY - layout.tileSize / 2f).dp
                             )
                             .size(layout.tileSize.dp)
