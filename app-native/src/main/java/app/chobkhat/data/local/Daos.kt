@@ -250,6 +250,9 @@ interface FinancialLoanDao {
 
 @Dao
 interface FinancialLoanEntryDao {
+    @Query("SELECT * FROM financial_loan_entries ORDER BY dateValue, createdAt")
+    fun observeAll(): Flow<List<FinancialLoanEntryEntity>>
+
     @Query("SELECT * FROM financial_loan_entries WHERE loanId = :loanId ORDER BY dateValue, createdAt")
     fun observeForLoan(loanId: String): Flow<List<FinancialLoanEntryEntity>>
 
