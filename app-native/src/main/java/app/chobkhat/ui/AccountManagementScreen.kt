@@ -252,15 +252,21 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         ) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        when (meta?.optString("chobkhatIcon")) {
-                                            "bank" -> Icons.Outlined.AccountBalance
-                                            "card" -> Icons.Outlined.CreditCard
-                                            else -> Icons.Outlined.AccountBalanceWallet
-                                        },
-                                        contentDescription = null, tint = foreground
-                                    )
+                                    if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) {
+                                        Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.titleLarge)
+                                    } else {
+                                        Icon(
+                                            when (meta?.optString("chobkhatIcon")) {
+                                                "bank" -> Icons.Outlined.AccountBalance
+                                                "card" -> Icons.Outlined.CreditCard
+                                                else -> Icons.Outlined.AccountBalanceWallet
+                                            },
+                                            contentDescription = null, tint = foreground
+                                        )
+                                    }
                                     Spacer(Modifier.weight(1f))
+                                    val bankBadge = meta?.optString("bankLogoId").orEmpty().ifBlank { meta?.optString("bankId").orEmpty() }
+                                    if (bankBadge.isNotBlank()) Text(bankBadge.uppercase().replace("-", " "), color = foreground, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     Text(account.currencyCode, color = foreground.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium)
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
