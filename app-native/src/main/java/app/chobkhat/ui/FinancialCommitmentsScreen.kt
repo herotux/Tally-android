@@ -354,7 +354,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
                 title.isBlank() -> error = "عنوان را وارد کن."
                 n == null || n <= 0 -> error = "مبلغ معتبر وارد کن."
                 currency.isBlank() -> error = "واحد پول را وارد کن."
-                !Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due) -> error = "تاریخ را به شکل سال-ماه-روز وارد کن."
+                !Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due.financeLatinDigits()) -> error = "تاریخ را به شکل سال-ماه-روز وارد کن."
                 kind == "installment" && initial == null && parts !in 1..360 -> error = "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
                 else -> onSave(title.trim(), direction, person.trim(), n, currency, due.financeLatinDigits(), if (parts == 0) 1 else parts, checkNo.trim(), bank.trim(), note.trim())
             }
@@ -468,7 +468,7 @@ private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, accounts: Li
             OutlinedTextField(date, { date = it.take(10) }, label = { Text("تاریخ پرداخت شمسی") }, singleLine = true)
             OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
         } },
-        confirmButton = { TextButton(enabled = (amount.toLongOrNull()?.let { it in 1..remaining } == true) && matching.any { it.id == accountId },
-            onClick = { val a = matching.firstOrNull { it.id == accountId }; val n = amount.toLongOrNull(); if (a != null && n != null) onSave(n, a, date.financeLatinDigits(), note) }) { Text("ثبت پرداخت") } },
+        confirmButton = { TextButton(enabled = (amount.financeLatinDigits().toLongOrNull()?.let { it in 1..remaining } == true) && matching.any { it.id == accountId },
+            onClick = { val a = matching.firstOrNull { it.id == accountId }; val n = amount.financeLatinDigits().toLongOrNull(); if (a != null && n != null) onSave(n, a, date.financeLatinDigits(), note) }) { Text("ثبت پرداخت") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
