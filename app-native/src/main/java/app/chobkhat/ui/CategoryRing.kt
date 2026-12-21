@@ -109,15 +109,22 @@ private fun ringLayout(count: Int, width: Float): RingLayout {
     }
     val radius = (safeWidth - tile) / 2f
     val center = safeWidth / 2f
+    val donut = max(90f, 2f * (radius - DONUT_GAP.toFloat() * tile))
+    val iconSize = min(tile * 0.56f, 50f).coerceAtLeast(tile * 0.42f)
+    // Keep the visible icon centers on a true circle around the donut. Positioning
+    // the tile centers on a circle is not sufficient because the icon sits at the
+    // top of each tile, which otherwise creates different visual gaps by direction.
+    val iconOrbitRadius = donut * 0.40f + iconSize / 2f + 12f
     val slots = List(count) { index ->
         val angle = -PI / 2.0 + (if (count == 1) 0.0 else (index - 0.5) / count * TAU)
+        val iconCenterX = center + iconOrbitRadius * cos(angle).toFloat()
+        val iconCenterY = center + iconOrbitRadius * sin(angle).toFloat()
         RingSlot(
-            centerX = center + radius * cos(angle).toFloat(),
-            centerY = center + radius * sin(angle).toFloat(),
+            centerX = iconCenterX,
+            centerY = iconCenterY + tile / 2f - 4f - iconSize / 2f,
             angle = normalizeFraction(angle / TAU + 0.25)
         )
     }
-    val donut = max(90f, 2f * (radius - DONUT_GAP.toFloat() * tile))
     return RingLayout(safeWidth, tile, radius, donut, center, center, slots)
 }
 
