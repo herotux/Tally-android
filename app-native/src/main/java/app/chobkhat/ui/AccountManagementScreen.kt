@@ -6,6 +6,13 @@ import coil.compose.AsyncImage
 import coil.decode.SvgDecoder
 import coil.request.ImageRequest
 import android.content.Intent
+import android.net.Uri
+import android.graphics.BitmapFactory
+import java.io.File
+import androidx.core.content.FileProvider
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -258,6 +265,52 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             error = "اجازه خواندن پیامک‌ها داده نشده است."
         }
         deviceSenders = latest.values.toList()
+    }
+
+    var pendingCardPhoto by remember { mutableStateOf<Uri?>(null) }
+    val cardPhotoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
+        val photoUri = pendingCardPhoto
+        if (captured && photoUri != null) {
+            runCatching {
+                val image = InputImage.fromFilePath(context, photoUri)
+                TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    .process(image)
+                    .addOnSuccessListener { result ->
+                        val candidates = result.textBlocks.flatMap { block ->
+                            block.lines.map { line -> accountDigits(line.text) }
+                        }.flatMap { digits ->
+                            if (digits.length < 16) emptyList()
+                            else (0..digits.length - 16).map { digits.substring(it, it + 16) }
+                        }.distinct()
+                        val valid = candidates.firstOrNull(::validBankCard)
+                        if (valid != null) {
+                            bankCardNumber = valid
+                            bankIdFromCard(valid)?.let { bankLogoId = it }
+                            Toast.makeText(context, "شماره کارت شناسایی شد؛ قبل از ذخیره آن را بررسی کن.", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(context, "شماره کارت خوانا پیدا نشد؛ تصویر را واضح‌تر و مستقیم بگیر.", Toast.LENGTH_LONG).show()
+                        }
+                        photoUri.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                    }
+                    .addOnFailureListener {
+                        Toast.makeText(context, "خواندن تصویر ناموفق بود. دوباره عکس بگیر.", Toast.LENGTH_LONG).show()
+                        runCatching { context.contentResolver.delete(photoUri, null, null) }
+                    }
+            }.onFailure {
+                Toast.makeText(context, "بازکردن تصویر برای تشخیص شماره کارت ناموفق بود.", Toast.LENGTH_LONG).show()
+            }
+        }
+        pendingCardPhoto = null
+    }
+    fun captureBankCard() {
+        runCatching {
+            val file = File(context.cacheDir, "bank-card-${java.util.UUID.randomUUID()}.jpg")
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            pendingCardPhoto = uri
+            cardPhotoLauncher.launch(uri)
+        }.onFailure {
+            Toast.makeText(context, "دوربین در دسترس نیست.", Toast.LENGTH_LONG).show()
+        }
     }
 
     val readPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -692,6 +745,11 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         OutlinedTextField(bankCardNumber, { bankCardNumber = accountDigits(it).take(16) },
                             modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("شماره کارت ۱۶ رقمی") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        OutlinedButton(onClick = { captureBankCard() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("عکس‌گرفتن و تشخیص شماره کارت")
+                        }
+                        Text("شماره تشخیص‌داده‌شده را حتماً با کارت اصلی تطبیق بده؛ عکس پس از خواندن از حافظه موقت پاک می‌شود.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedTextField(bankSheba, { bankSheba = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(26) },
                             modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("شماره شبا") })
                         OutlinedTextField(bankAccountNumber, { bankAccountNumber = accountDigits(it).take(20) },
