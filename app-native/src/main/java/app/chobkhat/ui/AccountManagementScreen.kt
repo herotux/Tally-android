@@ -1176,6 +1176,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                             db.financialLoans().moveAccountLoans(from.id, target.id)
                                             db.financialLoanEntries().moveAccountEntries(from.id, target.id)
                                             db.tallyBackup().moveOperationalAccountReferences(from.id, target.id)
+                                            db.tallyBackup().moveRawBackupAccountReferences(from.id, target.id)
+                                            db.tallyBackup().moveArchiveAccountReferences(from.id, target.id)
                                             db.accounts().adjustBalance(target.id, from.balanceMinor)
                                             selectedSenders.forEach { sender ->
                                                 db.accountSmsSenders().add(sender.copy(accountId = target.id))
