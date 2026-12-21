@@ -127,6 +127,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var balance by remember { mutableStateOf("0") }
     var accountColor by remember { mutableIntStateOf(0xFF176B5B.toInt()) }
     var accountIcon by remember { mutableStateOf("wallet") }
+    var accountEmoji by remember { mutableStateOf("") }
+    var customColorHex by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var deviceSenders by remember { mutableStateOf<List<SmsSenderPreview>>(emptyList()) }
     var chosen by remember { mutableStateOf(setOf<String>()) }
@@ -189,7 +191,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             Button(onClick = {
                 editingAccountId = null
                 accountName = ""; currency = "IRR"; balance = "0"
-                accountType = "bank"; accountIcon = "bank"
+                accountType = "bank"; accountIcon = "bank"; accountEmoji = ""
                 bankCardNumber = ""; bankSheba = ""; bankAccountNumber = ""; bankLogoId = ""
                 accountColor = 0xFF176B5B.toInt(); accountFormError = null
                 showNewAccount = true
@@ -547,24 +549,47 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         }
                     }
                     Text("رنگ حساب", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(0xFF176B5B.toInt(), 0xFF315C9B.toInt(), 0xFF8A5C9E.toInt(),
-                            0xFFB36B35.toInt(), 0xFF46545F.toInt(), 0xFF9B4D65.toInt()).forEach { color ->
-                            Surface(Modifier.size(34.dp).clickable { accountColor = color },
-                                shape = CircleShape, color = androidx.compose.ui.graphics.Color(color),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    if (accountColor == color) 3.dp else 1.dp,
-                                    if (accountColor == color) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
-                                )) {}
+                    val accountPalette = listOf("#15A06F", "#C98500", "#0A91B8", "#7C9A0D", "#A646C9", "#E0578C", "#4B5FD6", "#E0504F", "#2A78D6", "#DF5F2B", "#00897B", "#B0671F", "#5F7389", "#C2185B", "#689F38", "#6A3FB5", "#0288D1", "#A1887F")
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accountPalette.chunked(9).forEach { group ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                group.forEach { hex ->
+                                    val color = android.graphics.Color.parseColor(hex)
+                                    Surface(Modifier.size(32.dp).clickable { accountColor = color }, shape = CircleShape,
+                                        color = androidx.compose.ui.graphics.Color(color),
+                                        border = androidx.compose.foundation.BorderStroke(if (accountColor == color) 3.dp else 1.dp,
+                                            if (accountColor == color) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)) {}
+                                }
+                            }
                         }
                     }
-                    Text("نشان حساب", style = MaterialTheme.typography.labelLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(customColorHex, { customColorHex = it.take(7) }, modifier = Modifier.weight(1f),
+                            singleLine = true, label = { Text("رنگ دلخواه؛ مانند #12A4C7") })
+                        TextButton(onClick = {
+                            runCatching { android.graphics.Color.parseColor(customColorHex.trim()) }
+                                .onSuccess { accountColor = it }
+                                .onFailure { accountFormError = "کد رنگ معتبر نیست." }
+                        }) { Text("اعمال") }
+                    }
+                    Text("نشان و شکلک حساب", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("wallet", "bank", "card").forEach { key ->
-                            FilterChip(selected = accountIcon == key, onClick = { accountIcon = key },
+                            FilterChip(selected = accountIcon == key && accountEmoji.isBlank(), onClick = { accountIcon = key; accountEmoji = "" },
                                 label = { Text(when (key) { "bank" -> "بانک"; "card" -> "کارت"; else -> "کیف پول" }) })
                         }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("💳", "🏦", "💵", "💰", "👛", "🪙", "💎", "📈", "🎯", "🚗", "🏠", "✈️", "🛍️", "🎁", "📦").forEach { emoji ->
+                            Surface(Modifier.size(40.dp).clickable { accountEmoji = emoji }, shape = RoundedCornerShape(12.dp),
+                                color = if (accountEmoji == emoji) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                border = androidx.compose.foundation.BorderStroke(if (accountEmoji == emoji) 2.dp else 1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                                Box(contentAlignment = Alignment.Center) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
+                            }
+                        }
+                    }
+                    OutlinedTextField(accountEmoji, { accountEmoji = it.take(8) }, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text("شکلک دلخواه") })
                     accountFormError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
@@ -629,6 +654,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                 .put("accountType", accountType)
                                 .put("chobkhatColor", String.format("#%06X", 0xFFFFFF and accountColor))
                                 .put("chobkhatIcon", accountIcon)
+                                .put("chobkhatEmoji", accountEmoji)
                                 .put("bankId", detectedBank.ifBlank { bankLogoId })
                                 .put("bankLogoId", bankLogoId.ifBlank { detectedBank })
                                 .put("bankCardNumber", card).put("bankCardLast4", card.takeLast(4))
@@ -672,7 +698,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 val foreground = if (androidx.compose.ui.graphics.Color(cardColor).luminance() > .52f) androidx.compose.ui.graphics.Color(0xFF17211E) else androidx.compose.ui.graphics.Color.White
                 Surface(shape = RoundedCornerShape(20.dp), color = androidx.compose.ui.graphics.Color(cardColor)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(when (meta?.optString("chobkhatIcon")) {
+                        if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.headlineMedium)
+                        else Icon(when (meta?.optString("chobkhatIcon")) {
                             "bank" -> Icons.Outlined.AccountBalance
                             "card" -> Icons.Outlined.CreditCard
                             else -> Icons.Outlined.AccountBalanceWallet
@@ -694,11 +721,44 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     OutlinedButton(onClick = {
                         correctionBalance = kotlin.math.abs(account.balanceMinor).toString()
                         correctionNote = ""
-                        showBalanceCorrection = true
-                    }, modifier = Modifier.weight(1f)) { Text("اصلاح موجودی") }
+                        showBalanceCorrection = !showBalanceCorrection
+                    }, modifier = Modifier.weight(1f)) { Text(if (showBalanceCorrection) "بستن اصلاح موجودی" else "اصلاح موجودی") }
                     OutlinedButton(onClick = { showShareDialog = true }, modifier = Modifier.weight(1f)) { Text("اشتراک‌گذاری") }
                 }
+                if (showBalanceCorrection) {
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("اصلاح موجودی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("موجودی ثبت‌شده: ${formatAmount(account.balanceMinor)} ${account.currencyCode}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedTextField(correctionBalance, { correctionBalance = accountDigits(it) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("موجودی صحیح") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            OutlinedTextField(correctionNote, { correctionNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("علت اصلاح (اختیاری)") }, minLines = 2)
+                            Text("اختلاف موجودی به‌صورت رویداد مستقل در تاریخچه ثبت می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(onClick = {
+                                val raw = correctionBalance.toLongOrNull()
+                                if (raw == null) error = "موجودی واردشده معتبر نیست."
+                                else {
+                                    val target = if (meta?.optString("accountType") == "card") -kotlin.math.abs(raw) else raw
+                                    val delta = target - account.balanceMinor
+                                    if (delta == 0L) showBalanceCorrection = false else {
+                                        val now = System.currentTimeMillis()
+                                        val payload = org.json.JSONObject().put("operation", "balance_correction").put("previousBalance", account.balanceMinor).put("newBalance", target).put("delta", delta).put("note", correctionNote.trim()).toString()
+                                        scope.launch {
+                                            db.accounts().adjustBalance(account.id, delta)
+                                            db.transactions().upsert(app.chobkhat.data.local.TransactionEntity(
+                                                id = java.util.UUID.randomUUID().toString(), accountId = account.id,
+                                                title = if (correctionNote.isBlank()) "اصلاح موجودی حساب" else "اصلاح موجودی: ${correctionNote.trim()}",
+                                                amountMinor = delta, occurredAtEpochMillis = now, kind = "balance_adjustment", payloadJson = payload))
+                                            selectedAccount = account.copy(balanceMinor = target)
+                                            showBalanceCorrection = false
+                                        }
+                                    }
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("ثبت اصلاح موجودی") }
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         editingAccountId = account.id
                         accountName = account.name
@@ -706,6 +766,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         balance = kotlin.math.abs(account.balanceMinor).toString()
                         accountType = meta?.optString("accountType").orEmpty().ifBlank { "bank" }
                         accountIcon = meta?.optString("chobkhatIcon").orEmpty().ifBlank { "wallet" }
+                        accountEmoji = meta?.optString("chobkhatEmoji").orEmpty()
                         accountColor = cardColor
                         bankCardNumber = bankCard
                         bankSheba = bankShebaValue
@@ -837,72 +898,6 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    if (showBalanceCorrection && account != null) {
-        AlertDialog(
-            onDismissRequest = { showBalanceCorrection = false },
-            title = { Text("اصلاح موجودی حساب") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("موجودی فعلی: ${formatAmount(account.balanceMinor)} ${account.currencyCode}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedTextField(
-                        value = correctionBalance,
-                        onValueChange = { correctionBalance = accountDigits(it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("موجودی صحیح") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                    OutlinedTextField(
-                        value = correctionNote,
-                        onValueChange = { correctionNote = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("علت اصلاح (اختیاری)") },
-                        minLines = 2
-                    )
-                    Text("اختلاف به‌صورت یک رویداد جداگانه در تاریخچه ثبت می‌شود.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val raw = correctionBalance.toLongOrNull()
-                    if (raw != null) {
-                        val target = if (org.json.JSONObject(account.payloadJson).optString("accountType") == "card") -kotlin.math.abs(raw) else raw
-                        val delta = target - account.balanceMinor
-                        if (delta != 0L) {
-                            val now = System.currentTimeMillis()
-                            val payload = org.json.JSONObject()
-                                .put("operation", "balance_correction")
-                                .put("previousBalance", account.balanceMinor)
-                                .put("newBalance", target)
-                                .put("delta", delta)
-                                .put("note", correctionNote.trim())
-                                .toString()
-                            scope.launch {
-                                db.accounts().adjustBalance(account.id, delta)
-                                db.transactions().upsert(
-                                    app.chobkhat.data.local.TransactionEntity(
-                                        id = java.util.UUID.randomUUID().toString(),
-                                        accountId = account.id,
-                                        title = if (correctionNote.isBlank()) "اصلاح موجودی حساب" else "اصلاح موجودی: ${correctionNote.trim()}",
-                                        amountMinor = delta,
-                                        occurredAtEpochMillis = now,
-                                        kind = "balance_adjustment",
-                                        payloadJson = payload
-                                    )
-                                )
-                                selectedAccount = account.copy(balanceMinor = target)
-                                showBalanceCorrection = false
-                            }
-                        } else showBalanceCorrection = false
-                    } else error = "موجودی واردشده معتبر نیست."
-                }) { Text("ثبت اصلاحیه") }
-            },
-            dismissButton = { TextButton(onClick = { showBalanceCorrection = false }) { Text("انصراف") } }
-        )
-    }
 
     if (showShareDialog && account != null) {
         val shareMeta = runCatching { org.json.JSONObject(account.payloadJson) }.getOrNull()
