@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -70,7 +71,7 @@ fun CounterpartyPicker(
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text("جست‌وجوی نام یا شماره تماس") }
                     )
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(modifier = Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(people.filter {
                             query.isBlank() || it.name.contains(query, true) || it.phone.contains(query, true)
                         }, key = { it.id }) { person ->
