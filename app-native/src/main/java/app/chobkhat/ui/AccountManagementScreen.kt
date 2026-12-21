@@ -220,6 +220,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var showShareDialog by remember { mutableStateOf(false) }
     var showMoveAccountDialog by remember { mutableStateOf(false) }
     var accountPendingMove by remember { mutableStateOf<AccountEntity?>(null) }
+    var showConfirmMoveDialog by remember { mutableStateOf(false) }
+    var pendingMoveTarget by remember { mutableStateOf<AccountEntity?>(null) }
     var shareCard by remember { mutableStateOf(true) }
     var shareSheba by remember { mutableStateOf(true) }
     var shareAccountNumber by remember { mutableStateOf(true) }
@@ -1167,39 +1169,24 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         Text("انتقال سوابق به:")
                         destinations.forEach { target ->
                             TextButton(onClick = {
-                                val from = source ?: return@TextButton
-                                scope.launch {
-                                    try {
-                                        db.withTransaction {
-                                            db.transactions().moveAccountTransactions(from.id, target.id)
-                                            db.smsInbox().moveAccountMessages(from.id, target.id)
-                                            db.financialLoans().moveAccountLoans(from.id, target.id)
-                                            db.financialLoanEntries().moveAccountEntries(from.id, target.id)
-                                            db.tallyBackup().moveOperationalAccountReferences(from.id, target.id)
-                                            db.tallyBackup().moveRawBackupAccountReferences(from.id, target.id)
-                                            db.tallyBackup().moveArchiveAccountReferences(from.id, target.id)
-                                            db.accounts().adjustBalance(target.id, from.balanceMinor)
-                                            selectedSenders.forEach { sender ->
-                                                db.accountSmsSenders().add(sender.copy(accountId = target.id))
-                                            }
-                                            db.accountSmsSenders().deleteForAccount(from.id)
-                                            db.accounts().delete(from.id)
-                                        }
-                                        Toast.makeText(context, "سوابق و موجودی به «${target.name}» منتقل شد.", Toast.LENGTH_LONG).show()
-                                        selectedAccount = null
-                                    } catch (failure: Exception) {
-                                        error = "انتقال انجام نشد: ${failure.localizedMessage ?: "خطای نامشخص"}"
-                                    } finally {
-                                        showMoveAccountDialog = false
-                                        accountPendingMove = null
-                                    }
-                                }
+                                pendingMoveTarget = target
+                                showMoveAccountDialog = false
+                                showConfirmMoveDialog = true
                             }, modifier = Modifier.fillMaxWidth()) {
                                 Text("${target.name}  ·  ${formatAmount(target.balanceMinor)} ${target.currencyCode}")
                             }
                         }
                     }
-                    Text("اگر نمی‌خواهی حساب را حذف کنی، گزینه «بایگانی» در صفحه حساب قابل بازگردانی است.",
+                    TextButton(onClick = {
+                        source?.let { item ->
+                            scope.launch { db.accounts().upsert(item.copy(archived = true)) }
+                            selectedAccount = item.copy(archived = true)
+                        }
+                        showMoveAccountDialog = false
+                        accountPendingMove = null
+                        Toast.makeText(context, "حساب بایگانی شد؛ هر زمان بخواهی قابل بازگردانی است.", Toast.LENGTH_LONG).show()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("بایگانی به‌جای حذف") }
+                    Text("بایگانی برگشت‌پذیر است؛ انتقال و حذف دائمی پس از تأیید انجام می‌شود.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
@@ -1209,6 +1196,61 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     showMoveAccountDialog = false
                     accountPendingMove = null
                 }) { Text("انصراف") }
+            }
+        )
+    }
+
+    if (showConfirmMoveDialog) {
+        val from = accountPendingMove
+        val target = pendingMoveTarget
+        AlertDialog(
+            onDismissRequest = {
+                showConfirmMoveDialog = false
+                pendingMoveTarget = null
+            },
+            title = { Text("تأیید انتقال و حذف") },
+            text = {
+                Text("تمام تراکنش‌ها، ارجاعات و اطلاعات پشتیبان از «${from?.name.orEmpty()}» به «${target?.name.orEmpty()}» منتقل می‌شوند و موجودی‌ها با هم جمع می‌شوند. حساب مبدأ حذف دائمی خواهد شد. این کار بازگشت خودکار ندارد.")
+            },
+            confirmButton = {
+                TextButton(enabled = from != null && target != null, onClick = {
+                    val sourceAccount = from ?: return@TextButton
+                    val destination = target ?: return@TextButton
+                    scope.launch {
+                        try {
+                            db.withTransaction {
+                                db.transactions().moveAccountTransactions(sourceAccount.id, destination.id)
+                                db.smsInbox().moveAccountMessages(sourceAccount.id, destination.id)
+                                db.financialLoans().moveAccountLoans(sourceAccount.id, destination.id)
+                                db.financialLoanEntries().moveAccountEntries(sourceAccount.id, destination.id)
+                                db.tallyBackup().moveOperationalAccountReferences(sourceAccount.id, destination.id)
+                                db.tallyBackup().moveRawBackupAccountReferences(sourceAccount.id, destination.id)
+                                db.tallyBackup().moveArchiveAccountReferences(sourceAccount.id, destination.id)
+                                db.accounts().adjustBalance(destination.id, sourceAccount.balanceMinor)
+                                selectedSenders.forEach { sender ->
+                                    db.accountSmsSenders().add(sender.copy(accountId = destination.id))
+                                }
+                                db.accountSmsSenders().deleteForAccount(sourceAccount.id)
+                                db.accounts().delete(sourceAccount.id)
+                            }
+                            Toast.makeText(context, "سوابق و موجودی به «${destination.name}» منتقل شد.", Toast.LENGTH_LONG).show()
+                            selectedAccount = null
+                        } catch (failure: Exception) {
+                            error = "انتقال انجام نشد: ${failure.localizedMessage ?: "خطای نامشخص"}"
+                        } finally {
+                            showConfirmMoveDialog = false
+                            pendingMoveTarget = null
+                            accountPendingMove = null
+                        }
+                    }
+                }) { Text("تأیید انتقال و حذف") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showConfirmMoveDialog = false
+                    pendingMoveTarget = null
+                    showMoveAccountDialog = true
+                }) { Text("بازگشت") }
             }
         )
     }
