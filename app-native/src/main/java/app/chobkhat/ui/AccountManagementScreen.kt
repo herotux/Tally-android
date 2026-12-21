@@ -2,6 +2,8 @@ package app.chobkhat.ui
 
 import android.Manifest
 import android.content.Intent
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.provider.Telephony
@@ -103,8 +105,17 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
     val scope = rememberCoroutineScope()
-    val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
+    val accounts by db.accounts().observeAll().collectAsState(initial = emptyList())
+    val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
     var selectedAccount by remember { mutableStateOf<AccountEntity?>(null) }
+    var showArchivedAccounts by remember { mutableStateOf(false) }
+    var showBalanceCorrection by remember { mutableStateOf(false) }
+    var correctionBalance by remember { mutableStateOf("") }
+    var correctionNote by remember { mutableStateOf("") }
+    var showShareDialog by remember { mutableStateOf(false) }
+    var shareCard by remember { mutableStateOf(true) }
+    var shareSheba by remember { mutableStateOf(true) }
+    var shareAccountNumber by remember { mutableStateOf(true) }
     var showNewAccount by remember { mutableStateOf(false) }
     var editingAccountId by remember { mutableStateOf<String?>(null) }
     var accountType by remember { mutableStateOf("bank") }
@@ -215,7 +226,9 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        if (accounts.isEmpty()) {
+        val activeAccounts = accounts.filterNot { it.archived }
+        val archivedAccounts = accounts.filter { it.archived }
+        if (activeAccounts.isEmpty()) {
             Text("هنوز حسابی نساخته‌ای.")
         } else {
             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -224,7 +237,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    accounts.forEach { account ->
+                    activeAccounts.forEach { account ->
                         val meta = runCatching { org.json.JSONObject(account.payloadJson) }.getOrNull()
                         val cardColor = runCatching {
                             android.graphics.Color.parseColor(meta?.optString("chobkhatColor").orEmpty().ifBlank { "#176B5B" })
@@ -254,6 +267,22 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                     Text(formatAmount(account.balanceMinor), color = foreground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+        if (archivedAccounts.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("حساب‌های بایگانی‌شده (${archivedAccounts.size})", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = { showArchivedAccounts = !showArchivedAccounts }) { Text(if (showArchivedAccounts) "پنهان‌کردن" else "نمایش") }
+                }
+                if (showArchivedAccounts) archivedAccounts.forEach { archived ->
+                    Surface(Modifier.fillMaxWidth().clickable { selectedAccount = archived }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(archived.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                            Text(formatAmount(archived.balanceMinor) + " " + archived.currencyCode, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -663,6 +692,14 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     if (bankShebaValue.isNotBlank()) Text("شماره شبا: $bankShebaValue")
                     if (bankAccountValue.isNotBlank()) Text("شماره حساب: $bankAccountValue")
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = {
+                        correctionBalance = kotlin.math.abs(account.balanceMinor).toString()
+                        correctionNote = ""
+                        showBalanceCorrection = true
+                    }, modifier = Modifier.weight(1f)) { Text("اصلاح موجودی") }
+                    OutlinedButton(onClick = { showShareDialog = true }, modifier = Modifier.weight(1f)) { Text("اشتراک‌گذاری") }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         editingAccountId = account.id
@@ -683,6 +720,18 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         scope.launch { db.accounts().upsert(account.copy(archived = true)) }
                         selectedAccount = null
                     }) { Text("بایگانی") }
+                }
+                val accountHistory = transactions.filter { it.accountId == account.id }.sortedByDescending { it.occurredAtEpochMillis }
+                Text("تاریخچه حساب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                if (accountHistory.isEmpty()) Text("هنوز تراکنشی برای این حساب ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                else accountHistory.take(12).forEach { tx ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tx.title, fontWeight = FontWeight.Medium)
+                            Text(java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa", "IR")).format(java.util.Date(tx.occurredAtEpochMillis)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(formatAmount(tx.amountMinor), fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 Text("رنگ کارت و نشان حساب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -765,7 +814,29 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         }
                     }) { Text("افزودن") }
                 }
-                TextButton(onClick = { selectedAccount = null }) { Text("بستن") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = {
+                        scope.launch {
+                            val linked = db.transactions().observeAll()
+                            val hasTransactions = transactions.any { it.accountId == account.id }
+                            if (hasTransactions) {
+                                error = "این حساب تراکنش دارد؛ برای حفظ سوابق، ابتدا آن را بایگانی کن."
+                            } else {
+                                db.accounts().delete(account.id)
+                                selectedAccount = null
+                            }
+                        }
+                    }) { Text("حذف حساب", color = MaterialTheme.colorScheme.error) }
+                    if (account.archived) TextButton(onClick = {
+                        scope.launch { db.accounts().upsert(account.copy(archived = false)) }
+                        selectedAccount = account.copy(archived = false)
+                    }) { Text("بازگردانی از بایگانی") }
+                    else TextButton(onClick = {
+                        scope.launch { db.accounts().upsert(account.copy(archived = true)) }
+                        selectedAccount = account.copy(archived = true)
+                    }) { Text("بایگانی") }
+                    TextButton(onClick = { selectedAccount = null }) { Text("بستن") }
+                }
             }
         }
     }
