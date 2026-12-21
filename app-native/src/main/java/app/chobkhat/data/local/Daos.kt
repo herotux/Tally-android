@@ -214,3 +214,22 @@ interface FinancialLoanEntryDao {
     @Query("DELETE FROM financial_loan_entries WHERE loanId = :loanId")
     suspend fun deleteForLoan(loanId: String)
 }
+
+
+@Dao
+interface CounterpartyDao {
+    @Query("SELECT * FROM counterparties ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<CounterpartyEntity>>
+
+    @Query("SELECT * FROM counterparties WHERE id = :id LIMIT 1")
+    suspend fun get(id: String): CounterpartyEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: CounterpartyEntity)
+
+    @Query("DELETE FROM counterparties WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM counterparties")
+    suspend fun deleteAll()
+}
