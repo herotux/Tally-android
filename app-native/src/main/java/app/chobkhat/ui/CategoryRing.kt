@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -431,8 +431,8 @@ fun CategoryRing(
                     val iconTint = if (category.color.luminance() < 0.48f) Color.White else Color(0xFF202124)
                     Column(
                         modifier = Modifier
-                            .offset(
-                                x = (layout.centerX - slot.centerX).dp,
+                            .absoluteOffset(
+                                x = (slot.centerX - layout.tileSize / 2f).dp,
                                 y = (slot.centerY - layout.tileSize / 2f).dp
                             )
                             .size(layout.tileSize.dp)
