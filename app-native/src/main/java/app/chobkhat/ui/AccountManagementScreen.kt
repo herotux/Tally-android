@@ -2,8 +2,6 @@ package app.chobkhat.ui
 
 import android.Manifest
 import android.content.Intent
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.provider.Telephony
@@ -817,7 +815,6 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = {
                         scope.launch {
-                            val linked = db.transactions().observeAll()
                             val hasTransactions = transactions.any { it.accountId == account.id }
                             if (hasTransactions) {
                                 error = "این حساب تراکنش دارد؛ برای حفظ سوابق، ابتدا آن را بایگانی کن."
@@ -839,6 +836,118 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+
+    if (showBalanceCorrection && account != null) {
+        AlertDialog(
+            onDismissRequest = { showBalanceCorrection = false },
+            title = { Text("اصلاح موجودی حساب") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("موجودی فعلی: ${formatAmount(account.balanceMinor)} ${account.currencyCode}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = correctionBalance,
+                        onValueChange = { correctionBalance = accountDigits(it) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("موجودی صحیح") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    OutlinedTextField(
+                        value = correctionNote,
+                        onValueChange = { correctionNote = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("علت اصلاح (اختیاری)") },
+                        minLines = 2
+                    )
+                    Text("اختلاف به‌صورت یک رویداد جداگانه در تاریخچه ثبت می‌شود.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val raw = correctionBalance.toLongOrNull()
+                    if (raw != null) {
+                        val target = if (org.json.JSONObject(account.payloadJson).optString("accountType") == "card") -kotlin.math.abs(raw) else raw
+                        val delta = target - account.balanceMinor
+                        if (delta != 0L) {
+                            val now = System.currentTimeMillis()
+                            val payload = org.json.JSONObject()
+                                .put("operation", "balance_correction")
+                                .put("previousBalance", account.balanceMinor)
+                                .put("newBalance", target)
+                                .put("delta", delta)
+                                .put("note", correctionNote.trim())
+                                .toString()
+                            scope.launch {
+                                db.accounts().adjustBalance(account.id, delta)
+                                db.transactions().upsert(
+                                    app.chobkhat.data.local.TransactionEntity(
+                                        id = java.util.UUID.randomUUID().toString(),
+                                        accountId = account.id,
+                                        title = "اصلاح موجودی حساب",
+                                        amountMinor = delta,
+                                        occurredAtEpochMillis = now,
+                                        kind = "balance_adjustment",
+                                        payloadJson = payload
+                                    )
+                                )
+                                selectedAccount = account.copy(balanceMinor = target)
+                                showBalanceCorrection = false
+                            }
+                        } else showBalanceCorrection = false
+                    } else error = "موجودی واردشده معتبر نیست."
+                }) { Text("ثبت اصلاحیه") }
+            },
+            dismissButton = { TextButton(onClick = { showBalanceCorrection = false }) { Text("انصراف") } }
+        )
+    }
+
+    if (showShareDialog && account != null) {
+        AlertDialog(
+            onDismissRequest = { showShareDialog = false },
+            title = { Text("اشتراک‌گذاری اطلاعات حساب") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("مواردی را که می‌خواهی ارسال شوند انتخاب کن.")
+                    if (meta?.optString("bankCardNumber").orEmpty().isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = shareCard, onCheckedChange = { shareCard = it })
+                            Text("شماره کارت")
+                        }
+                    }
+                    if (meta?.optString("bankIban").orEmpty().isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = shareSheba, onCheckedChange = { shareSheba = it })
+                            Text("شماره شبا")
+                        }
+                    }
+                    if (meta?.optString("bankAccountNumber").orEmpty().isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = shareAccountNumber, onCheckedChange = { shareAccountNumber = it })
+                            Text("شماره حساب")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val lines = mutableListOf("اطلاعات حساب: ${account.name}")
+                    if (shareCard) meta?.optString("bankCardNumber")?.takeIf { it.isNotBlank() }?.let { lines += "شماره کارت: $it" }
+                    if (shareSheba) meta?.optString("bankIban")?.takeIf { it.isNotBlank() }?.let { lines += "شماره شبا: $it" }
+                    if (shareAccountNumber) meta?.optString("bankAccountNumber")?.takeIf { it.isNotBlank() }?.let { lines += "شماره حساب: $it" }
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
+                    }
+                    context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری اطلاعات حساب"))
+                    showShareDialog = false
+                }) { Text("اشتراک‌گذاری") }
+            },
+            dismissButton = { TextButton(onClick = { showShareDialog = false }) { Text("انصراف") } }
+        )
     }
 
     if (showSenderPicker && account != null) {
