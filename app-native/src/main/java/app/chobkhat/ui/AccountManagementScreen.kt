@@ -68,6 +68,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -89,6 +93,27 @@ private val accountEmojiOptions = listOf(
     "🛒", "🍎", "🍽️", "☕", "🍰", "🎂", "🧳", "🏕️", "⛽", "🚕", "🚙", "🚲", "🛵", "🚆", "🚀",
     "🏡", "🏢", "🏬", "🏭", "🏦", "🏨", "🏫", "🏛️", "🎁", "🧸", "👶", "👨‍👩‍👧", "💍", "💐", "🪴"
 )
+
+private val persianAmountTransformation = VisualTransformation { source ->
+    val raw = source.text.filter(Char::isDigit)
+    val formatted = if (raw.isEmpty()) "" else {
+        val grouped = raw.reversed().chunked(3).joinToString("٬").reversed()
+        grouped.map { ch -> if (ch in '0'..'9') ('۰'.code + ch.code - '0'.code).toChar() else ch }.joinToString("")
+    }
+    val separatorsBefore = { offset: Int ->
+        val safe = offset.coerceIn(0, raw.length)
+        ((raw.length - 1).coerceAtLeast(0) / 3) - ((raw.length - safe - 1).coerceAtLeast(0) / 3)
+    }
+    val mapping = object : OffsetMapping {
+        override fun originalToTransformed(offset: Int): Int =
+            (offset.coerceIn(0, raw.length) + separatorsBefore(offset)).coerceAtMost(formatted.length)
+        override fun transformedToOriginal(offset: Int): Int {
+            val prefix = formatted.take(offset.coerceIn(0, formatted.length))
+            return prefix.count { it.isDigit() }.coerceIn(0, raw.length)
+        }
+    }
+    TransformedText(AnnotatedString(formatted), mapping)
+}
 
 private data class SmsSenderPreview(val address: String, val body: String, val date: Long)
 
@@ -792,7 +817,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(balance, { balance = accountDigits(it) }, modifier = Modifier.fillMaxWidth(),
                         singleLine = true, label = { Text(if (accountType == "card") "بدهی فعلی کارت" else "موجودی آغازین") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), visualTransformation = persianAmountTransformation)
                     if (accountType == "bank") {
                         Text("شناسه‌های بانکی (اختیاری)", style = MaterialTheme.typography.titleSmall)
                         OutlinedTextField(bankCardNumber, { bankCardNumber = accountDigits(it).take(16) },
@@ -1018,7 +1043,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Text("اصلاح موجودی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("موجودی ثبت‌شده: ${formatAmount(account.balanceMinor)} ${account.currencyCode}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            OutlinedTextField(correctionBalance, { correctionBalance = accountDigits(it) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("موجودی واقعی حساب") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            OutlinedTextField(correctionBalance, { correctionBalance = accountDigits(it) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("موجودی واقعی حساب") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), visualTransformation = persianAmountTransformation)
                             val entered = correctionBalance.toLongOrNull()
                             if (entered != null) {
                                 val normalizedTarget = if (meta?.optString("accountType") == "card") -kotlin.math.abs(entered) else entered
