@@ -22,6 +22,7 @@ import app.chobkhat.core.format.formatAmount
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
 import java.util.Date
+import org.json.JSONObject
 import kotlin.math.abs
 
 private enum class TransactionFilter(val label: String) {
@@ -35,9 +36,11 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
     val db = remember(context) { DatabaseProvider.get(context) }
     val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
     val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
+    val counterparties by db.counterparties().observeAll().collectAsState(initial = emptyList())
     var filter by rememberSaveable { mutableStateOf(TransactionFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val counterpartyNames = remember(counterparties) { counterparties.associate { it.id to it.name } }
     val visible = remember(transactions, accountNames, filter, query) {
         transactions.filter { tx ->
             val kind = tx.kind.lowercase()
@@ -47,7 +50,9 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                 TransactionFilter.EXPENSE -> tx.isExpense()
                 TransactionFilter.TRANSFER -> kind.contains("transfer") || kind.contains("جابجایی")
             }
-            val text = listOf(tx.title, tx.kind, tx.categoryLabel(), tx.amountMinor.toString(), formatAmount(tx.amountMinor), accountNames[tx.accountId].orEmpty(), tx.payloadJson).joinToString(" ")
+            val metadata = runCatching { JSONObject(tx.payloadJson) }.getOrNull()
+            val counterpartyName = counterpartyNames[metadata?.optString("counterpartyId").orEmpty()].orEmpty()
+            val text = listOf(tx.title, tx.kind, tx.categoryLabel(), tx.amountMinor.toString(), formatAmount(tx.amountMinor), accountNames[tx.accountId].orEmpty(), counterpartyName, tx.payloadJson).joinToString(" ")
             matchesType && (query.isBlank() || text.contains(query.trim(), ignoreCase = true))
         }
     }
@@ -100,6 +105,19 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                             Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(tx.title.ifBlank { if (transfer) "جابجایی" else "بدون عنوان" }, fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1)
+                                val metadata = remember(tx.payloadJson) { runCatching { JSONObject(tx.payloadJson) }.getOrNull() }
+                                val counterpartyName = counterpartyNames[metadata?.optString("counterpartyId").orEmpty()]
+                                if (!counterpartyName.isNullOrBlank()) {
+                                    Text("طرف‌حساب: $counterpartyName", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                }
+                                val tags = remember(tx.payloadJson) {
+                                    val array = metadata?.optJSONArray("hashtags")
+                                    (0 until (array?.length() ?: 0)).mapNotNull { index -> array?.optString(index)?.takeIf { it.isNotBlank() } }
+                                }
+                                if (tags.isNotEmpty()) {
+                                    Text(tags.joinToString("  "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
+                                }
                                     maxLines = 1)
                                 Text(
                                     "${accountNames[tx.accountId] ?: "حساب حذف‌شده"}  •  ${tx.categoryLabel()}  •  " +
