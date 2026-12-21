@@ -19,6 +19,8 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,6 +46,54 @@ import java.util.Date
 import kotlin.math.abs
 import kotlin.math.max
 
+
+private enum class HomePeriod(val label: String) {
+    DAY("روز"), WEEK("هفته"), MONTH("ماه"), YEAR("سال")
+}
+
+private data class HomeDateRange(val start: Long, val end: Long, val label: String)
+
+private fun homeDateRange(period: HomePeriod, offset: Int, now: Long): HomeDateRange {
+    val locale = ULocale("fa_IR@calendar=persian")
+    val calendar = IcuCalendar.getInstance(locale).apply {
+        timeInMillis = now
+        when (period) {
+            HomePeriod.DAY -> add(IcuCalendar.DAY_OF_MONTH, offset)
+            HomePeriod.WEEK -> {
+                val backToSaturday = get(IcuCalendar.DAY_OF_WEEK) % 7
+                add(IcuCalendar.DAY_OF_MONTH, -backToSaturday + offset * 7)
+            }
+            HomePeriod.MONTH -> { set(IcuCalendar.DAY_OF_MONTH, 1); add(IcuCalendar.MONTH, offset) }
+            HomePeriod.YEAR -> { set(IcuCalendar.DAY_OF_YEAR, 1); add(IcuCalendar.YEAR, offset) }
+        }
+        set(IcuCalendar.HOUR_OF_DAY, 0)
+        set(IcuCalendar.MINUTE, 0)
+        set(IcuCalendar.SECOND, 0)
+        set(IcuCalendar.MILLISECOND, 0)
+    }
+    val start = calendar.timeInMillis
+    val endCalendar = (calendar.clone() as IcuCalendar).apply {
+        when (period) {
+            HomePeriod.DAY -> add(IcuCalendar.DAY_OF_MONTH, 1)
+            HomePeriod.WEEK -> add(IcuCalendar.DAY_OF_MONTH, 7)
+            HomePeriod.MONTH -> add(IcuCalendar.MONTH, 1)
+            HomePeriod.YEAR -> add(IcuCalendar.YEAR, 1)
+        }
+    }
+    val pattern = when (period) {
+        HomePeriod.DAY -> "d MMMM yyyy"
+        HomePeriod.WEEK -> "d MMMM"
+        HomePeriod.MONTH -> "MMMM yyyy"
+        HomePeriod.YEAR -> "yyyy"
+    }
+    val formatter = SimpleDateFormat(pattern, locale)
+    val label = if (period == HomePeriod.WEEK) {
+        formatter.format(Date(start)) + " تا " +
+            SimpleDateFormat("d MMMM yyyy", locale).format(Date(endCalendar.timeInMillis - 1))
+    } else formatter.format(Date(start))
+    return HomeDateRange(start, endCalendar.timeInMillis, label)
+}
+
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
@@ -61,26 +111,14 @@ fun HomeScreen(
             ?: accounts.firstOrNull()?.currencyCode ?: "IRR"
     }
     val now = remember { System.currentTimeMillis() }
-    val monthCalendar = remember(now) {
-        IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
-            timeInMillis = now
-            set(IcuCalendar.DAY_OF_MONTH, 1)
-            set(IcuCalendar.HOUR_OF_DAY, 0)
-            set(IcuCalendar.MINUTE, 0)
-            set(IcuCalendar.SECOND, 0)
-            set(IcuCalendar.MILLISECOND, 0)
-        }
+    var selectedPeriod by rememberSaveable { mutableStateOf(HomePeriod.MONTH) }
+    var periodOffset by rememberSaveable { mutableIntStateOf(0) }
+    val selectedRange = remember(selectedPeriod, periodOffset, now) {
+        homeDateRange(selectedPeriod, periodOffset, now)
     }
-    val monthStart = remember(monthCalendar) { monthCalendar.timeInMillis }
-    val monthEnd = remember(monthStart) {
-        IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
-            timeInMillis = monthStart
-            add(IcuCalendar.MONTH, 1)
-        }.timeInMillis
-    }
-    val monthLabel = remember(now) {
-        SimpleDateFormat("MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(now))
-    }
+    val monthStart = selectedRange.start
+    val monthEnd = selectedRange.end
+    val monthLabel = selectedRange.label
     val weekStart = remember(now) {
         Calendar.getInstance().apply {
             timeInMillis = now
@@ -126,6 +164,27 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         HomeHeader(monthLabel, onSettingsClick, onSearchClick)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                HomePeriod.values().forEachIndexed { index, period ->
+                    SegmentedButton(
+                        selected = selectedPeriod == period,
+                        onClick = { selectedPeriod = period; periodOffset = 0 },
+                        shape = SegmentedButtonDefaults.itemShape(index, HomePeriod.values().size)
+                    ) { Text(period.label, fontSize = 11.sp) }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { periodOffset-- }) {
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = "بازه قبلی")
+                }
+                Text(monthLabel, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton(onClick = { if (periodOffset < 0) periodOffset++ }, enabled = periodOffset < 0) {
+                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "بازه بعدی")
+                }
+            }
+        }
 
         val homeSections: Map<String, @Composable () -> Unit> = mapOf(
             "balance" to {
@@ -139,7 +198,7 @@ fun HomeScreen(
             },
             "chart" to {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionHeading("هزینه‌ها بر اساس دسته", "این ماه")
+                        SectionHeading("هزینه‌ها بر اساس دسته", monthLabel)
                         CategoryRing(
                             expenseAmounts = expenseAmounts,
                             incomeTotal = income,
@@ -154,7 +213,7 @@ fun HomeScreen(
             },
             "monthly" to {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SectionHeading("خلاصه این ماه", monthLabel)
+                        SectionHeading("خلاصه این بازه", monthLabel)
                         MonthlyFlowCard(income, expense, unit)
                     }
             },
