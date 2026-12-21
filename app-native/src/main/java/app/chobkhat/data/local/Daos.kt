@@ -63,6 +63,9 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(transactions: List<TransactionEntity>)
 
+    @Query("UPDATE transactions SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
+    suspend fun moveAccountTransactions(sourceAccountId: String, targetAccountId: String): Int
+
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 }
@@ -83,6 +86,9 @@ interface SmsInboxDao {
 
     @Query("UPDATE sms_inbox SET reviewed = 1 WHERE id = :id")
     suspend fun markReviewed(id: String)
+
+    @Query("UPDATE sms_inbox SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
+    suspend fun moveAccountMessages(sourceAccountId: String, targetAccountId: String): Int
 
     @Query("DELETE FROM sms_inbox")
     suspend fun deleteAll()
@@ -144,6 +150,9 @@ interface TallyBackupDao {
     @Query("SELECT * FROM tally_operational_records WHERE collectionName = :collectionName ORDER BY dateValue, recordId")
     suspend fun getOperationalRecords(collectionName: String): List<TallyOperationalRecordEntity>
 
+    @Query("UPDATE tally_operational_records SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
+    suspend fun moveOperationalAccountReferences(sourceAccountId: String, targetAccountId: String): Int
+
     @Query("SELECT * FROM tally_operational_records ORDER BY collectionName, dateValue DESC")
     fun observeAllOperationalRecords(): Flow<List<TallyOperationalRecordEntity>>
 
@@ -190,6 +199,9 @@ interface FinancialLoanDao {
     @Query("DELETE FROM financial_loans")
     suspend fun deleteAll()
 
+    @Query("UPDATE financial_loans SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
+    suspend fun moveAccountLoans(sourceAccountId: String, targetAccountId: String): Int
+
     @Query("DELETE FROM financial_loans WHERE id = :id")
     suspend fun delete(id: String)
 
@@ -216,6 +228,9 @@ interface FinancialLoanEntryDao {
 
     @Query("DELETE FROM financial_loan_entries WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("UPDATE financial_loan_entries SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
+    suspend fun moveAccountEntries(sourceAccountId: String, targetAccountId: String): Int
 
     @Query("DELETE FROM financial_loan_entries WHERE loanId = :loanId")
     suspend fun deleteForLoan(loanId: String)
