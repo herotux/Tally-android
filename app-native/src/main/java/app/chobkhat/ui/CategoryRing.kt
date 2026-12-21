@@ -77,6 +77,8 @@ private data class RingSlot(val centerX: Float, val centerY: Float, val angle: D
 private data class RingLayout(
     val width: Float,
     val tileSize: Float,
+    val tileHeight: Float,
+    val labelWidth: Float,
     val tileRadius: Float,
     val donutSize: Float,
     val centerX: Float,
@@ -111,12 +113,11 @@ private fun ringLayout(count: Int, width: Float): RingLayout {
     val center = safeWidth / 2f
     val donut = max(90f, 2f * (radius - DONUT_GAP.toFloat() * tile))
     val iconSize = min(tile * 0.56f, 50f).coerceAtLeast(tile * 0.42f)
-    // Keep the visible icon centers on a true circle around the donut. Positioning
-    // the tile centers on a circle is not sufficient because the icon sits at the
-    // top of each tile, which otherwise creates different visual gaps by direction.
-    val desiredIconOrbitRadius = donut * 0.40f + iconSize / 2f + 8f
-    // Keep the entire category tile inside the measured square, even when many
-    // custom categories make the desired donut-to-icon spacing too large.
+    // A taller, narrower card lets Persian category names wrap to two lines.
+    val tileHeight = tile + 14f
+    val labelWidth = tile * 0.80f
+    // Move icons slightly outward to give leader lines more breathing room.
+    val desiredIconOrbitRadius = donut * 0.40f + iconSize / 2f + 14f
     val maximumIconOrbitRadius = max(0f, (safeWidth - tile) / 2f)
     val iconOrbitRadius = min(desiredIconOrbitRadius, maximumIconOrbitRadius)
     val slots = List(count) { index ->
@@ -125,11 +126,11 @@ private fun ringLayout(count: Int, width: Float): RingLayout {
         val iconCenterY = center + iconOrbitRadius * sin(angle).toFloat()
         RingSlot(
             centerX = iconCenterX,
-            centerY = iconCenterY + tile / 2f - 4f - iconSize / 2f,
+            centerY = iconCenterY + tileHeight / 2f - iconSize / 2f,
             angle = normalizeFraction(angle / TAU + 0.25)
         )
     }
-    return RingLayout(safeWidth, tile, radius, donut, center, center, slots)
+    return RingLayout(safeWidth, tile, tileHeight, labelWidth, radius, donut, center, center, slots)
 }
 
 private fun normalizeFraction(value: Double): Double = ((value % 1.0) + 1.0) % 1.0
@@ -184,9 +185,9 @@ private fun chooseRingRotation(slices: List<RingSlice>, layout: RingLayout, icon
             val slot = layout.slots.getOrNull(slice.categoryIndex) ?: return@mapNotNull null
             val iconCenter = Offset(
                 slot.centerX,
-                slot.centerY - layout.tileSize / 2f + 4f + iconSize / 2f
+                slot.centerY - layout.tileHeight / 2f + iconSize / 2f
             )
-            val bottomY = slot.centerY + layout.tileSize / 2f - 2f
+            val bottomY = slot.centerY + layout.tileHeight / 2f - 2f
             val denominator = iconCenter.y - start.y
             val fraction = if (kotlin.math.abs(denominator) > 0.001f) {
                 (bottomY - start.y) / denominator
@@ -250,8 +251,8 @@ private fun buildRingLeaders(
         )
         val slot = layout.slots.getOrNull(slice.categoryIndex) ?: return@mapNotNull null
         val categoryColor = categories.getOrNull(slice.categoryIndex)?.color ?: return@mapNotNull null
-        val iconCenter = Offset(slot.centerX, slot.centerY - layout.tileSize / 2f + 4f + iconSize / 2f)
-        val bottomY = slot.centerY + layout.tileSize / 2f - 2f
+        val iconCenter = Offset(slot.centerX, slot.centerY - layout.tileHeight / 2f + iconSize / 2f)
+        val bottomY = slot.centerY + layout.tileHeight / 2f - 2f
         val denominator = iconCenter.y - start.y
         val fraction = if (kotlin.math.abs(denominator) > 0.001f) (bottomY - start.y) / denominator else -1f
         val bottomX = start.x + (iconCenter.x - start.x) * fraction
@@ -265,7 +266,7 @@ private fun buildRingLeaders(
             val dx = iconCenter.x - start.x
             val dy = iconCenter.y - start.y
             val length = hypot(dx, dy).coerceAtLeast(1f)
-            val stopRadius = iconSize / 2f + 3f
+            val stopRadius = iconSize / 2f + 5f
             Offset(
                 iconCenter.x - dx / length * stopRadius,
                 iconCenter.y - dy / length * stopRadius
@@ -378,7 +379,7 @@ fun CategoryRing(
                             color = leader.color.copy(alpha = 0.85f),
                             start = Offset(leader.start.x * densityScale, leader.start.y * densityScale),
                             end = Offset(leader.end.x * densityScale, leader.end.y * densityScale),
-                            strokeWidth = 1.25.dp.toPx(),
+                            strokeWidth = 1.5.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                         drawCircle(
@@ -440,7 +441,8 @@ fun CategoryRing(
                                 x = (slot.centerX - layout.centerX).dp,
                                 y = (slot.centerY - layout.centerY).dp
                             )
-                            .size(layout.tileSize.dp)
+                            .width(layout.labelWidth.dp)
+                            .height(layout.tileHeight.dp)
                             .clickable { onCategorySelected(category.title) }
                             .semantics {
                                 contentDescription = "ثبت هزینه در دسته ${category.title}، سهم ${share} درصد"
@@ -468,11 +470,11 @@ fun CategoryRing(
                             category.title,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = labelSize.sp,
-                            lineHeight = (labelSize * 1.2f).sp,
+                            lineHeight = (labelSize * 1.08f).sp,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             if (share > 0) "$share٪" else "—",
