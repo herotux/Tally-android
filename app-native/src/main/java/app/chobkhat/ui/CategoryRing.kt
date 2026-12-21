@@ -435,10 +435,10 @@ fun CategoryRing(
                     val iconTint = if (category.color.luminance() < 0.48f) Color.White else Color(0xFF202124)
                     Column(
                         modifier = Modifier
-                            .align(Alignment.TopLeft)
+                            .align(Alignment.Center)
                             .absoluteOffset(
-                                x = (slot.centerX - layout.tileSize / 2f).dp,
-                                y = (slot.centerY - layout.tileSize / 2f).dp
+                                x = (slot.centerX - layout.centerX).dp,
+                                y = (slot.centerY - layout.centerY).dp
                             )
                             .size(layout.tileSize.dp)
                             .clickable { onCategorySelected(category.title) }
