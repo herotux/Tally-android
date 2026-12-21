@@ -1179,7 +1179,10 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     }
                     TextButton(onClick = {
                         source?.let { item ->
-                            scope.launch { db.accounts().upsert(item.copy(archived = true)) }
+                            scope.launch {
+                                db.accounts().upsert(item.copy(archived = true))
+                                db.accountSmsSenders().setEnabled(item.id, false)
+                            }
                             selectedAccount = item.copy(archived = true)
                         }
                         showMoveAccountDialog = false
