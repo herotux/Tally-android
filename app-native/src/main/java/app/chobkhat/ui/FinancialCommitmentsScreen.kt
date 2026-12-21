@@ -239,6 +239,31 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
                 selectedLoan = null
             })
     }
+    drawLoan?.let { loan ->
+        LoanDrawDialog(loan, accounts, onDismiss = { drawLoan = null }) { amount, account, due, note ->
+            scope.launch {
+                runCatching {
+                    db.withTransaction {
+                        val current = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
+                        require(current.status == "open")
+                        require(account.currencyCode == current.currencyCode)
+                        val entryId = UUID.randomUUID().toString()
+                        val signed = if (current.kind == "lend") -amount else amount
+                        val now = System.currentTimeMillis()
+                        db.financialLoanEntries().upsert(FinancialLoanEntryEntity(entryId, current.id, "draw",
+                            amount, account.id, financeToday(), due, note = note, createdAt = now))
+                        db.transactions().upsert(TransactionEntity(entryId, account.id,
+                            (if (current.kind == "lend") "قرض بیشتر به " else "دریافت قرض بیشتر از ") + current.person,
+                            signed, now, if (signed > 0) "income" else "expense",
+                            JSONObject().put("loanId", current.id).put("entryKind", "draw").put("date", financeToday()).toString()))
+                        db.accounts().adjustBalance(account.id, signed)
+                        db.financialLoans().upsert(current.copy(accountId = account.id))
+                    }
+                }.onSuccess { drawLoan = null }.onFailure { notice = it.message ?: "ثبت مبلغ جدید ناموفق بود." }
+            }
+        }
+    }
+
     paymentLoan?.let { loan ->
         LoanPayment(loan, loanLeft(loan.id), accounts, onDismiss = { paymentLoan = null }) { amount, account, date, note ->
             scope.launch {
@@ -462,6 +487,39 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
             TextButton(onClick = onDismiss) { Text("بستن") }
         } })
 }
+@Composable
+private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEntity>, onDismiss: () -> Unit,
+    onSave: (Long, AccountEntity, String, String) -> Unit) {
+    var amount by remember { mutableStateOf("") }
+    val matching = accounts.filter { it.currencyCode == loan.currencyCode }
+    var accountId by remember { mutableStateOf(matching.firstOrNull()?.id.orEmpty()) }
+    var due by remember { mutableStateOf(financeToday()) }
+    var note by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("افزودن مبلغ به پرونده") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ جدید") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            Box {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(matching.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب")
+                }
+                DropdownMenu(expanded, { expanded = false }) {
+                    matching.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { accountId = a.id; expanded = false }) }
+                }
+            }
+            OutlinedTextField(due, { due = it.take(10) }, label = { Text("سررسید شمسی") }, singleLine = true)
+            OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
+        } },
+        confirmButton = { TextButton(enabled = (amount.financeLatinDigits().toLongOrNull() ?: 0L) > 0L &&
+            matching.any { it.id == accountId }, onClick = {
+                val a = matching.firstOrNull { it.id == accountId }
+                val n = amount.financeLatinDigits().toLongOrNull()
+                if (a != null && n != null && n > 0L) onSave(n, a, due.financeLatinDigits(), note)
+            }) { Text("ثبت مبلغ") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+
 @Composable
 private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, accounts: List<AccountEntity>, onDismiss: () -> Unit,
     onSave: (Long, AccountEntity, String, String) -> Unit) {
