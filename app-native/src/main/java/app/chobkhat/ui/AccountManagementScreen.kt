@@ -211,6 +211,10 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var accountEmoji by remember { mutableStateOf("") }
     var customColorHex by remember { mutableStateOf("") }
     var customAccountColors by remember { mutableStateOf<List<String>>(emptyList()) }
+    val accountPreferences = remember(context) { context.getSharedPreferences("chobkhat_account_preferences", android.content.Context.MODE_PRIVATE) }
+    var customAccountTypes by remember { mutableStateOf(accountPreferences.getStringSet("custom_account_types", emptySet())?.toList()?.sorted().orEmpty()) }
+    var newCustomAccountType by remember { mutableStateOf("") }
+    var emojiSearch by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var deviceSenders by remember { mutableStateOf<List<SmsSenderPreview>>(emptyList()) }
     var chosen by remember { mutableStateOf(setOf<String>()) }
@@ -635,6 +639,41 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
+                    if (accountType == "custom") {
+                        Text("نوع‌های دلخواه", style = MaterialTheme.typography.labelLarge)
+                        customAccountTypes.chunked(2).forEach { group ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                group.forEach { typeName ->
+                                    FilterChip(
+                                        selected = accountName.isNotBlank() && runCatching {
+                                            org.json.JSONObject(accounts.firstOrNull { it.id == editingAccountId }?.payloadJson ?: "{}")
+                                                .optString("customTypeName") == typeName
+                                        }.getOrDefault(false),
+                                        onClick = { newCustomAccountType = typeName },
+                                        label = { Text(typeName) }
+                                    )
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = newCustomAccountType,
+                                onValueChange = { newCustomAccountType = it.take(24) },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                label = { Text("نام نوع حساب دلخواه") }
+                            )
+                            TextButton(onClick = {
+                                val value = newCustomAccountType.trim()
+                                if (value.isNotBlank() && customAccountTypes.none { it.equals(value, true) }) {
+                                    customAccountTypes = (customAccountTypes + value).sorted()
+                                    accountPreferences.edit().putStringSet("custom_account_types", customAccountTypes.toSet()).apply()
+                                }
+                            }) { Text("افزودن") }
+                        }
+                        Text("نوع انتخاب‌شده: ${newCustomAccountType.ifBlank { "حساب دلخواه" }}",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     val currencyLocked = editingAccountId != null && transactions.any { it.accountId == editingAccountId || it.payloadJson.contains(editingAccountId!!) }
                     Text("واحد پول", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -726,12 +765,21 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                 label = { Text(when (key) { "bank" -> "بانک"; "card" -> "کارت"; else -> "کیف پول" }) })
                         }
                     }
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        accountEmojiOptions.forEach { emoji ->
-                            Surface(Modifier.size(40.dp).clickable { accountEmoji = emoji }, shape = RoundedCornerShape(12.dp),
-                                color = if (accountEmoji == emoji) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                border = androidx.compose.foundation.BorderStroke(if (accountEmoji == emoji) 2.dp else 1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                                Box(contentAlignment = Alignment.Center) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
+                    OutlinedTextField(
+                        value = emojiSearch,
+                        onValueChange = { emojiSearch = it.take(24) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("جست‌وجوی شکلک؛ مانند خانه، خودرو یا پول") }
+                    )
+                    accountEmojiOptions.filter { emojiSearch.isBlank() || it.contains(emojiSearch) }.chunked(7).forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            group.forEach { emoji ->
+                                Surface(Modifier.size(40.dp).clickable { accountEmoji = emoji }, shape = RoundedCornerShape(12.dp),
+                                    color = if (accountEmoji == emoji) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = androidx.compose.foundation.BorderStroke(if (accountEmoji == emoji) 2.dp else 1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                                    Box(contentAlignment = Alignment.Center) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
+                                }
                             }
                         }
                     }
@@ -767,6 +815,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                 .put("chobkhatIcon", accountIcon)
                                  .put("chobkhatEmoji", accountEmoji)
                                 .put("chobkhatCustomColors", org.json.JSONArray(customAccountColors))
+                                .put("customTypeName", if (accountType == "custom") newCustomAccountType.trim() else "")
                                 .put("bankId", detectedBank.ifBlank { bankLogoId })
                                 .put("bankLogoId", bankLogoId.ifBlank { detectedBank })
                                 .put("bankCardNumber", card).put("bankCardLast4", card.takeLast(4))
@@ -897,6 +946,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         currency = account.currencyCode
                         balance = kotlin.math.abs(account.balanceMinor).toString()
                         accountType = meta?.optString("accountType").orEmpty().ifBlank { "bank" }
+                        newCustomAccountType = meta?.optString("customTypeName").orEmpty()
                         accountIcon = meta?.optString("chobkhatIcon").orEmpty().ifBlank { "wallet" }
                         accountEmoji = meta?.optString("chobkhatEmoji").orEmpty()
                         accountColor = cardColor
@@ -1071,12 +1121,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            confirmButton = {
-                TextButton(
-                    enabled = source != null && destinations.isNotEmpty(),
-                    onClick = { /* انتخاب مقصد از فهرست بالا انجام می‌شود. */ }
-                ) { Text("انتخاب مقصد بالا") }
-            },
+            confirmButton = {},
             dismissButton = {
                 TextButton(onClick = {
                     showMoveAccountDialog = false
