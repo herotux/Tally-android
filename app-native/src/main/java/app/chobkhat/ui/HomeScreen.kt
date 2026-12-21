@@ -233,7 +233,7 @@ fun HomeScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        HomeHeader(monthLabel, onSettingsClick, onSearchClick)
+        HomeHeader(onSettingsClick, onSearchClick)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IconButton(onClick = {
                 val cal = IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).apply { timeInMillis = periodAnchor }
@@ -391,35 +391,15 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(monthLabel: String, onSettingsClick: () -> Unit, onSearchClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+private fun HomeHeader(onSettingsClick: () -> Unit, onSearchClick: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                "خانه",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "نمای کلی وضعیت مالی",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Text("خانه", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("نمای کلی وضعیت مالی", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Text(monthLabel, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-            IconButton(onClick = onSearchClick) {
-                Icon(Icons.Outlined.Search, contentDescription = "جست‌وجوی همه‌چیز")
-            }
-            IconButton(onClick = onSettingsClick) {
-                Icon(Icons.Outlined.Settings, contentDescription = "تنظیمات برنامه")
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onSearchClick) { Icon(Icons.Outlined.Search, contentDescription = "جست‌وجوی همه‌چیز") }
+            IconButton(onClick = onSettingsClick) { Icon(Icons.Outlined.Settings, contentDescription = "تنظیمات") }
         }
     }
 }
