@@ -219,7 +219,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     if (financialRecordType != null) {
         AlertDialog(
             onDismissRequest = { financialRecordType = null },
-            title = { Text(if (financialRecordType == "loans") "ثبت قرض داده‌شده" else "افزودن دارایی") },
+            title = { Text(if (financialRecordType == "loans") "ثبت قرض داده‌شده" else if (financialRecordType == "borrowed") "ثبت قرض گرفته‌شده" else "افزودن دارایی") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -244,6 +244,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     val title = financialTitle.trim()
                     val amount = financialAmount.toLongOrNull()
                     val type = financialRecordType ?: return@TextButton
+                    val collection = if (type == "borrowed") "loans" else type
                     if (title.isNotBlank() && amount != null && amount > 0L) {
                         val id = java.util.UUID.randomUUID().toString()
                         val payload = org.json.JSONObject()
@@ -257,7 +258,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         scope.launch {
                             db.tallyBackup().saveOperationalRecords(listOf(
                                 TallyOperationalRecordEntity(
-                                    collectionName = type,
+                                    collectionName = collection,
                                     recordId = id,
                                     title = title,
                                     kind = if (type == "borrowed") "borrow" else if (type == "loans") "lend" else "asset",
@@ -274,7 +275,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                     payloadJson = payload
                                 )
                             ))
-                            db.tallyBackup().saveRecords(listOf(TallyBackupRecordEntity(type, id, payload)))
+                            db.tallyBackup().saveRecords(listOf(TallyBackupRecordEntity(collection, id, payload)))
                             financialRecordType = null
                         }
                     }
