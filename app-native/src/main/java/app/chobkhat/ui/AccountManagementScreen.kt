@@ -70,7 +70,7 @@ import app.chobkhat.data.local.AccountSmsSenderEntity
 import app.chobkhat.data.local.TallyOperationalRecordEntity
 import app.chobkhat.data.local.TallyBackupRecordEntity
 import app.chobkhat.data.local.DatabaseProvider
-import kotlinx.coroutines.Dispatchers
+import androidx.room.withTransaction\nimport kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -190,6 +190,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var correctionBalance by remember { mutableStateOf("") }
     var correctionNote by remember { mutableStateOf("") }
     var showShareDialog by remember { mutableStateOf(false) }
+    var showMoveAccountDialog by remember { mutableStateOf(false) }
+    var accountPendingMove by remember { mutableStateOf<AccountEntity?>(null) }
     var shareCard by remember { mutableStateOf(true) }
     var shareSheba by remember { mutableStateOf(true) }
     var shareAccountNumber by remember { mutableStateOf(true) }
@@ -999,19 +1001,9 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = {
-                        scope.launch {
-                            val hasTransactions = transactions.any {
-                                it.accountId == account.id || it.payloadJson.contains(account.id)
-                            }
-                            if (hasTransactions) {
-                                error = "این حساب در سوابق مالی استفاده شده است؛ برای حفظ تاریخچه، آن را بایگانی کن."
-                            } else {
-                                db.accountSmsSenders().deleteForAccount(account.id)
-                                db.accounts().delete(account.id)
-                                selectedAccount = null
-                            }
-                        }
-                    }) { Text("حذف حساب", color = MaterialTheme.colorScheme.error) }
+                        accountPendingMove = account
+                        showMoveAccountDialog = true
+                    }) { Text("حذف یا انتقال", color = MaterialTheme.colorScheme.error) }
                     if (account.archived) TextButton(onClick = {
                         scope.launch { db.accounts().upsert(account.copy(archived = false)) }
                         selectedAccount = account.copy(archived = false)
@@ -1026,6 +1018,73 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
         }
     }
 
+
+    if (showMoveAccountDialog) {
+        val source = accountPendingMove
+        val destinations = accounts.filter {
+            source != null && it.id != source.id && !it.archived &&
+                it.currencyCode.equals(source.currencyCode, ignoreCase = true)
+        }
+        AlertDialog(
+            onDismissRequest = { showMoveAccountDialog = false; accountPendingMove = null },
+            title = { Text("حذف یا انتقال حساب") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("برای جلوگیری از شکستن سوابق، می‌توانی همه ارجاعات مالی این حساب را به حساب دیگری با همان واحد پول منتقل کنی. موجودی حساب مبدأ نیز به موجودی مقصد افزوده می‌شود.")
+                    if (destinations.isEmpty()) {
+                        Text("حساب فعال دیگری با واحد پول یکسان وجود ندارد. ابتدا حساب مقصد بساز یا این حساب را بایگانی کن.")
+                    } else {
+                        Text("انتقال سوابق به:")
+                        destinations.forEach { target ->
+                            TextButton(onClick = {
+                                val from = source ?: return@TextButton
+                                scope.launch {
+                                    try {
+                                        db.withTransaction {
+                                            db.transactions().moveAccountTransactions(from.id, target.id)
+                                            db.smsInbox().moveAccountMessages(from.id, target.id)
+                                            db.financialLoans().moveAccountLoans(from.id, target.id)
+                                            db.financialLoanEntries().moveAccountEntries(from.id, target.id)
+                                            db.tallyBackup().moveOperationalAccountReferences(from.id, target.id)
+                                            db.accounts().adjustBalance(target.id, from.balanceMinor)
+                                            selectedSenders.forEach { sender ->
+                                                db.accountSmsSenders().add(sender.copy(accountId = target.id))
+                                            }
+                                            db.accountSmsSenders().deleteForAccount(from.id)
+                                            db.accounts().delete(from.id)
+                                        }
+                                        Toast.makeText(context, "سوابق و موجودی به «${target.name}» منتقل شد.", Toast.LENGTH_LONG).show()
+                                        selectedAccount = null
+                                    } catch (failure: Exception) {
+                                        error = "انتقال انجام نشد: ${failure.localizedMessage ?: "خطای نامشخص"}"
+                                    } finally {
+                                        showMoveAccountDialog = false
+                                        accountPendingMove = null
+                                    }
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("${target.name}  ·  ${formatAmount(target.balanceMinor)} ${target.currencyCode}")
+                            }
+                        }
+                    }
+                    Text("اگر نمی‌خواهی حساب را حذف کنی، گزینه «بایگانی» در صفحه حساب قابل بازگردانی است.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = source != null && destinations.isNotEmpty(),
+                    onClick = { /* انتخاب مقصد از فهرست بالا انجام می‌شود. */ }
+                ) { Text("انتخاب مقصد بالا") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showMoveAccountDialog = false
+                    accountPendingMove = null
+                }) { Text("انصراف") }
+            }
+        )
+    }
 
     if (showShareDialog && account != null) {
         val shareMeta = runCatching { org.json.JSONObject(account.payloadJson) }.getOrNull()
