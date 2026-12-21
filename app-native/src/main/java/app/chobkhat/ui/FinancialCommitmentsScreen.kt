@@ -58,7 +58,7 @@ private fun financeDateLabel(value: String): String = runCatching {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
     val scope = rememberCoroutineScope()
@@ -66,7 +66,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
     val commitments by db.financialCommitments().observeAll().collectAsState(initial = emptyList())
     val loans by db.financialLoans().observeAll().collectAsState(initial = emptyList())
     val loanEntries by db.financialLoanEntries().observeAll().collectAsState(initial = emptyList())
-    var tab by remember { mutableIntStateOf(0) }
+    val tab = section.coerceIn(0, 2)
     var showEditor by remember { mutableStateOf(false) }
     var editCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var selectedCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
@@ -90,14 +90,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "بازگشت") }
             Column(Modifier.weight(1f)) {
-                Text("اقساط، چک، بدهی و طلب", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("سررسیدها، پرداخت‌ها و دریافت‌ها", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf("اقساط", "چک‌ها", "بدهی و طلب").forEachIndexed { index, label ->
-                SegmentedButton(selected = tab == index, onClick = { tab = index },
-                    shape = SegmentedButtonDefaults.itemShape(index, 3)) { Text(label) }
+                Text(listOf("اقساط", "چک‌ها", "بدهی و طلب")[tab], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(listOf("برنامه پرداخت و پیگیری سررسید اقساط", "مدیریت چک‌های دریافتی و پرداختی", "مدیریت بدهی‌ها و مطالبات اشخاص")[tab], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (tab < 2) {
