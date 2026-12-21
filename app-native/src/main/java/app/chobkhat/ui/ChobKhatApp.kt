@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
@@ -22,10 +24,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -48,6 +53,7 @@ fun ChobKhatApp() {
     var settingsPage by remember { mutableIntStateOf(0) }
     var selectedExpenseCategory by remember { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val view = LocalView.current
     val preferences = remember(context) { context.getSharedPreferences("chobkhat_preferences", android.content.Context.MODE_PRIVATE) }
     var chartCenterMode by remember { mutableStateOf(preferences.getString("chart_center_mode", "out") ?: "out") }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -95,16 +101,21 @@ fun ChobKhatApp() {
                         },
                         modifier = Modifier.fillMaxSize()
                     )
-                    selectedExpenseCategory != null -> CreateExpenseScreen(
-                        category = selectedExpenseCategory!!,
-                        onBack = { selectedExpenseCategory = null },
-                        onSaved = {
-                            selectedExpenseCategory = null
-                            selected = 0
-                            scope.launch { snackbarHostState.showSnackbar("هزینه ثبت شد.") }
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    selectedExpenseCategory != null -> ModalBottomSheet(
+                        onDismissRequest = { selectedExpenseCategory = null },
+                        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        CreateExpenseScreen(
+                            category = selectedExpenseCategory!!,
+                            onBack = { selectedExpenseCategory = null },
+                            onSaved = {
+                                selectedExpenseCategory = null
+                                selected = 0
+                                scope.launch { snackbarHostState.showSnackbar("هزینه ثبت شد.") }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 760.dp)
+                        )
+                    }
                     settingsPage == 1 -> AppSettingsScreen(
                         onBack = { settingsPage = 0 },
                         onChartSettingsClick = { settingsPage = 2 },
@@ -133,7 +144,18 @@ fun ChobKhatApp() {
                         HomeScreen(
                             modifier = Modifier.fillMaxSize(),
                             centerMode = chartCenterMode,
-                            onExpenseCategorySelected = { selectedExpenseCategory = it },
+                            onExpenseCategorySelected = { category ->
+                                val enabled = preferences.getBoolean("category_haptic_enabled", true)
+                                if (enabled) {
+                                    val feedback = when (preferences.getString("category_haptic_strength", "medium")) {
+                                        "soft" -> HapticFeedbackConstants.CLOCK_TICK
+                                        "strong" -> HapticFeedbackConstants.LONG_PRESS
+                                        else -> HapticFeedbackConstants.VIRTUAL_KEY
+                                    }
+                                    view.performHapticFeedback(feedback)
+                                }
+                                selectedExpenseCategory = category
+                            },
                             onSettingsClick = { settingsPage = 1 },
                             onSearchClick = { showGlobalSearch = true }
                         )
