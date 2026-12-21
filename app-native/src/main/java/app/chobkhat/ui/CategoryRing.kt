@@ -294,6 +294,7 @@ fun CategoryRing(
     centerMode: String,
     onCenterModeChange: () -> Unit,
     onCategorySelected: (String) -> Unit,
+    selectedCategory: String? = null,
     modifier: Modifier = Modifier
 ) {
     val normalizedAmounts = remember(expenseAmounts) {
@@ -462,7 +463,7 @@ fun CategoryRing(
                             shape = CircleShape,
                             color = category.color,
                             contentColor = iconTint,
-                            shadowElevation = 1.dp
+                            shadowElevation = if (category.title == selectedCategory) 14.dp else 1.dp
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
