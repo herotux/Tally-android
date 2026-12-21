@@ -534,16 +534,28 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("شماره حساب") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                         Text("نشان بانک", style = MaterialTheme.typography.labelLarge)
-                        val bankChoices = listOf("" to "خودکار", "melli" to "ملی", "mellat" to "ملت",
-                            "tejarat" to "تجارت", "saderat" to "صادرات", "sepah" to "سپه",
-                            "pasargad" to "پاسارگاد", "parsian" to "پارسیان", "saman" to "سامان",
-                            "blu" to "بلو", "refah" to "رفاه", "maskan" to "مسکن",
-                            "keshavarzi" to "کشاورزی", "shahr" to "شهر", "other" to "سایر")
-                        bankChoices.chunked(3).forEach { group ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                group.forEach { (key, title) ->
-                                    FilterChip(selected = bankLogoId == key, onClick = { bankLogoId = key },
-                                        label = { Text(title) })
+                        val bankChoices = listOf(
+                            "" to "تشخیص خودکار", "melli" to "ملی", "mellat" to "ملت", "tejarat" to "تجارت",
+                            "saderat" to "صادرات", "sepah" to "سپه", "refah" to "رفاه", "maskan" to "مسکن",
+                            "keshavarzi" to "کشاورزی", "sanat-madan" to "صنعت و معدن", "post" to "پست بانک",
+                            "tosee-saderat" to "توسعه صادرات", "tosee-taavon" to "توسعه تعاون",
+                            "parsian" to "پارسیان", "pasargad" to "پاسارگاد", "karafarin" to "کارآفرین",
+                            "saman" to "سامان", "blu" to "بلو", "eghtesad-novin" to "اقتصاد نوین",
+                            "sarmayeh" to "سرمایه", "sina" to "سینا", "mehr-iran" to "مهر ایران",
+                            "shahr" to "شهر", "gardeshgari" to "گردشگری", "dey" to "دی",
+                            "iran-zamin" to "ایران‌زمین", "resalat" to "رسالت", "melal" to "ملل",
+                            "khavarmianeh" to "خاورمیانه", "iran-venezuela" to "ایران و ونزوئلا",
+                            "central-bank" to "بانک مرکزی"
+                        )
+                        Text("بانک را انتخاب کن؛ با واردکردن شماره کارت یا شبا هم تشخیص خودکار انجام می‌شود.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            bankChoices.chunked(3).forEach { group ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    group.forEach { (key, title) ->
+                                        FilterChip(selected = bankLogoId == key, onClick = { bankLogoId = key },
+                                            label = { Text(title) })
+                                    }
                                 }
                             }
                         }
@@ -776,15 +788,23 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     }) { Text("ویرایش حساب") }
                 }
                 val accountHistory = transactions.filter { it.accountId == account.id }.sortedByDescending { it.occurredAtEpochMillis }
-                Text("تاریخچه حساب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                if (accountHistory.isEmpty()) Text("هنوز تراکنشی برای این حساب ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                else accountHistory.take(12).forEach { tx ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(tx.title, fontWeight = FontWeight.Medium)
-                            Text(android.icu.text.SimpleDateFormat("d MMMM yyyy", android.icu.util.ULocale("fa_IR@calendar=persian")).format(java.util.Date(tx.occurredAtEpochMillis)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("تاریخچه حساب", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("${accountHistory.size} تراکنش", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(formatAmount(tx.amountMinor), fontWeight = FontWeight.SemiBold)
+                        if (accountHistory.isEmpty()) Text("هنوز تراکنشی برای این حساب ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        else accountHistory.forEachIndexed { index, tx ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(tx.title.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.Medium)
+                                    Text(android.icu.text.SimpleDateFormat("d MMMM yyyy", android.icu.util.ULocale("fa_IR@calendar=persian")).format(java.util.Date(tx.occurredAtEpochMillis)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(formatAmount(tx.amountMinor), fontWeight = FontWeight.SemiBold)
+                            }
+                            if (index != accountHistory.lastIndex) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
                     }
                 }
                 Text("رنگ کارت و نشان حساب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
