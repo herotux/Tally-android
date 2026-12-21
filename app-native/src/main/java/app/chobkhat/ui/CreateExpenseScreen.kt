@@ -51,6 +51,7 @@ fun CreateExpenseScreen(
     val scope = rememberCoroutineScope()
     var amountText by remember { mutableStateOf("") }
     var selectedAccountId by remember { mutableStateOf<String?>(null) }
+    var selectedCounterpartyId by remember { mutableStateOf<String?>(null) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -156,6 +157,13 @@ fun CreateExpenseScreen(
             }
         }
 
+        CounterpartyPicker(
+            database = database,
+            selectedId = selectedCounterpartyId,
+            onSelected = { selectedCounterpartyId = it?.id },
+            label = "طرف‌حساب / فروشنده (اختیاری)"
+        )
+
         if (accounts.isEmpty()) {
             Text(
                 "برای ثبت هزینه، ابتدا از بخش حساب‌ها یک حساب اضافه کن.",
@@ -188,7 +196,7 @@ fun CreateExpenseScreen(
                                         title = category,
                                         amountMinor = -amount,
                                         occurredAtEpochMillis = System.currentTimeMillis(),
-                                        kind = "expense"
+                                        kind = "expense",\n                                        payloadJson = org.json.JSONObject().put("category", category).put("counterpartyId", selectedCounterpartyId.orEmpty()).toString()
                                     )
                                 )
                                 database.accounts().adjustBalance(account.id, -amount)
