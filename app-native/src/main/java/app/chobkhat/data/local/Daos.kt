@@ -160,6 +160,9 @@ interface FinancialAssetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: FinancialAssetEntity)
 
+    @Query("DELETE FROM financial_assets")
+    suspend fun deleteAll()
+
     @Query("DELETE FROM financial_assets WHERE id = :id")
     suspend fun delete(id: String)
 
@@ -177,6 +180,9 @@ interface FinancialLoanDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: FinancialLoanEntity)
+
+    @Query("DELETE FROM financial_loans")
+    suspend fun deleteAll()
 
     @Query("DELETE FROM financial_loans WHERE id = :id")
     suspend fun delete(id: String)
@@ -198,6 +204,9 @@ interface FinancialLoanEntryDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<FinancialLoanEntryEntity>)
+
+    @Query("DELETE FROM financial_loan_entries")
+    suspend fun deleteAll()
 
     @Query("DELETE FROM financial_loan_entries WHERE id = :id")
     suspend fun delete(id: String)
