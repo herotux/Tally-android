@@ -381,7 +381,7 @@ fun HomeScreen(
             },
             "sms" to {
                     SmsInboxSection()
-            }
+            },
             "commitments" to {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionHeading("مدیریت تعهدات مالی", "دسترسی سریع به اقساط، چک‌ها و حساب اشخاص")
