@@ -656,9 +656,9 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 val bankAccountValue = meta?.optString("bankAccountNumber").orEmpty()
                 if (bankCard.isNotBlank() || bankShebaValue.isNotBlank() || bankAccountValue.isNotBlank()) {
                     Text("شناسه‌های بانکی", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    if (bankCard.isNotBlank()) Text("شماره کارت: \$bankCard")
-                    if (bankShebaValue.isNotBlank()) Text("شماره شبا: \$bankShebaValue")
-                    if (bankAccountValue.isNotBlank()) Text("شماره حساب: \$bankAccountValue")
+                    if (bankCard.isNotBlank()) Text("شماره کارت: $bankCard")
+                    if (bankShebaValue.isNotBlank()) Text("شماره شبا: $bankShebaValue")
+                    if (bankAccountValue.isNotBlank()) Text("شماره حساب: $bankAccountValue")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
