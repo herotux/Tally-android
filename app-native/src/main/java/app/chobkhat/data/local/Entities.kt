@@ -86,3 +86,52 @@ data class TallyOperationalRecordEntity(
     val currency: String,
     val payloadJson: String
 )
+
+
+/** Native asset ledger. The original Tally JSON is retained for lossless round-tripping. */
+@Entity(tableName = "financial_assets")
+data class FinancialAssetEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val valueMinor: Long,
+    val currencyCode: String,
+    val icon: String = "diamond",
+    val emoji: String = "",
+    val color: String = "#A646C9",
+    val note: String = "",
+    val archived: Boolean = false,
+    val payloadJson: String = "{}",
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+/** One lending or borrowing agreement. Balance and status are derived from its entries. */
+@Entity(tableName = "financial_loans")
+data class FinancialLoanEntity(
+    @PrimaryKey val id: String,
+    val kind: String,
+    val person: String,
+    val accountId: String,
+    val currencyCode: String,
+    val dateValue: String,
+    val note: String = "",
+    val status: String = "open",
+    val payloadJson: String = "{}",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+/** Draws and repayments are separate immutable ledger entries linked to a loan. */
+@Entity(tableName = "financial_loan_entries")
+data class FinancialLoanEntryEntity(
+    @PrimaryKey val id: String,
+    val loanId: String,
+    val entryKind: String,
+    val amountMinor: Long,
+    val accountId: String,
+    val dateValue: String,
+    val dueDate: String = "",
+    val feeMinor: Long = 0L,
+    val extraMinor: Long = 0L,
+    val note: String = "",
+    val payloadJson: String = "{}",
+    val createdAt: Long = System.currentTimeMillis()
+)
