@@ -95,11 +95,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
         if (tab < 2) {
             val kind = if (tab == 0) "installment" else "check"
             val rows = commitments.filter { it.kind == kind }.sortedWith(compareBy<FinancialCommitmentEntity> { it.dueDate }.thenBy { it.title })
-            val pay = rows.filter { it.status == "open" && it.direction == "pay" }.sumOf { it.amountMinor }
-            val receive = rows.filter { it.status == "open" && it.direction == "receive" }.sumOf { it.amountMinor }
+            val payRows = rows.filter { it.status == "open" && it.direction == "pay" }
+            val receiveRows = rows.filter { it.status == "open" && it.direction == "receive" }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FinanceSummary("پرداختنی", pay, Modifier.weight(1f), MaterialTheme.colorScheme.error)
-                FinanceSummary("دریافتنی", receive, Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+                FinanceSummary("پرداختنی", currencyTotals(payRows.map { it.currencyCode to it.amountMinor }), Modifier.weight(1f), MaterialTheme.colorScheme.error)
+                FinanceSummary("دریافتنی", currencyTotals(receiveRows.map { it.currencyCode to it.amountMinor }), Modifier.weight(1f), MaterialTheme.colorScheme.primary)
             }
             Button(onClick = { editCommitment = null; showEditor = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.Add, contentDescription = null); Spacer(Modifier.width(6.dp))
@@ -115,8 +115,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
             val lend = loans.filter { it.kind == "lend" && loanLeft(it.id) > 0 }
             val borrow = loans.filter { it.kind == "borrow" && loanLeft(it.id) > 0 }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FinanceSummary("طلب‌ها", lend.sumOf { loanLeft(it.id) }, Modifier.weight(1f), MaterialTheme.colorScheme.primary)
-                FinanceSummary("بدهی‌ها", borrow.sumOf { loanLeft(it.id) }, Modifier.weight(1f), MaterialTheme.colorScheme.error)
+                FinanceSummary("طلب‌ها", currencyTotals(lend.map { it.currencyCode to loanLeft(it.id) }), Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+                FinanceSummary("بدهی‌ها", currencyTotals(borrow.map { it.currencyCode to loanLeft(it.id) }), Modifier.weight(1f), MaterialTheme.colorScheme.error)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { loanKind = "lend"; showLoanEditor = true }, modifier = Modifier.weight(1f)) { Text("ثبت طلب") }
@@ -249,11 +249,14 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun FinanceSummary(title: String, amount: Long, modifier: Modifier, color: androidx.compose.ui.graphics.Color) {
+private fun currencyTotals(rows: List<Pair<String, Long>>): String = rows.groupBy { it.first }
+    .map { (currency, values) -> formatAmount(values.sumOf { it.second }) + " " + if (currency == "IRR") "ریال" else currency }
+    .joinToString(" / ").ifBlank { "۰" }
+private fun FinanceSummary(title: String, amount: String, modifier: Modifier, color: androidx.compose.ui.graphics.Color) {
     Surface(modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(12.dp)) {
             Text(title, color = color, style = MaterialTheme.typography.labelMedium)
-            Text(formatAmount(amount), color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Text(amount, color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
         }
     }
 }
