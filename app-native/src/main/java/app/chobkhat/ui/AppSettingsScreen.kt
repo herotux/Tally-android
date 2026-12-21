@@ -22,6 +22,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -48,6 +52,9 @@ fun AppSettingsScreen(
     val context = LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
     val scope = rememberCoroutineScope()
+    val preferences = remember(context) { context.getSharedPreferences("chobkhat_preferences", android.content.Context.MODE_PRIVATE) }
+    var hapticEnabled by remember { mutableStateOf(preferences.getBoolean("category_haptic_enabled", true)) }
+    var hapticStrength by remember { mutableStateOf(preferences.getString("category_haptic_strength", "medium") ?: "medium") }
     var pendingJson by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<TallyRestoreReport?>(null) }
     var restoreError by remember { mutableStateOf<String?>(null) }
@@ -80,6 +87,41 @@ fun AppSettingsScreen(
                 Text("تنظیمات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("شخصی‌سازی و مدیریت برنامه", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("لرزش هنگام انتخاب دسته", fontWeight = FontWeight.SemiBold)
+                        Text("بازخورد لمسی هنگام لمس دسته‌های نمودار خانه",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = hapticEnabled, onCheckedChange = {
+                        hapticEnabled = it
+                        preferences.edit().putBoolean("category_haptic_enabled", it).apply()
+                    })
+                }
+                Text("شدت لرزش", style = MaterialTheme.typography.labelMedium,
+                    color = if (hapticEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf("soft" to "کم", "medium" to "متوسط", "strong" to "زیاد").forEachIndexed { index, item ->
+                        SegmentedButton(
+                            selected = hapticStrength == item.first,
+                            onClick = {
+                                hapticStrength = item.first
+                                preferences.edit().putString("category_haptic_strength", item.first).apply()
+                            },
+                            enabled = hapticEnabled,
+                            shape = SegmentedButtonDefaults.itemShape(index, 3)
+                        ) { Text(item.second) }
+                    }
+                }
             }
         }
         SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
