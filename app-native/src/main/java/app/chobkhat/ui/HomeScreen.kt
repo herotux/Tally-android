@@ -398,7 +398,7 @@ fun HomeScreen(
                                 Text("اقساط")
                             }
                             FilledTonalButton(onClick = onChecksClick, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Outlined.ReceiptLong, contentDescription = null)
+                                Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null)
                                 Spacer(Modifier.width(10.dp))
                                 Text("چک‌ها")
                             }
