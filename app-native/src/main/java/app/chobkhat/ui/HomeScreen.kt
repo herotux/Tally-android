@@ -99,6 +99,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     centerMode: String = "out",
     onExpenseCategorySelected: (String) -> Unit = {},
+    highlightedCategory: String? = null,
     onSettingsClick: () -> Unit = {},
     onSearchClick: () -> Unit = {}
 ) {
@@ -207,6 +208,7 @@ fun HomeScreen(
                             centerMode = centerMode,
                             onCenterModeChange = { showSummarySheet = true },
                             onCategorySelected = onExpenseCategorySelected,
+                            selectedCategory = highlightedCategory,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
