@@ -67,6 +67,36 @@ import kotlinx.coroutines.withContext
 
 private data class SmsSenderPreview(val address: String, val body: String, val date: Long)
 
+private fun accountDigits(value: String): String = value.mapNotNull { ch ->
+    when (ch) {
+        in '۰'..'۹' -> (ch - '۰').toString()
+        in '٠'..'٩' -> (ch - '٠').toString()
+        else -> if (ch.isDigit()) ch.toString() else null
+    }
+}.joinToString("")
+
+private fun validBankCard(value: String): Boolean {
+    val digits = accountDigits(value)
+    if (digits.length != 16 || digits.all { it == '0' }) return false
+    return digits.mapIndexed { index, ch ->
+        var n = ch.digitToInt()
+        if (index % 2 == 0) { n *= 2; if (n > 9) n -= 9 }
+        n
+    }.sum() % 10 == 0
+}
+
+private fun validSheba(value: String): Boolean {
+    val compact = value.trim().uppercase().replace(" ", "").removePrefix("IR")
+    val raw = "IR" + accountDigits(compact)
+    if (!raw.matches(Regex("IR[0-9]{24}"))) return false
+    var remainder = 0
+    (raw.substring(4) + raw.substring(0, 4)).forEach { ch ->
+        val digits = if (ch.isDigit()) ch.toString() else (ch.code - 55).toString()
+        digits.forEach { digit -> remainder = (remainder * 10 + digit.digitToInt()) % 97 }
+    }
+    return remainder == 1
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountManagementScreen(modifier: Modifier = Modifier) {
@@ -76,6 +106,13 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
     var selectedAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var showNewAccount by remember { mutableStateOf(false) }
+    var editingAccountId by remember { mutableStateOf<String?>(null) }
+    var accountType by remember { mutableStateOf("bank") }
+    var bankCardNumber by remember { mutableStateOf("") }
+    var bankSheba by remember { mutableStateOf("") }
+    var bankAccountNumber by remember { mutableStateOf("") }
+    var bankLogoId by remember { mutableStateOf("") }
+    var accountFormError by remember { mutableStateOf<String?>(null) }
     var accountName by remember { mutableStateOf("") }
     var currency by remember { mutableStateOf("IRR") }
     var balance by remember { mutableStateOf("0") }
