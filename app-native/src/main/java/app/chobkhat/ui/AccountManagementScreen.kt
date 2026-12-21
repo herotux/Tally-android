@@ -344,7 +344,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = (financialRecordType == "assets" || !financialCounterpartyId.isNullOrBlank()), onClick = {
                     val title = financialTitle.trim()
                     val amount = financialAmount.toLongOrNull()
                     val type = financialRecordType ?: return@TextButton
