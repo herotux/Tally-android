@@ -117,7 +117,6 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                 if (tags.isNotEmpty()) {
                                     Text(tags.joinToString("  "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
                                 }
-                                    maxLines = 1)
                                 Text(
                                     "${accountNames[tx.accountId] ?: "حساب حذف‌شده"}  •  ${tx.categoryLabel()}  •  " +
                                         SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(tx.occurredAtEpochMillis)),
