@@ -1,6 +1,10 @@
 package app.chobkhat.ui
 
 import android.Manifest
+import coil.ImageLoader
+import coil.compose.AsyncImage
+import coil.decode.SvgDecoder
+import coil.request.ImageRequest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
@@ -503,12 +507,41 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     }
 
     if (showNewAccount) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { showNewAccount = false },
-            title = { Text(if (editingAccountId == null) "افزودن حساب" else "ویرایش حساب") },
-            text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(if (editingAccountId == null) "حساب جدید" else "ویرایش حساب",
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Column(Modifier.fillMaxWidth().heightIn(max = 660.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+                        color = androidx.compose.ui.graphics.Color(accountColor)) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (accountType == "bank" && bankLogoId.isNotBlank()) {
+                                BankLogo(bankLogoId, Modifier.size(54.dp))
+                            } else if (accountEmoji.isNotBlank()) {
+                                Text(accountEmoji, style = MaterialTheme.typography.headlineLarge)
+                            } else {
+                                Icon(when (accountIcon) {
+                                    "bank" -> Icons.Outlined.AccountBalance
+                                    "card" -> Icons.Outlined.CreditCard
+                                    else -> Icons.Outlined.AccountBalanceWallet
+                                }, contentDescription = null, modifier = Modifier.size(42.dp),
+                                    tint = if (androidx.compose.ui.graphics.Color(accountColor).luminance() > .52f) androidx.compose.ui.graphics.Color(0xFF17211E) else androidx.compose.ui.graphics.Color.White)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(accountName.ifBlank { "نام حساب" }, color = if (androidx.compose.ui.graphics.Color(accountColor).luminance() > .52f) androidx.compose.ui.graphics.Color(0xFF17211E) else androidx.compose.ui.graphics.Color.White,
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(formatAmount(balance.toLongOrNull() ?: 0L) + " " + currency,
+                                    color = if (androidx.compose.ui.graphics.Color(accountColor).luminance() > .52f) androidx.compose.ui.graphics.Color(0xFF17211E).copy(alpha = .78f) else androidx.compose.ui.graphics.Color.White.copy(alpha = .82f),
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                     OutlinedTextField(accountName, { accountName = it.take(30) }, modifier = Modifier.fillMaxWidth(),
                         label = { Text("نام حساب") }, singleLine = true)
                     Text("نوع حساب", style = MaterialTheme.typography.labelLarge)
@@ -558,12 +591,21 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         )
                         Text("بانک را انتخاب کن؛ با واردکردن شماره کارت یا شبا هم تشخیص خودکار انجام می‌شود.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            bankChoices.chunked(3).forEach { group ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    group.forEach { (key, title) ->
-                                        FilterChip(selected = bankLogoId == key, onClick = { bankLogoId = key },
-                                            label = { Text(title) })
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            bankChoices.forEach { (key, title) ->
+                                Surface(Modifier.width(88.dp).clickable { bankLogoId = key },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (bankLogoId == key) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        if (bankLogoId == key) 2.dp else 1.dp,
+                                        if (bankLogoId == key) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                                    Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        if (key.isBlank()) {
+                                            Icon(Icons.Outlined.AccountBalance, contentDescription = null, modifier = Modifier.size(34.dp))
+                                        } else BankLogo(key, Modifier.size(34.dp))
+                                        Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                     }
                                 }
                             }
@@ -613,10 +655,10 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         singleLine = true, label = { Text("شکلک دلخواه") })
                     accountFormError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val name = accountName.trim()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { showNewAccount = false }, modifier = Modifier.weight(1f)) { Text("انصراف") }
+                    Button(onClick = {
+                        val name = accountName.trim()
                     val card = accountDigits(bankCardNumber)
                     val sheba = bankSheba.trim().uppercase().replace(" ", "")
                     when {
@@ -701,10 +743,11 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
-                }) { Text("ذخیره") }
-            },
-            dismissButton = { TextButton(onClick = { showNewAccount = false }) { Text("انصراف") } }
-        )
+                
+                    }, modifier = Modifier.weight(1f)) { Text("ذخیره") }
+                }
+            }
+        }
     }
 
     val account = selectedAccount
@@ -1018,6 +1061,37 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     }
 }
 
+
+@Composable
+private fun BankLogo(bankId: String, modifier: Modifier = Modifier) {
+    val file = when (bankId) {
+        "khavarmianeh" -> "khavar-mianeh"
+        else -> bankId
+    }
+    val supported = setOf("blu", "dey", "eghtesad-novin", "gardeshgari", "iran-venezuela",
+        "iran-zamin", "karafarin", "keshavarzi", "khavar-mianeh", "maskan", "melal",
+        "mellat", "melli", "parsian", "pasargad", "post", "refah", "resalat", "saderat",
+        "saman", "sanat-madan", "sarmayeh", "sepah", "shahr", "sina", "tejarat",
+        "tosee-saderat", "tosee-taavon")
+    if (file !in supported) {
+        Surface(modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(bankId.take(2).uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+        return
+    }
+    val context = LocalContext.current
+    val loader = remember(context) {
+        ImageLoader.Builder(context).components { add(SvgDecoder.Factory()) }.build()
+    }
+    AsyncImage(
+        model = ImageRequest.Builder(context).data("file:///android_asset/banks/$file.svg").crossfade(true).build(),
+        imageLoader = loader,
+        contentDescription = "نشان بانک",
+        modifier = modifier
+    )
+}
 
 @Composable
 private fun FinancialRecordsSection(
