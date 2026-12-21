@@ -209,8 +209,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
                     db.financialLoanEntries().upsert(FinancialLoanEntryEntity(entryId, id, "draw", amount, account.id,
                         financeToday(), due, note = note, createdAt = now))
                     db.transactions().upsert(TransactionEntity(entryId, account.id,
-                        (if (loanKind == "lend") "قرض به " else "قرض از ") + person, signed, now, "loan_draw",
-                        JSONObject().put("loanId", id).put("entryKind", "draw").toString()))
+                        (if (loanKind == "lend") "قرض به " else "قرض از ") + person, signed, now,
+                        if (signed > 0) "income" else "expense",
+                        JSONObject().put("loanId", id).put("entryKind", "draw").put("date", financeToday()).toString()))
                     db.accounts().adjustBalance(account.id, signed)
                 }
             }.onSuccess { showLoanEditor = false }.onFailure { notice = it.message ?: "ثبت ناموفق بود." }
