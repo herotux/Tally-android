@@ -196,7 +196,8 @@ fun CreateExpenseScreen(
                                         title = category,
                                         amountMinor = -amount,
                                         occurredAtEpochMillis = System.currentTimeMillis(),
-                                        kind = "expense",\n                                        payloadJson = org.json.JSONObject().put("category", category).put("counterpartyId", selectedCounterpartyId.orEmpty()).toString()
+                                        kind = "expense",
+                                        payloadJson = org.json.JSONObject().put("category", category).put("counterpartyId", selectedCounterpartyId.orEmpty()).toString()
                                     )
                                 )
                                 database.accounts().adjustBalance(account.id, -amount)
