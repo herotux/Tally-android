@@ -98,6 +98,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var financialRecordType by remember { mutableStateOf<String?>(null) }
     var financialTitle by remember { mutableStateOf("") }
     var financialAmount by remember { mutableStateOf("") }
+    var financialCounterpartyId by remember { mutableStateOf<String?>(null) }
     val selectedAccountId = selectedAccount?.id.orEmpty()
     val selectedSenders by db.accountSmsSenders().observeForAccount(selectedAccountId).collectAsState(initial = emptyList())
 
@@ -246,7 +247,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             action = "+ قرض دادن",
             records = receivables,
             recordLabel = "طلب از دیگران",
-            onAdd = { financialRecordType = "loans"; financialTitle = ""; financialAmount = "" }
+            onAdd = { financialRecordType = "loans"; financialTitle = ""; financialAmount = ""; financialCounterpartyId = null }
         )
         FinancialRecordsSection(
             title = "بدهی شما به دیگران",
@@ -254,7 +255,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             action = "+ ثبت قرض گرفته‌شده",
             records = payables,
             recordLabel = "بدهی به دیگران",
-            onAdd = { financialRecordType = "borrowed"; financialTitle = ""; financialAmount = "" }
+            onAdd = { financialRecordType = "borrowed"; financialTitle = ""; financialAmount = ""; financialCounterpartyId = null }
         )
         FinancialRecordsSection(
             title = "دارایی‌های دیگر",
@@ -313,13 +314,25 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             title = { Text(if (financialRecordType == "loans") "ثبت قرض داده‌شده" else if (financialRecordType == "borrowed") "ثبت قرض گرفته‌شده" else "افزودن دارایی") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = financialTitle,
-                        onValueChange = { financialTitle = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text(if (financialRecordType == "loans" || financialRecordType == "borrowed") "نام شخص یا توضیح" else "نام دارایی") }
-                    )
+                    if (financialRecordType == "loans" || financialRecordType == "borrowed") {
+                        CounterpartyPicker(
+                            database = db,
+                            selectedId = financialCounterpartyId,
+                            onSelected = { person ->
+                                financialCounterpartyId = person?.id
+                                financialTitle = person?.name.orEmpty()
+                            },
+                            label = "طرف‌حساب"
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = financialTitle,
+                            onValueChange = { financialTitle = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("نام دارایی") }
+                        )
+                    }
                     OutlinedTextField(
                         value = financialAmount,
                         onValueChange = { financialAmount = it.filter(Char::isDigit) },
@@ -336,12 +349,14 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     val amount = financialAmount.toLongOrNull()
                     val type = financialRecordType ?: return@TextButton
                     val collection = if (type == "borrowed") "loans" else type
-                    if (title.isNotBlank() && amount != null && amount > 0L) {
+                    if (title.isNotBlank() && amount != null && amount > 0L && (type == "assets" || !financialCounterpartyId.isNullOrBlank())) {
                         val id = java.util.UUID.randomUUID().toString()
                         val payload = org.json.JSONObject()
                             .put("id", id)
                             .put("title", title)
                             .put("amount", amount)
+                            .put("counterpartyId", financialCounterpartyId.orEmpty())
+                            .put("person", financialTitle)
                             .put("kind", if (type == "borrowed") "borrow" else if (type == "loans") "lend" else "asset")
                             .put("type", if (type == "borrowed") "payable" else if (type == "loans") "receivable" else "asset")
                             .put("direction", if (type == "borrowed") "from_me" else if (type == "loans") "to_me" else "owned")
