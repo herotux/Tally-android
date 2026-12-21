@@ -147,3 +147,61 @@ interface TallyBackupDao {
     @Query("SELECT COUNT(*) FROM tally_operational_records WHERE collectionName = :collectionName")
     suspend fun countOperationalRecords(collectionName: String): Int
 }
+
+
+@Dao
+interface FinancialAssetDao {
+    @Query("SELECT * FROM financial_assets WHERE archived = 0 ORDER BY name COLLATE NOCASE")
+    fun observeActive(): Flow<List<FinancialAssetEntity>>
+
+    @Query("SELECT * FROM financial_assets WHERE id = :id LIMIT 1")
+    suspend fun get(id: String): FinancialAssetEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: FinancialAssetEntity)
+
+    @Query("DELETE FROM financial_assets WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("UPDATE financial_assets SET archived = :archived WHERE id = :id")
+    suspend fun setArchived(id: String, archived: Boolean)
+}
+
+@Dao
+interface FinancialLoanDao {
+    @Query("SELECT * FROM financial_loans ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<FinancialLoanEntity>>
+
+    @Query("SELECT * FROM financial_loans WHERE id = :id LIMIT 1")
+    suspend fun get(id: String): FinancialLoanEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: FinancialLoanEntity)
+
+    @Query("DELETE FROM financial_loans WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("UPDATE financial_loans SET status = :status WHERE id = :id")
+    suspend fun setStatus(id: String, status: String)
+}
+
+@Dao
+interface FinancialLoanEntryDao {
+    @Query("SELECT * FROM financial_loan_entries WHERE loanId = :loanId ORDER BY dateValue, createdAt")
+    fun observeForLoan(loanId: String): Flow<List<FinancialLoanEntryEntity>>
+
+    @Query("SELECT * FROM financial_loan_entries WHERE loanId = :loanId ORDER BY dateValue, createdAt")
+    suspend fun getForLoan(loanId: String): List<FinancialLoanEntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: FinancialLoanEntryEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<FinancialLoanEntryEntity>)
+
+    @Query("DELETE FROM financial_loan_entries WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM financial_loan_entries WHERE loanId = :loanId")
+    suspend fun deleteForLoan(loanId: String)
+}
