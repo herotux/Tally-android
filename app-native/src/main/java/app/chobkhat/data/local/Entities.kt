@@ -2,6 +2,7 @@ package app.chobkhat.data.local
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "accounts")
@@ -151,7 +152,7 @@ data class CounterpartyEntity(
 
 
 /** Planned installments and checks remain outside the account ledger until settlement is confirmed. */
-@Entity(tableName = "financial_commitments")
+@Entity(tableName = "financial_commitments", indices = [Index(value = ["dueDate"]), Index(value = ["groupId"])])
 data class FinancialCommitmentEntity(
     @PrimaryKey val id: String,
     val kind: String,
