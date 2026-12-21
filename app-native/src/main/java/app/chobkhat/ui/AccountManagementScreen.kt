@@ -14,11 +14,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.luminance
+import app.chobkhat.core.format.formatAmount
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -61,6 +71,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var accountName by remember { mutableStateOf("") }
     var currency by remember { mutableStateOf("IRR") }
     var balance by remember { mutableStateOf("0") }
+    var accountColor by remember { mutableIntStateOf(0xFF176B5B.toInt()) }
+    var accountIcon by remember { mutableStateOf("wallet") }
     var search by remember { mutableStateOf("") }
     var deviceSenders by remember { mutableStateOf<List<SmsSenderPreview>>(emptyList()) }
     var chosen by remember { mutableStateOf(setOf<String>()) }
@@ -113,17 +125,42 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
         if (accounts.isEmpty()) {
             Text("هنوز حسابی نساخته‌ای.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(accounts, key = { it.id }) { account ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { selectedAccount = account },
-                        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(account.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("${account.currencyCode}  •  برای تنظیم پیامک بانکی لمس کن",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("حساب‌های من", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    accounts.forEach { account ->
+                        val meta = runCatching { org.json.JSONObject(account.payloadJson) }.getOrNull()
+                        val cardColor = runCatching {
+                            android.graphics.Color.parseColor(meta?.optString("chobkhatColor").orEmpty().ifBlank { "#176B5B" })
+                        }.getOrDefault(0xFF176B5B.toInt())
+                        val foreground = if (androidx.compose.ui.graphics.Color(cardColor).luminance() > 0.52f) androidx.compose.ui.graphics.Color(0xFF17211E) else androidx.compose.ui.graphics.Color.White
+                        Surface(
+                            modifier = Modifier.width(232.dp).height(148.dp).clickable { selectedAccount = account },
+                            shape = RoundedCornerShape(22.dp),
+                            color = androidx.compose.ui.graphics.Color(cardColor),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, foreground.copy(alpha = .16f))
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        when (meta?.optString("chobkhatIcon")) {
+                                            "bank" -> Icons.Outlined.AccountBalance
+                                            "card" -> Icons.Outlined.CreditCard
+                                            else -> Icons.Outlined.AccountBalanceWallet
+                                        },
+                                        contentDescription = null, tint = foreground
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Text(account.currencyCode, color = foreground.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(account.name, color = foreground, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(formatAmount(account.balanceMinor), color = foreground, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
                         }
                     }
                 }
@@ -142,6 +179,37 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     OutlinedTextField(currency, { currency = it.uppercase().take(3) }, label = { Text("واحد پول") }, singleLine = true)
                     OutlinedTextField(balance, { balance = it.filter(Char::isDigit) }, label = { Text("موجودی آغازین") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    Text("رنگ کارت", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(0xFF176B5B, 0xFF315C9B, 0xFF8A5C9E, 0xFFB36B35, 0xFF46545F).forEach { color ->
+                            Surface(
+                                modifier = Modifier.size(34.dp).clickable { accountColor = color },
+                                shape = RoundedCornerShape(50),
+                                color = androidx.compose.ui.graphics.Color(color),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    if (accountColor == color) 3.dp else 1.dp,
+                                    if (accountColor == color) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                                )
+                            ) {}
+                        }
+                    }
+                    Text("نشان حساب", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        listOf("wallet", "bank", "card").forEach { key ->
+                            FilterChip(
+                                selected = accountIcon == key,
+                                onClick = { accountIcon = key },
+                                label = { Text(when (key) { "bank" -> "بانک"; "card" -> "کارت"; else -> "کیف پول" }) },
+                                leadingIcon = {
+                                    Icon(when (key) {
+                                        "bank" -> Icons.Outlined.AccountBalance
+                                        "card" -> Icons.Outlined.CreditCard
+                                        else -> Icons.Outlined.AccountBalanceWallet
+                                    }, contentDescription = null)
+                                }
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -151,12 +219,17 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             id = java.util.UUID.randomUUID().toString(),
                             name = accountName.trim(),
                             balanceMinor = balance.toLongOrNull() ?: 0L,
-                            currencyCode = currency.ifBlank { "IRR" }
+                            currencyCode = currency.ifBlank { "IRR" },
+                            payloadJson = org.json.JSONObject()
+                                .put("chobkhatColor", String.format("#%06X", 0xFFFFFF and accountColor))
+                                .put("chobkhatIcon", accountIcon)
+                                .toString()
                         )
                         scope.launch {
                             db.accounts().upsert(item)
                             selectedAccount = item
                             accountName = ""; balance = "0"; currency = "IRR"
+                            accountColor = 0xFF176B5B.toInt(); accountIcon = "wallet"
                             showNewAccount = false
                         }
                     }
@@ -171,7 +244,47 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
         ModalBottomSheet(onDismissRequest = { selectedAccount = null }) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(account.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                val meta = runCatching { org.json.JSONObject(account.payloadJson) }.getOrNull()
+                val cardColor = runCatching {
+                    android.graphics.Color.parseColor(meta?.optString("chobkhatColor").orEmpty().ifBlank { "#176B5B" })
+                }.getOrDefault(0xFF176B5B.toInt())
+                val foreground = if (androidx.compose.ui.graphics.Color(cardColor).luminance() > .52f) androidx.compose.ui.graphics.Color(0xFF17211E) else androidx.compose.ui.graphics.Color.White
+                Surface(shape = RoundedCornerShape(20.dp), color = androidx.compose.ui.graphics.Color(cardColor)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(when (meta?.optString("chobkhatIcon")) {
+                            "bank" -> Icons.Outlined.AccountBalance
+                            "card" -> Icons.Outlined.CreditCard
+                            else -> Icons.Outlined.AccountBalanceWallet
+                        }, contentDescription = null, tint = foreground)
+                        Text(account.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = foreground)
+                        Text(formatAmount(account.balanceMinor) + " " + account.currencyCode, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = foreground)
+                    }
+                }
+                Text("رنگ کارت و نشان حساب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(0xFF176B5B, 0xFF315C9B, 0xFF8A5C9E, 0xFFB36B35, 0xFF46545F).forEach { color ->
+                        Surface(
+                            modifier = Modifier.size(32.dp).clickable {
+                                val updated = org.json.JSONObject(account.payloadJson)
+                                    .put("chobkhatColor", String.format("#%06X", 0xFFFFFF and color))
+                                scope.launch { db.accounts().upsert(account.copy(payloadJson = updated.toString())) }
+                            },
+                            shape = CircleShape, color = androidx.compose.ui.graphics.Color(color)
+                        ) {}
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("wallet", "bank", "card").forEach { key ->
+                        FilterChip(
+                            selected = meta?.optString("chobkhatIcon") == key,
+                            onClick = {
+                                val updated = org.json.JSONObject(account.payloadJson).put("chobkhatIcon", key)
+                                scope.launch { db.accounts().upsert(account.copy(payloadJson = updated.toString())) }
+                            },
+                            label = { Text(when (key) { "bank" -> "بانک"; "card" -> "کارت"; else -> "کیف پول" }) }
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("خواندن پیامک‌های بانکی", fontWeight = FontWeight.SemiBold)
