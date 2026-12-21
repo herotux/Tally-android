@@ -48,10 +48,10 @@ import kotlin.math.abs
 import kotlin.math.max
 
 
-private enum class HomePeriod(val label: String) { DAY("روز"), RANGE("بازه"), MONTH("ماه"), YEAR("سال") }
-private data class HomeDateRange(val start: Long, val end: Long, val label: String)
+internal enum class HomePeriod(val label: String) { DAY("روز"), RANGE("بازه"), MONTH("ماه"), YEAR("سال") }
+internal data class HomeDateRange(val start: Long, val end: Long, val label: String)
 
-private fun homeDateRange(period: HomePeriod, anchor: Long, rangeStart: Long, rangeEnd: Long): HomeDateRange {
+internal fun homeDateRange(period: HomePeriod, anchor: Long, rangeStart: Long, rangeEnd: Long): HomeDateRange {
     val locale = ULocale("fa_IR@calendar=persian")
     val calendar = IcuCalendar.getInstance(locale).apply { timeInMillis = anchor }
     val startCalendar = (calendar.clone() as IcuCalendar).apply {
@@ -81,14 +81,14 @@ private fun homeDateRange(period: HomePeriod, anchor: Long, rangeStart: Long, ra
     return HomeDateRange(startCalendar.timeInMillis, endCalendar.timeInMillis, label)
 }
 
-private fun jalaliMonthStartMillis(year: Int, month: Int): Long = IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).run {
+internal fun jalaliMonthStartMillis(year: Int, month: Int): Long = IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).run {
     clear(); set(IcuCalendar.YEAR, year); set(IcuCalendar.MONTH, month); set(IcuCalendar.DAY_OF_MONTH, 1);
     set(IcuCalendar.HOUR_OF_DAY, 0); set(IcuCalendar.MINUTE, 0); set(IcuCalendar.SECOND, 0); set(IcuCalendar.MILLISECOND, 0); timeInMillis
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomePeriodDialog(
+internal fun HomePeriodDialog(
     period: HomePeriod, anchor: Long, rangeStart: Long, rangeEnd: Long,
     onDismiss: () -> Unit, onApply: (HomePeriod, Long, Long, Long) -> Unit
 ) {
