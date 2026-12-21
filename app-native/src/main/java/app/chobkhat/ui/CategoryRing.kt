@@ -77,6 +77,7 @@ private val ringCategories = listOf(
 private data class RingSlot(val centerX: Float, val centerY: Float, val angle: Double)
 private data class RingLayout(
     val width: Float,
+    val height: Float,
     val tileSize: Float,
     val tileHeight: Float,
     val labelWidth: Float,
@@ -119,19 +120,24 @@ private fun ringLayout(count: Int, width: Float): RingLayout {
     val labelWidth = tile * 0.80f
     // Move icons slightly outward to give leader lines more breathing room.
     val desiredIconOrbitRadius = donut * 0.40f + iconSize / 2f + 14f
-    val maximumIconOrbitRadius = max(0f, (safeWidth - tile) / 2f)
+    val chartHeight = safeWidth + 40f
+    val centerY = chartHeight / 2f
+    val maximumIconOrbitRadius = max(
+        0f,
+        min((safeWidth - tile) / 2f, chartHeight / 2f - tileHeight + iconSize / 2f)
+    )
     val iconOrbitRadius = min(desiredIconOrbitRadius, maximumIconOrbitRadius)
     val slots = List(count) { index ->
         val angle = -PI / 2.0 + (if (count == 1) 0.0 else (index - 0.5) / count * TAU)
         val iconCenterX = center + iconOrbitRadius * cos(angle).toFloat()
-        val iconCenterY = center + iconOrbitRadius * sin(angle).toFloat()
+        val iconCenterY = centerY + iconOrbitRadius * sin(angle).toFloat()
         RingSlot(
             centerX = iconCenterX,
             centerY = iconCenterY + tileHeight / 2f - iconSize / 2f,
             angle = normalizeFraction(angle / TAU + 0.25)
         )
     }
-    return RingLayout(safeWidth, tile, tileHeight, labelWidth, radius, donut, center, center, slots)
+    return RingLayout(safeWidth, chartHeight, tile, tileHeight, labelWidth, radius, donut, center, centerY, slots)
 }
 
 private fun normalizeFraction(value: Double): Double = ((value % 1.0) + 1.0) % 1.0
@@ -372,7 +378,7 @@ fun CategoryRing(
                     } else 0
                 }
             }
-            Box(Modifier.fillMaxWidth().height(layout.width.dp)) {
+            Box(Modifier.fillMaxWidth().height(layout.height.dp)) {
                 Canvas(Modifier.fillMaxSize()) {
                     val densityScale = density
                     leaders.forEach { leader ->
