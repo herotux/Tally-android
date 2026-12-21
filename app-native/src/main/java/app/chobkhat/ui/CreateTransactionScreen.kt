@@ -43,6 +43,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
     var type by remember { mutableStateOf(initialType) }
     var amountText by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var hashtagsText by remember { mutableStateOf("") }
     var selectedCounterpartyId by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf("خوراک") }
     var sourceId by remember { mutableStateOf<String?>(null) }
@@ -116,6 +117,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                 OutlinedTextField(value = description, onValueChange = { description = it }, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("توضیحات") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null) },
                     singleLine = true, shape = RoundedCornerShape(16.dp))
+                OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#حقوق، #خرید_خانه، #قسط") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, singleLine = true, shape = RoundedCornerShape(16.dp))
                 if (type != "transfer") {
                     CounterpartyPicker(
                         database = db,
@@ -144,13 +146,13 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                                 runCatching {
                                     db.withTransaction {
                                         if (type == "transfer") {
-                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, -amount, dateMillis, "transfer", JSONObject().put("category", "جابجایی").toString()))
+                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, -amount, dateMillis, "transfer", JSONObject().put("category", "جابجایی").put("hashtags", parseTransactionHashtags(hashtagsText)).put("description", description.trim()).toString()))
                                             db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), destination!!.id, title, amount, dateMillis, "transfer", JSONObject().put("category", "جابجایی").toString()))
                                             db.accounts().adjustBalance(source.id, -amount)
                                             db.accounts().adjustBalance(destination.id, amount)
                                         } else {
                                             val signed = if (type == "income") amount else -amount
-                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, signed, dateMillis, type, JSONObject().put("category", category).put("description", description.trim()).put("counterpartyId", selectedCounterpartyId.orEmpty()).toString()))
+                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, signed, dateMillis, type, JSONObject().put("category", category).put("description", description.trim()).put("counterpartyId", selectedCounterpartyId.orEmpty()).put("hashtags", parseTransactionHashtags(hashtagsText)).toString()))
                                             db.accounts().adjustBalance(source.id, signed)
                                         }
                                     }
@@ -181,4 +183,15 @@ private fun AccountPicker(title: String, selected: String, options: List<String>
             }
         }
     }
+}
+
+private fun parseTransactionHashtags(raw: String): org.json.JSONArray {
+    val result = org.json.JSONArray()
+    raw.split(Regex("[\\\\s،,;；]+"))
+        .map { it.trim().removePrefix("#").trim() }
+        .map { it.replace(Regex("[^A-Za-z0-9_\\\\u0600-\\\\u06FF-]"), "") }
+        .filter { it.isNotBlank() }
+        .distinct()
+        .forEach { result.put("#$it") }
+    return result
 }
