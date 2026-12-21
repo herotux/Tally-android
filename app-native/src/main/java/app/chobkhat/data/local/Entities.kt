@@ -135,3 +135,16 @@ data class FinancialLoanEntryEntity(
     val payloadJson: String = "{}",
     val createdAt: Long = System.currentTimeMillis()
 )
+
+
+/** A reusable person or organization involved in financial records. */
+@Entity(tableName = "counterparties")
+data class CounterpartyEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val phone: String = "",
+    val email: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
