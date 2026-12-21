@@ -6,6 +6,9 @@ import coil.compose.AsyncImage
 import coil.decode.SvgDecoder
 import coil.request.ImageRequest
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.provider.Telephony
@@ -272,7 +275,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                     }
                                     Spacer(Modifier.weight(1f))
                                     val bankBadge = meta?.optString("bankLogoId").orEmpty().ifBlank { meta?.optString("bankId").orEmpty() }
-                                    if (bankBadge.isNotBlank()) Text(bankBadge.uppercase().replace("-", " "), color = foreground, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    if (bankBadge.isNotBlank()) BankLogo(bankBadge, Modifier.size(30.dp))
                                     Text(account.currencyCode, color = foreground.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium)
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -762,7 +765,9 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 val foreground = if (androidx.compose.ui.graphics.Color(cardColor).luminance() > .52f) androidx.compose.ui.graphics.Color(0xFF17211E) else androidx.compose.ui.graphics.Color.White
                 Surface(shape = RoundedCornerShape(20.dp), color = androidx.compose.ui.graphics.Color(cardColor)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.headlineMedium)
+                        if (meta?.optString("accountType") == "bank" && meta?.optString("bankLogoId").orEmpty().isNotBlank()) {
+                            BankLogo(meta?.optString("bankLogoId").orEmpty(), Modifier.size(48.dp))
+                        } else if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.headlineMedium)
                         else Icon(when (meta?.optString("chobkhatIcon")) {
                             "bank" -> Icons.Outlined.AccountBalance
                             "card" -> Icons.Outlined.CreditCard
@@ -776,25 +781,42 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 val bankShebaValue = meta?.optString("bankIban").orEmpty()
                 val bankAccountValue = meta?.optString("bankAccountNumber").orEmpty()
                 if (bankCard.isNotBlank() || bankShebaValue.isNotBlank() || bankAccountValue.isNotBlank()) {
-                    Text("شناسه‌های بانکی", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    if (bankCard.isNotBlank()) Text("شماره کارت: $bankCard")
-                    if (bankShebaValue.isNotBlank()) Text("شماره شبا: $bankShebaValue")
-                    if (bankAccountValue.isNotBlank()) Text("شماره حساب: $bankAccountValue")
+                    Text("مشخصات بانکی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (bankCard.isNotBlank()) BankIdentifierRow("شماره کارت", bankCard) { copyAccountValue(context, "شماره کارت", bankCard) }
+                            if (bankShebaValue.isNotBlank()) BankIdentifierRow("شماره شبا", bankShebaValue) { copyAccountValue(context, "شماره شبا", bankShebaValue) }
+                            if (bankAccountValue.isNotBlank()) BankIdentifierRow("شماره حساب", bankAccountValue) { copyAccountValue(context, "شماره حساب", bankAccountValue) }
+                        }
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = {
-                        correctionBalance = kotlin.math.abs(account.balanceMinor).toString()
-                        correctionNote = ""
-                        showBalanceCorrection = !showBalanceCorrection
-                    }, modifier = Modifier.weight(1f)) { Text(if (showBalanceCorrection) "بستن اصلاح موجودی" else "اصلاح موجودی") }
-                    OutlinedButton(onClick = { showShareDialog = true }, modifier = Modifier.weight(1f)) { Text("اشتراک‌گذاری") }
+                LaunchedEffect(account.id) {
+                    correctionBalance = kotlin.math.abs(account.balanceMinor).toString()
+                    correctionNote = ""
+                    showBalanceCorrection = true
                 }
-                if (showBalanceCorrection) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    OutlinedButton(onClick = { showShareDialog = true }) { Text("اشتراک‌گذاری اطلاعات حساب") }
+                }
+                if (account.id.isNotBlank()) {
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Text("اصلاح موجودی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("موجودی ثبت‌شده: ${formatAmount(account.balanceMinor)} ${account.currencyCode}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            OutlinedTextField(correctionBalance, { correctionBalance = accountDigits(it) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("موجودی صحیح") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            OutlinedTextField(correctionBalance, { correctionBalance = accountDigits(it) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("موجودی واقعی حساب") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                            val entered = correctionBalance.toLongOrNull()
+                            if (entered != null) {
+                                val normalizedTarget = if (meta?.optString("accountType") == "card") -kotlin.math.abs(entered) else entered
+                                val difference = normalizedTarget - account.balanceMinor
+                                Text(
+                                    if (difference == 0L) "موجودی حساب تغییری نمی‌کند."
+                                    else "اختلاف قابل ثبت: ${if (difference > 0) "+" else "−"}${formatAmount(kotlin.math.abs(difference))} ${account.currencyCode}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (difference == 0L) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                             OutlinedTextField(correctionNote, { correctionNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("علت اصلاح (اختیاری)") }, minLines = 2)
                             Text("اختلاف موجودی به‌صورت رویداد مستقل در تاریخچه ثبت می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Button(onClick = {
@@ -824,6 +846,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         editingAccountId = account.id
+                        selectedAccount = null
                         accountName = account.name
                         currency = account.currencyCode
                         balance = kotlin.math.abs(account.balanceMinor).toString()
@@ -1061,6 +1084,24 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     }
 }
 
+
+@Composable
+private fun BankIdentifierRow(label: String, value: String, onCopy: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        }
+        TextButton(onClick = onCopy) { Text("کپی") }
+    }
+}
+
+private fun copyAccountValue(context: android.content.Context, label: String, value: String) {
+    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+    Toast.makeText(context, "$label کپی شد", Toast.LENGTH_SHORT).show()
+}
 
 @Composable
 private fun BankLogo(bankId: String, modifier: Modifier = Modifier) {
