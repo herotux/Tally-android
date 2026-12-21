@@ -618,7 +618,10 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             )
                             scope.launch {
                                 db.accounts().upsert(item)
-                                selectedAccount = item
+                                if (editingAccountId != null) {
+                                    db.accounts().adjustBalance(item.id, signedBalance - item.balanceMinor)
+                                }
+                                selectedAccount = item.copy(balanceMinor = signedBalance)
                                 showNewAccount = false
                                 accountFormError = null
                             }
