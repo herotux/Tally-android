@@ -7,7 +7,6 @@ import coil.decode.SvgDecoder
 import coil.request.ImageRequest
 import android.content.Intent
 import android.net.Uri
-import android.graphics.BitmapFactory
 import java.io.File
 import androidx.core.content.FileProvider
 import com.google.mlkit.vision.common.InputImage
@@ -90,6 +89,28 @@ private val accountEmojiOptions = listOf(
 )
 
 private data class SmsSenderPreview(val address: String, val body: String, val date: Long)
+
+private val accountEmojiTags = mapOf(
+    "💳" to "مالی بانک کارت", "🏦" to "بانک مالی", "💵" to "پول نقد مالی", "💰" to "پس انداز پول",
+    "👛" to "کیف پول", "🪙" to "سکه پول", "💎" to "دارایی ارزشمند", "📈" to "سرمایه گذاری نمودار",
+    "🎯" to "هدف", "🚗" to "خودرو ماشین", "🏠" to "خانه مسکن", "✈️" to "سفر هواپیما",
+    "🛍️" to "خرید فروشگاه", "🎁" to "هدیه", "📦" to "بسته", "💻" to "فناوری رایانه",
+    "📱" to "تلفن موبایل", "⌚" to "ساعت", "📷" to "دوربین", "🎧" to "موسیقی هدفون",
+    "🎮" to "بازی", "⚽" to "ورزش فوتبال", "🏀" to "ورزش بسکتبال", "🎨" to "هنر",
+    "🎵" to "موسیقی", "📚" to "کتاب آموزش", "✏️" to "نوشت افزار", "🎓" to "آموزش دانشگاه",
+    "🧰" to "ابزار", "🔧" to "تعمیر", "🏥" to "درمان پزشکی", "💊" to "دارو سلامت",
+    "🩺" to "پزشکی سلامت", "🐾" to "حیوانات", "🌱" to "گیاه طبیعت", "🌳" to "درخت طبیعت",
+    "🌸" to "گل طبیعت", "☀️" to "خورشید", "🌙" to "ماه", "⭐" to "ستاره",
+    "🔥" to "آتش", "💡" to "ایده برق", "🔑" to "کلید", "🔒" to "امنیت قفل",
+    "🛡️" to "امنیت", "🛒" to "خرید فروشگاه", "🍎" to "خوراک غذا", "🍽️" to "رستوران غذا",
+    "☕" to "قهوه نوشیدنی", "🍰" to "شیرینی خوراک", "🎂" to "تولد", "🧳" to "چمدان سفر",
+    "🏕️" to "طبیعت کمپ", "⛽" to "بنزین سوخت خودرو", "🚕" to "تاکسی حمل و نقل",
+    "🚙" to "خودرو ماشین", "🚲" to "دوچرخه", "🛵" to "موتور", "🚆" to "قطار سفر",
+    "🚀" to "فضا", "🏡" to "خانه مسکن", "🏢" to "ساختمان محل کار", "🏬" to "فروشگاه",
+    "🏭" to "کارخانه کسب و کار", "🏨" to "هتل سفر", "🏫" to "مدرسه آموزش",
+    "🏛️" to "اداره", "🧸" to "اسباب بازی کودک", "👶" to "کودک خانواده",
+    "👨‍👩‍👧" to "خانواده", "💍" to "زیورآلات", "💐" to "گل هدیه", "🪴" to "گیاه طبیعت"
+)
 
 private fun accountDigits(value: String): String = value.mapNotNull { ch ->
     when (ch) {
@@ -331,7 +352,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             Button(onClick = {
                 editingAccountId = null
                 accountName = ""; currency = "IRR"; balance = "0"
-                accountType = "bank"; accountIcon = "bank"; accountEmoji = ""
+                accountType = "bank"; accountIcon = "bank"; accountEmoji = ""; newCustomAccountType = ""; emojiSearch = ""
                 bankCardNumber = ""; bankSheba = ""; bankAccountNumber = ""; bankLogoId = ""
                 accountColor = 0xFF176B5B.toInt(); customAccountColors = emptyList(); accountFormError = null
                 showNewAccount = true
@@ -830,7 +851,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         singleLine = true,
                         label = { Text("جست‌وجوی شکلک؛ مانند خانه، خودرو یا پول") }
                     )
-                    accountEmojiOptions.filter { emojiSearch.isBlank() || it.contains(emojiSearch) }.chunked(7).forEach { group ->
+                    accountEmojiOptions.filter { emojiSearch.isBlank() || accountEmojiTags[it].orEmpty().contains(emojiSearch.trim(), ignoreCase = true) }.chunked(7).forEach { group ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             group.forEach { emoji ->
                                 Surface(Modifier.size(40.dp).clickable { accountEmoji = emoji }, shape = RoundedCornerShape(12.dp),
@@ -853,6 +874,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     val sheba = bankSheba.trim().uppercase().replace(" ", "")
                     when {
                         name.isBlank() -> accountFormError = "نام حساب را وارد کن."
+                        accountType == "custom" && newCustomAccountType.isBlank() -> accountFormError = "نوع دلخواه حساب را مشخص کن."
                         accountType == "bank" && card.isNotBlank() && !validBankCard(card) -> accountFormError = "شماره کارت معتبر نیست."
                         accountType == "bank" && sheba.isNotBlank() && !validSheba(sheba) -> accountFormError = "شماره شبا معتبر نیست."
                         else -> {
