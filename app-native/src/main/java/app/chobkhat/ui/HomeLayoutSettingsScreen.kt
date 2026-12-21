@@ -10,7 +10,9 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,7 +29,8 @@ private val homeSectionOptions=listOf(
  HomeSectionOption("weekly","روند هزینه‌ها","نمودار هزینه‌های هفت روز گذشته",Icons.Outlined.Analytics),
  HomeSectionOption("accounts","حساب‌های من","فهرست حساب‌ها و موجودی هر حساب",Icons.Outlined.AccountBalanceWallet),
  HomeSectionOption("recent","تراکنش‌های اخیر","آخرین فعالیت‌های مالی",Icons.AutoMirrored.Outlined.ReceiptLong),
- HomeSectionOption("sms","پیامک‌های بانکی","پیامک‌های قابل بررسی و ثبت",Icons.Outlined.Sms)
+ HomeSectionOption("sms","پیامک‌های بانکی","پیامک‌های قابل بررسی و ثبت",Icons.Outlined.Sms),
+ HomeSectionOption("commitments","مدیریت تعهدات مالی","دکمه‌های دسترسی به اقساط، چک‌ها و بدهی و طلب",Icons.Outlined.CurrencyExchange)
 )
 @Composable
 fun HomeLayoutSettingsScreen(onBack:()->Unit,modifier:Modifier=Modifier){
