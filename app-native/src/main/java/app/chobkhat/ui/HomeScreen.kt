@@ -416,7 +416,19 @@ fun HomeScreen(
         val savedOrder = (prefs.getString("home_section_order", null) ?: "balance,chart,monthly,weekly,accounts,recent,sms,commitments")
             .split(",").map { it.trim() }.filter { it in homeSections }.distinct()
         val sectionOrder = savedOrder + homeSections.keys.filter { it !in savedOrder }
-        val visibleSections = prefs.getStringSet("home_visible_sections", setOf("balance", "chart", "monthly", "weekly", "accounts", "recent", "sms", "commitments")) ?: emptySet()
+        val visibleSections = remember(prefs) {
+            val stored = prefs.getStringSet("home_visible_sections", null)
+            if (!prefs.getBoolean("home_commitments_visibility_initialized", false)) {
+                val migrated = (stored ?: setOf("balance", "chart", "monthly", "weekly", "accounts", "recent", "sms")) + "commitments"
+                prefs.edit()
+                    .putStringSet("home_visible_sections", migrated)
+                    .putBoolean("home_commitments_visibility_initialized", true)
+                    .apply()
+                migrated
+            } else {
+                stored ?: setOf("balance", "chart", "monthly", "weekly", "accounts", "recent", "sms", "commitments")
+            }
+        }
         sectionOrder.filter { it in visibleSections }.forEach { section -> homeSections[section]?.invoke() }
         Spacer(Modifier.height(8.dp))
     }
