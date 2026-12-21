@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.luminance
 import app.chobkhat.core.format.formatAmount
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CreditCard
@@ -220,6 +221,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var correctionBalance by remember { mutableStateOf("") }
     var correctionNote by remember { mutableStateOf("") }
     var showShareDialog by remember { mutableStateOf(false) }
+    var showQrDialog by remember { mutableStateOf(false) }
     var showMoveAccountDialog by remember { mutableStateOf(false) }
     var accountPendingMove by remember { mutableStateOf<AccountEntity?>(null) }
     var showConfirmMoveDialog by remember { mutableStateOf(false) }
@@ -1003,8 +1005,13 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     correctionNote = ""
                     showBalanceCorrection = true
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    OutlinedButton(onClick = { showShareDialog = true }) { Text("اشتراک‌گذاری اطلاعات حساب") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { showShareDialog = true }, modifier = Modifier.weight(1f)) {
+                        Text("اشتراک‌گذاری")
+                    }
+                    OutlinedButton(onClick = { showQrDialog = true }, modifier = Modifier.weight(1f)) {
+                        Text("کد QR")
+                    }
                 }
                 if (account.id.isNotBlank()) {
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -1294,6 +1301,10 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }) { Text("بازگشت") }
             }
         )
+    }
+
+    if (showQrDialog && account != null) {
+        AccountQrDialog(account = account, onDismiss = { showQrDialog = false })
     }
 
     if (showShareDialog && account != null) {
