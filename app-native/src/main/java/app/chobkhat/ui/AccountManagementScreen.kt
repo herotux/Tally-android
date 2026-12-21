@@ -306,12 +306,23 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             else (0..digits.length - 16).map { digits.substring(it, it + 16) }
                         }.distinct()
                         val valid = candidates.firstOrNull(::validBankCard)
+                        val shebaCandidates = result.textBlocks.flatMap { block ->
+                            block.lines.map { line -> accountDigits(line.text) }
+                        }.flatMap { digits ->
+                            if (digits.length < 24) emptyList()
+                            else (0..digits.length - 24).map { digits.substring(it, it + 24) }
+                        }.distinct()
+                        val validIban = shebaCandidates.firstOrNull { validSheba("IR$it") }
                         if (valid != null) {
                             bankCardNumber = valid
                             bankIdFromCard(valid)?.let { bankLogoId = it }
                             Toast.makeText(context, "شماره کارت شناسایی شد؛ قبل از ذخیره آن را بررسی کن.", Toast.LENGTH_LONG).show()
+                        } else if (validIban != null) {
+                            bankSheba = "IR$validIban"
+                            bankIdFromSheba(bankSheba)?.let { bankLogoId = it }
+                            Toast.makeText(context, "شماره شبا شناسایی شد؛ قبل از ذخیره آن را بررسی کن.", Toast.LENGTH_LONG).show()
                         } else {
-                            Toast.makeText(context, "شماره کارت خوانا پیدا نشد؛ تصویر را واضح‌تر و مستقیم بگیر.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "شماره کارت یا شبای خوانا پیدا نشد؛ تصویر را واضح‌تر و مستقیم بگیر.", Toast.LENGTH_LONG).show()
                         }
                         photoUri.let { runCatching { context.contentResolver.delete(it, null, null) } }
                     }
@@ -323,6 +334,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 Toast.makeText(context, "بازکردن تصویر برای تشخیص شماره کارت ناموفق بود.", Toast.LENGTH_LONG).show()
             }
         }
+        if (!captured && photoUri != null) runCatching { context.contentResolver.delete(photoUri, null, null) }
         pendingCardPhoto = null
     }
     fun captureBankCard() {
