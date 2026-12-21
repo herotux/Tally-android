@@ -173,7 +173,10 @@ fun ChobKhatApp() {
                                 selectedExpenseCategory = category
                             },
                             onSettingsClick = { settingsPage = 1 },
-                            onSearchClick = { showGlobalSearch = true }
+                            onSearchClick = { showGlobalSearch = true },
+                            onInstallmentsClick = { settingsPage = 4 },
+                            onChecksClick = { settingsPage = 5 },
+                            onDebtsReceivablesClick = { settingsPage = 6 }
                         )
                         FloatingActionButton(
                             onClick = { showTransactionForm = true },
