@@ -75,6 +75,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
     var showLoanEditor by remember { mutableStateOf(false) }
     var loanKind by remember { mutableStateOf("lend") }
     var paymentLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
+    var drawLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     val today = remember { financeToday() }
 
@@ -230,7 +231,13 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
 
     selectedLoan?.let { loan ->
         LoanActions(loan, loanEntries.filter { it.loanId == loan.id }, loanLeft(loan.id),
-            onDismiss = { selectedLoan = null }, onPayment = { paymentLoan = loan; selectedLoan = null })
+            onDismiss = { selectedLoan = null },
+            onPayment = { paymentLoan = loan; selectedLoan = null },
+            onAddDraw = { drawLoan = loan; selectedLoan = null },
+            onWriteOff = {
+                scope.launch { db.financialLoans().setStatus(loan.id, "writeoff") }
+                selectedLoan = null
+            })
     }
     paymentLoan?.let { loan ->
         LoanPayment(loan, loanLeft(loan.id), accounts, onDismiss = { paymentLoan = null }) { amount, account, date, note ->
@@ -438,7 +445,7 @@ private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDism
 }
 @Composable
 private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEntryEntity>, remaining: Long,
-    onDismiss: () -> Unit, onPayment: () -> Unit) {
+    onDismiss: () -> Unit, onPayment: () -> Unit, onAddDraw: () -> Unit, onWriteOff: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text((if (loan.kind == "lend") "طلب از " else "بدهی به ") + loan.person) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("مانده: " + formatAmount(remaining), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -447,7 +454,11 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
             }
         } },
         confirmButton = { Row {
-            if (remaining > 0) TextButton(onClick = onPayment) { Text(if (loan.kind == "lend") "ثبت دریافت" else "بازپرداخت") }
+            if (remaining > 0 && loan.status == "open") {
+                TextButton(onClick = onPayment) { Text(if (loan.kind == "lend") "ثبت دریافت" else "بازپرداخت") }
+                TextButton(onClick = onAddDraw) { Text("مبلغ جدید") }
+                TextButton(onClick = onWriteOff) { Text(if (loan.kind == "lend") "صرف‌نظر از طلب" else "بخشودگی بدهی") }
+            }
             TextButton(onClick = onDismiss) { Text("بستن") }
         } })
 }
