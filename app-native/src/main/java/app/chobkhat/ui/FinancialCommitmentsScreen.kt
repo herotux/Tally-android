@@ -245,7 +245,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
                 runCatching {
                     db.withTransaction {
                         val current = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
-                        require(current.status == "open")
+                        val liveEntries = db.financialLoanEntries().getForLoan(current.id)
+                        val liveTotal = liveEntries.filter { it.entryKind == "draw" }.sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
+                        val livePaid = liveEntries.filter { it.entryKind != "draw" }.sumOf { it.amountMinor }
+                        val liveRemaining = (liveTotal - livePaid).coerceAtLeast(0L)
+                        require(current.status == "open" && amount in 1..liveRemaining)
                         require(account.currencyCode == current.currencyCode)
                         val entryId = UUID.randomUUID().toString()
                         val signed = if (current.kind == "lend") -amount else amount
@@ -281,7 +285,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, modifier: Modifier = Modifier
                             signed, System.currentTimeMillis(), if (signed > 0) "income" else "expense",
                             JSONObject().put("loanId", current.id).put("entryKind", "payment").put("date", date).toString()))
                         db.accounts().adjustBalance(account.id, signed)
-                        if (loanPaid(current.id) + amount >= loanTotal(current.id)) db.financialLoans().setStatus(current.id, "cleared")
+                        if (livePaid + amount >= liveTotal) db.financialLoans().setStatus(current.id, "cleared")
                     }
                 }.onSuccess { paymentLoan = null }.onFailure { notice = it.message ?: "ثبت پرداخت ناموفق بود." }
             }
@@ -347,7 +351,11 @@ private fun LoanCard(loan: FinancialLoanEntity, remaining: Long, count: Int, onC
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(formatAmount(remaining), fontWeight = FontWeight.Bold)
-                Text(if (remaining == 0L) "تسویه‌شده" else "مانده", style = MaterialTheme.typography.labelSmall)
+                Text(when {
+                    loan.status == "writeoff" -> "بخشوده‌شده"
+                    loan.status == "cleared" || remaining == 0L -> "تسویه‌شده"
+                    else -> "مانده"
+                }, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
