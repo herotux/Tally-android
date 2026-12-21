@@ -714,10 +714,6 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         accountFormError = null
                         showNewAccount = true
                     }) { Text("ویرایش حساب") }
-                    OutlinedButton(onClick = {
-                        scope.launch { db.accounts().upsert(account.copy(archived = true)) }
-                        selectedAccount = null
-                    }) { Text("بایگانی") }
                 }
                 val accountHistory = transactions.filter { it.accountId == account.id }.sortedByDescending { it.occurredAtEpochMillis }
                 Text("تاریخچه حساب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -919,13 +915,13 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             Text("شماره کارت")
                         }
                     }
-                    if (meta?.optString("bankIban").orEmpty().isNotBlank()) {
+                    if (shareMeta?.optString("bankIban").orEmpty().isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = shareSheba, onCheckedChange = { shareSheba = it })
                             Text("شماره شبا")
                         }
                     }
-                    if (meta?.optString("bankAccountNumber").orEmpty().isNotBlank()) {
+                    if (shareMeta?.optString("bankAccountNumber").orEmpty().isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = shareAccountNumber, onCheckedChange = { shareAccountNumber = it })
                             Text("شماره حساب")
@@ -936,9 +932,9 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             confirmButton = {
                 TextButton(onClick = {
                     val lines = mutableListOf("اطلاعات حساب: ${account.name}")
-                    if (shareCard) meta?.optString("bankCardNumber")?.takeIf { it.isNotBlank() }?.let { lines += "شماره کارت: $it" }
-                    if (shareSheba) meta?.optString("bankIban")?.takeIf { it.isNotBlank() }?.let { lines += "شماره شبا: $it" }
-                    if (shareAccountNumber) meta?.optString("bankAccountNumber")?.takeIf { it.isNotBlank() }?.let { lines += "شماره حساب: $it" }
+                    if (shareCard) shareMeta?.optString("bankCardNumber")?.takeIf { it.isNotBlank() }?.let { lines += "شماره کارت: $it" }
+                    if (shareSheba) shareMeta?.optString("bankIban")?.takeIf { it.isNotBlank() }?.let { lines += "شماره شبا: $it" }
+                    if (shareAccountNumber) shareMeta?.optString("bankAccountNumber")?.takeIf { it.isNotBlank() }?.let { lines += "شماره حساب: $it" }
                     val intent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
