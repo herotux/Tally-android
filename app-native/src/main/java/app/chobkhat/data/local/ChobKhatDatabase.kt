@@ -11,9 +11,12 @@ import androidx.room.RoomDatabase
         AccountSmsSenderEntity::class,
         TallyBackupArchiveEntity::class,
         TallyBackupRecordEntity::class,
-        TallyOperationalRecordEntity::class
+        TallyOperationalRecordEntity::class,
+        FinancialAssetEntity::class,
+        FinancialLoanEntity::class,
+        FinancialLoanEntryEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class ChobKhatDatabase : RoomDatabase() {
@@ -22,4 +25,7 @@ abstract class ChobKhatDatabase : RoomDatabase() {
     abstract fun smsInbox(): SmsInboxDao
     abstract fun accountSmsSenders(): AccountSmsSenderDao
     abstract fun tallyBackup(): TallyBackupDao
+    abstract fun financialAssets(): FinancialAssetDao
+    abstract fun financialLoans(): FinancialLoanDao
+    abstract fun financialLoanEntries(): FinancialLoanEntryDao
 }
