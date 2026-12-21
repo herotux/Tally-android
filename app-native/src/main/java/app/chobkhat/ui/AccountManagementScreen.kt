@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import app.chobkhat.data.local.CounterpartyEntity
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.AccountSmsSenderEntity
 import app.chobkhat.data.local.TallyOperationalRecordEntity
@@ -87,6 +88,13 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var showSenderPicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val financialRecords by db.tallyBackup().observeAllOperationalRecords().collectAsState(initial = emptyList())
+    val counterparties by db.counterparties().observeAll().collectAsState(initial = emptyList())
+    var showCounterpartyDialog by remember { mutableStateOf(false) }
+    var editingCounterpartyId by remember { mutableStateOf<String?>(null) }
+    var counterpartyName by remember { mutableStateOf("") }
+    var counterpartyPhone by remember { mutableStateOf("") }
+    var counterpartyEmail by remember { mutableStateOf("") }
+    var counterpartyNote by remember { mutableStateOf("") }
     var financialRecordType by remember { mutableStateOf<String?>(null) }
     var financialTitle by remember { mutableStateOf("") }
     var financialAmount by remember { mutableStateOf("") }
@@ -177,6 +185,49 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("طرف‌حساب‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("اشخاصی که با آن‌ها معامله، قرض یا تسویه دارید.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (counterparties.isEmpty()) {
+                        Text("هنوز طرف‌حسابی ثبت نکرده‌اید.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        counterparties.forEach { person ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(person.name, fontWeight = FontWeight.SemiBold)
+                                    if (person.phone.isNotBlank()) Text(person.phone,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = {
+                                    editingCounterpartyId = person.id
+                                    counterpartyName = person.name
+                                    counterpartyPhone = person.phone
+                                    counterpartyEmail = person.email
+                                    counterpartyNote = person.note
+                                    showCounterpartyDialog = true
+                                }) { Text("ویرایش") }
+                                TextButton(onClick = { scope.launch { db.counterparties().delete(person.id) } }) { Text("حذف") }
+                            }
+                        }
+                    }
+                    OutlinedButton(onClick = {
+                        editingCounterpartyId = null
+                        counterpartyName = ""; counterpartyPhone = ""; counterpartyEmail = ""; counterpartyNote = ""
+                        showCounterpartyDialog = true
+                    }, modifier = Modifier.fillMaxWidth()) { Text("+ افزودن طرف‌حساب") }
+                }
+            }
+        }
         val loanRecords = financialRecords.filter { it.collectionName == "loans" }
         val receivables = loanRecords.filter {
             it.kind.equals("lend", true) ||
@@ -214,6 +265,46 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             onAdd = { financialRecordType = "assets"; financialTitle = ""; financialAmount = "" }
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+
+    if (showCounterpartyDialog) {
+        AlertDialog(
+            onDismissRequest = { showCounterpartyDialog = false },
+            title = { Text(if (editingCounterpartyId == null) "افزودن طرف‌حساب" else "ویرایش طرف‌حساب") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(counterpartyName, { counterpartyName = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("نام و نام خانوادگی یا نام مجموعه") }, singleLine = true)
+                    OutlinedTextField(counterpartyPhone, { counterpartyPhone = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("شماره تماس") }, singleLine = true)
+                    OutlinedTextField(counterpartyEmail, { counterpartyEmail = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("رایانامه (اختیاری)") }, singleLine = true)
+                    OutlinedTextField(counterpartyNote, { counterpartyNote = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, minLines = 2)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = counterpartyName.trim()
+                    if (name.isNotBlank()) {
+                        val now = System.currentTimeMillis()
+                        val existing = counterparties.firstOrNull { it.id == editingCounterpartyId }
+                        val item = CounterpartyEntity(
+                            id = editingCounterpartyId ?: java.util.UUID.randomUUID().toString(),
+                            name = name,
+                            phone = counterpartyPhone.trim(),
+                            email = counterpartyEmail.trim(),
+                            note = counterpartyNote.trim(),
+                            createdAt = existing?.createdAt ?: now,
+                            updatedAt = now
+                        )
+                        scope.launch { db.counterparties().upsert(item) }
+                        showCounterpartyDialog = false
+                    }
+                }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { showCounterpartyDialog = false }) { Text("انصراف") } }
+        )
     }
 
     if (financialRecordType != null) {
