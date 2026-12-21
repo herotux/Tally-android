@@ -32,6 +32,13 @@ import java.util.Date
 import java.util.UUID
 
 private val financeLocale = ULocale("fa_IR@calendar=persian")
+private fun String.financeLatinDigits(): String = map { ch ->
+    when (ch) {
+        in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
+        in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+        else -> ch
+    }
+}.joinToString("")
 private fun financeToday(): String = SimpleDateFormat("yyyy-MM-dd", financeLocale).format(Date())
 private fun financeNextMonth(value: String, offset: Int): String = runCatching {
     val p = value.split("-").map { it.toInt() }
@@ -341,15 +348,15 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         } },
         confirmButton = { TextButton(onClick = {
-            val n = amount.toLongOrNull()
-            val parts = count.toIntOrNull() ?: 0
+            val n = amount.financeLatinDigits().toLongOrNull()
+            val parts = count.financeLatinDigits().toIntOrNull() ?: 0
             when {
                 title.isBlank() -> error = "عنوان را وارد کن."
                 n == null || n <= 0 -> error = "مبلغ معتبر وارد کن."
                 currency.isBlank() -> error = "واحد پول را وارد کن."
                 !Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due) -> error = "تاریخ را به شکل سال-ماه-روز وارد کن."
                 kind == "installment" && initial == null && parts !in 1..360 -> error = "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
-                else -> onSave(title.trim(), direction, person.trim(), n, currency, due, if (parts == 0) 1 else parts, checkNo.trim(), bank.trim(), note.trim())
+                else -> onSave(title.trim(), direction, person.trim(), n, currency, due.financeLatinDigits(), if (parts == 0) 1 else parts, checkNo.trim(), bank.trim(), note.trim())
             }
         }) { Text("ذخیره") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
@@ -422,7 +429,7 @@ private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDism
         confirmButton = { TextButton(onClick = {
             val n = amount.toLongOrNull()
             val account = accounts.firstOrNull { it.id == accountId }
-            when { person.isBlank() -> error = "نام طرف حساب را وارد کن."; n == null || n <= 0 -> error = "مبلغ معتبر وارد کن."; account == null -> error = "حساب را انتخاب کن."; else -> onSave(person.trim(), n, account, due, note.trim()) }
+            when { person.isBlank() -> error = "نام طرف حساب را وارد کن."; n == null || n <= 0 -> error = "مبلغ معتبر وارد کن."; account == null -> error = "حساب را انتخاب کن."; else -> onSave(person.trim(), n, account, due.financeLatinDigits(), note.trim()) }
         }) { Text("ثبت") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
@@ -462,6 +469,6 @@ private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, accounts: Li
             OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
         } },
         confirmButton = { TextButton(enabled = (amount.toLongOrNull()?.let { it in 1..remaining } == true) && matching.any { it.id == accountId },
-            onClick = { val a = matching.firstOrNull { it.id == accountId }; val n = amount.toLongOrNull(); if (a != null && n != null) onSave(n, a, date, note) }) { Text("ثبت پرداخت") } },
+            onClick = { val a = matching.firstOrNull { it.id == accountId }; val n = amount.toLongOrNull(); if (a != null && n != null) onSave(n, a, date.financeLatinDigits(), note) }) { Text("ثبت پرداخت") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
