@@ -148,3 +148,29 @@ data class CounterpartyEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+
+/** Planned installments and checks remain outside the account ledger until settlement is confirmed. */
+@Entity(tableName = "financial_commitments")
+data class FinancialCommitmentEntity(
+    @PrimaryKey val id: String,
+    val kind: String,
+    val direction: String,
+    val title: String,
+    val person: String = "",
+    val amountMinor: Long,
+    val currencyCode: String,
+    val dueDate: String,
+    val status: String = "open",
+    val checkNumber: String = "",
+    val bankName: String = "",
+    val groupId: String = "",
+    val part: Int = 0,
+    val parts: Int = 0,
+    val note: String = "",
+    val settlementAccountId: String = "",
+    val settledAt: String = "",
+    val transactionId: String = "",
+    val payloadJson: String = "{}",
+    val createdAt: Long = System.currentTimeMillis()
+)
