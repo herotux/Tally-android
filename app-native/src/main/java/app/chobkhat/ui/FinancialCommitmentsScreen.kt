@@ -457,7 +457,7 @@ private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, accounts: Li
             OutlinedTextField(date, { date = it.take(10) }, label = { Text("تاریخ پرداخت شمسی") }, singleLine = true)
             OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
         } },
-        confirmButton = { TextButton(enabled = amount.toLongOrNull() in 1..remaining && matching.any { it.id == accountId },
+        confirmButton = { TextButton(enabled = (amount.toLongOrNull()?.let { it in 1..remaining } == true) && matching.any { it.id == accountId },
             onClick = { val a = matching.firstOrNull { it.id == accountId }; val n = amount.toLongOrNull(); if (a != null && n != null) onSave(n, a, date, note) }) { Text("ثبت پرداخت") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
