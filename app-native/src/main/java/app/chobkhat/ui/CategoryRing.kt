@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -204,8 +205,8 @@ private fun chooseRingRotation(slices: List<RingSlice>, layout: RingLayout, icon
                 val dy = iconCenter.y - start.y
                 val length = hypot(dx, dy).coerceAtLeast(1f)
                 Offset(
-                    iconCenter.x - dx / length * (iconSize / 2f + 3f),
-                    iconCenter.y - dy / length * (iconSize / 2f + 3f)
+                    iconCenter.x - dx / length * (iconSize / 2f + 5f),
+                    iconCenter.y - dy / length * (iconSize / 2f + 5f)
                 )
             }
             Triple(start, end, circularDistance(angle, slice.tileAngle))
