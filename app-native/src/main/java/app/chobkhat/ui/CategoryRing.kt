@@ -114,7 +114,11 @@ private fun ringLayout(count: Int, width: Float): RingLayout {
     // Keep the visible icon centers on a true circle around the donut. Positioning
     // the tile centers on a circle is not sufficient because the icon sits at the
     // top of each tile, which otherwise creates different visual gaps by direction.
-    val iconOrbitRadius = donut * 0.40f + iconSize / 2f + 8f
+    val desiredIconOrbitRadius = donut * 0.40f + iconSize / 2f + 8f
+    // Keep the entire category tile inside the measured square, even when many
+    // custom categories make the desired donut-to-icon spacing too large.
+    val maximumIconOrbitRadius = max(0f, (safeWidth - tile) / 2f)
+    val iconOrbitRadius = min(desiredIconOrbitRadius, maximumIconOrbitRadius)
     val slots = List(count) { index ->
         val angle = -PI / 2.0 + (if (count == 1) 0.0 else (index - 0.5) / count * TAU)
         val iconCenterX = center + iconOrbitRadius * cos(angle).toFloat()
