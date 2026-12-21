@@ -758,7 +758,6 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         editingAccountId = account.id
                         accountName = account.name
