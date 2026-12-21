@@ -142,6 +142,35 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             }
             Button(onClick = { showNewAccount = true }) { Text("حساب جدید") }
         }
+        val netWorthAccounts = accounts.filter { it.currencyCode.equals("IRR", true) }.sumOf { it.balanceMinor }
+        val netWorthLoans = financialRecords.filter { it.collectionName == "loans" && !it.status.equals("closed", true) && !it.status.equals("paid", true) }
+        val netWorthReceivables = netWorthLoans.filter {
+            it.kind.equals("lend", true) || it.kind.equals("receivable", true) || it.direction.equals("to_me", true)
+        }.sumOf { it.amount ?: 0L }
+        val netWorthPayables = netWorthLoans.filter {
+            it.kind.equals("borrow", true) || it.kind.equals("payable", true) || it.direction.equals("from_me", true)
+        }.sumOf { it.amount ?: 0L }
+        val netWorthOtherAssets = financialRecords.filter {
+            it.collectionName == "assets" && !it.status.equals("archived", true)
+        }.sumOf { it.amount ?: 0L }
+        val netWorth = netWorthAccounts + netWorthReceivables + netWorthOtherAssets - netWorthPayables
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("ارزش خالص دارایی", style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(formatAmount(netWorth), style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("موجودی حساب‌ها + طلب‌ها + دارایی‌های دیگر − بدهی‌ها",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .78f))
+            }
+        }
+
         if (accounts.isEmpty()) {
             Text("هنوز حسابی نساخته‌ای.")
         } else {
