@@ -47,53 +47,118 @@ import kotlin.math.abs
 import kotlin.math.max
 
 
-private enum class HomePeriod(val label: String) {
-    DAY("روز"), WEEK("هفته"), MONTH("ماه"), YEAR("سال")
-}
-
+private enum class HomePeriod(val label: String) { DAY("روز"), RANGE("بازه"), MONTH("ماه"), YEAR("سال") }
 private data class HomeDateRange(val start: Long, val end: Long, val label: String)
 
-private fun homeDateRange(period: HomePeriod, offset: Int, now: Long): HomeDateRange {
+private fun homeDateRange(period: HomePeriod, anchor: Long, rangeStart: Long, rangeEnd: Long): HomeDateRange {
     val locale = ULocale("fa_IR@calendar=persian")
-    val calendar = IcuCalendar.getInstance(locale).apply {
-        timeInMillis = now
+    val calendar = IcuCalendar.getInstance(locale).apply { timeInMillis = anchor }
+    val startCalendar = (calendar.clone() as IcuCalendar).apply {
         when (period) {
-            HomePeriod.DAY -> add(IcuCalendar.DAY_OF_MONTH, offset)
-            HomePeriod.WEEK -> {
-                val backToSaturday = get(IcuCalendar.DAY_OF_WEEK) % 7
-                add(IcuCalendar.DAY_OF_MONTH, -backToSaturday + offset * 7)
-            }
-            HomePeriod.MONTH -> { set(IcuCalendar.DAY_OF_MONTH, 1); add(IcuCalendar.MONTH, offset) }
-            HomePeriod.YEAR -> { set(IcuCalendar.DAY_OF_YEAR, 1); add(IcuCalendar.YEAR, offset) }
+            HomePeriod.DAY -> Unit
+            HomePeriod.RANGE -> timeInMillis = rangeStart
+            HomePeriod.MONTH -> { set(IcuCalendar.DAY_OF_MONTH, 1) }
+            HomePeriod.YEAR -> { set(IcuCalendar.DAY_OF_YEAR, 1) }
         }
-        set(IcuCalendar.HOUR_OF_DAY, 0)
-        set(IcuCalendar.MINUTE, 0)
-        set(IcuCalendar.SECOND, 0)
-        set(IcuCalendar.MILLISECOND, 0)
+        set(IcuCalendar.HOUR_OF_DAY, 0); set(IcuCalendar.MINUTE, 0); set(IcuCalendar.SECOND, 0); set(IcuCalendar.MILLISECOND, 0)
     }
-    val start = calendar.timeInMillis
-    val endCalendar = (calendar.clone() as IcuCalendar).apply {
+    val endCalendar = (startCalendar.clone() as IcuCalendar).apply {
         when (period) {
             HomePeriod.DAY -> add(IcuCalendar.DAY_OF_MONTH, 1)
-            HomePeriod.WEEK -> add(IcuCalendar.DAY_OF_MONTH, 7)
+            HomePeriod.RANGE -> { timeInMillis = rangeEnd; add(IcuCalendar.DAY_OF_MONTH, 1) }
             HomePeriod.MONTH -> add(IcuCalendar.MONTH, 1)
             HomePeriod.YEAR -> add(IcuCalendar.YEAR, 1)
         }
     }
-    val pattern = when (period) {
-        HomePeriod.DAY -> "d MMMM yyyy"
-        HomePeriod.WEEK -> "d MMMM"
-        HomePeriod.MONTH -> "MMMM yyyy"
-        HomePeriod.YEAR -> "yyyy"
+    val formatter = SimpleDateFormat("d MMMM yyyy", locale)
+    val label = when (period) {
+        HomePeriod.DAY -> formatter.format(Date(startCalendar.timeInMillis))
+        HomePeriod.RANGE -> if (rangeStart == rangeEnd) formatter.format(Date(rangeStart)) else formatter.format(Date(rangeStart)) + " تا " + formatter.format(Date(rangeEnd))
+        HomePeriod.MONTH -> SimpleDateFormat("MMMM yyyy", locale).format(Date(startCalendar.timeInMillis))
+        HomePeriod.YEAR -> SimpleDateFormat("yyyy", locale).format(Date(startCalendar.timeInMillis))
     }
-    val formatter = SimpleDateFormat(pattern, locale)
-    val label = if (period == HomePeriod.WEEK) {
-        formatter.format(Date(start)) + " تا " +
-            SimpleDateFormat("d MMMM yyyy", locale).format(Date(endCalendar.timeInMillis - 1))
-    } else formatter.format(Date(start))
-    return HomeDateRange(start, endCalendar.timeInMillis, label)
+    return HomeDateRange(startCalendar.timeInMillis, endCalendar.timeInMillis, label)
 }
 
+private fun jalaliMonthStartMillis(year: Int, month: Int): Long = IcuCalendar.getInstance(ULocale("fa_IR@calendar=persian")).run {
+    clear(); set(IcuCalendar.YEAR, year); set(IcuCalendar.MONTH, month); set(IcuCalendar.DAY_OF_MONTH, 1);
+    set(IcuCalendar.HOUR_OF_DAY, 0); set(IcuCalendar.MINUTE, 0); set(IcuCalendar.SECOND, 0); set(IcuCalendar.MILLISECOND, 0); timeInMillis
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomePeriodDialog(
+    period: HomePeriod, anchor: Long, rangeStart: Long, rangeEnd: Long,
+    onDismiss: () -> Unit, onApply: (HomePeriod, Long, Long, Long) -> Unit
+) {
+    val locale = ULocale("fa_IR@calendar=persian")
+    val today = remember { IcuCalendar.getInstance(locale).apply { timeInMillis = System.currentTimeMillis(); set(IcuCalendar.HOUR_OF_DAY, 0); set(IcuCalendar.MINUTE, 0); set(IcuCalendar.SECOND, 0); set(IcuCalendar.MILLISECOND, 0) }.timeInMillis }
+    var tab by remember { mutableStateOf(period) }
+    var monthCursor by remember { mutableLongStateOf(anchor) }
+    var pickedStart by remember { mutableLongStateOf(if (period == HomePeriod.RANGE) rangeStart else anchor) }
+    var pickedEnd by remember { mutableLongStateOf(if (period == HomePeriod.RANGE) rangeEnd else anchor) }
+    var rangeFirst by remember { mutableStateOf(period != HomePeriod.RANGE || rangeEnd >= rangeStart) }
+    val monthCalendar = IcuCalendar.getInstance(locale).apply { timeInMillis = monthCursor }
+    val year = monthCalendar.get(IcuCalendar.YEAR)
+    val month = monthCalendar.get(IcuCalendar.MONTH)
+    val monthDays = monthCalendar.getActualMaximum(IcuCalendar.DAY_OF_MONTH)
+    val firstDay = (monthCalendar.clone() as IcuCalendar).apply { set(IcuCalendar.DAY_OF_MONTH, 1) }.get(IcuCalendar.DAY_OF_WEEK) % 7
+    val dayCells = buildList<Long?> { repeat(firstDay) { add(null) }; for (day in 1..monthDays) { add((monthCalendar.clone() as IcuCalendar).apply { set(IcuCalendar.DAY_OF_MONTH, day); set(IcuCalendar.HOUR_OF_DAY, 0); set(IcuCalendar.MINUTE, 0); set(IcuCalendar.SECOND, 0); set(IcuCalendar.MILLISECOND, 0) }.timeInMillis) } }
+    val monthNames = listOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
+    val fmt = remember { SimpleDateFormat("d MMMM yyyy", locale) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("انتخاب بازه زمانی", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    HomePeriod.values().forEachIndexed { index, item -> SegmentedButton(selected = tab == item, onClick = { tab = item }, shape = SegmentedButtonDefaults.itemShape(index, HomePeriod.values().size)) { Text(item.label) } }
+                }
+                when (tab) {
+                    HomePeriod.DAY, HomePeriod.RANGE -> {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(onClick = { monthCursor = (IcuCalendar.getInstance(locale).apply { timeInMillis = monthCursor; add(IcuCalendar.MONTH, -1) }).timeInMillis }) { Text("ماه قبل") }
+                            Text(SimpleDateFormat("MMMM yyyy", locale).format(Date(monthCursor)), fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = { val next = IcuCalendar.getInstance(locale).apply { timeInMillis = monthCursor; add(IcuCalendar.MONTH, 1) }.timeInMillis; if (next <= today) monthCursor = next }) { Text("ماه بعد") }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach { Text(it, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelSmall) } }
+                        dayCells.chunked(7).forEach { week -> Row(Modifier.fillMaxWidth()) { week.forEach { day ->
+                            Box(Modifier.weight(1f).height(38.dp), contentAlignment = Alignment.Center) {
+                                if (day == null) Spacer(Modifier.size(1.dp)) else {
+                                    val selected = if (tab == HomePeriod.DAY) day == pickedStart else day == pickedStart || day == pickedEnd || (day!! > minOf(pickedStart, pickedEnd) && day < maxOf(pickedStart, pickedEnd))
+                                    val disabled = day!! > today
+                                    Surface(onClick = { if (!disabled) { if (tab == HomePeriod.DAY) { pickedStart = day; pickedEnd = day } else if (rangeFirst) { pickedStart = day; pickedEnd = day; rangeFirst = false } else { pickedEnd = day; rangeFirst = true; if (pickedEnd < pickedStart) { val swap = pickedStart; pickedStart = pickedEnd; pickedEnd = swap } } } }, enabled = !disabled, shape = RoundedCornerShape(10.dp), color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, modifier = Modifier.size(34.dp)) { Box(contentAlignment = Alignment.Center) { Text(IcuCalendar.getInstance(locale).apply { timeInMillis = day }.get(IcuCalendar.DAY_OF_MONTH).toString(), color = if (disabled) MaterialTheme.colorScheme.onSurface.copy(alpha = .3f) else MaterialTheme.colorScheme.onSurface) } }
+                                }
+                            }
+                        } } }
+                        if (tab == HomePeriod.RANGE) Text(if (!rangeFirst) "روز پایان را انتخاب کن" else "از ${fmt.format(Date(pickedStart))} تا ${fmt.format(Date(pickedEnd))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    HomePeriod.MONTH -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { monthCursor = jalaliMonthStartMillis(year - 1, 0) }) { Text("سال قبل") }
+                            Text(year.toString(), fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { if (year < IcuCalendar.getInstance(locale).get(IcuCalendar.YEAR)) monthCursor = jalaliMonthStartMillis(year + 1, 0) }) { Text("سال بعد") }
+                        }
+                        monthNames.chunked(3).forEachIndexed { rowIndex, names -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { names.forEachIndexed { col, name ->
+                            val monthIndex = rowIndex * 3 + col
+                            val chosen = tab == HomePeriod.MONTH && IcuCalendar.getInstance(locale).apply { timeInMillis = pickedStart }.get(IcuCalendar.YEAR) == year && IcuCalendar.getInstance(locale).apply { timeInMillis = pickedStart }.get(IcuCalendar.MONTH) == monthIndex
+                            FilterChip(selected = chosen, onClick = { pickedStart = jalaliMonthStartMillis(year, monthIndex); pickedEnd = pickedStart }, label = { Text(name) }, modifier = Modifier.weight(1f))
+                        } } }
+                    }
+                    HomePeriod.YEAR -> {
+                        val currentYear = IcuCalendar.getInstance(locale).get(IcuCalendar.YEAR)
+                        (0..3).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { (0..2).forEach { col ->
+                            val y = currentYear - 11 + row * 3 + col
+                            FilterChip(selected = IcuCalendar.getInstance(locale).apply { timeInMillis = pickedStart }.get(IcuCalendar.YEAR) == y, onClick = { pickedStart = jalaliMonthStartMillis(y, 0); pickedEnd = pickedStart }, label = { Text(y.toString()) }, modifier = Modifier.weight(1f))
+                        } } }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { val chosenPeriod = tab; val start = if (tab == HomePeriod.RANGE) minOf(pickedStart, pickedEnd) else pickedStart; val end = if (tab == HomePeriod.RANGE) maxOf(pickedStart, pickedEnd) else pickedStart; onApply(chosenPeriod, start, start, end) }) { Text("اعمال بازه") } },
+        dismissButton = { Row { TextButton(onClick = { onApply(HomePeriod.DAY, today, today, today) }) { Text("امروز") }; TextButton(onClick = onDismiss) { Text("انصراف") } } }
+    )
+}
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
