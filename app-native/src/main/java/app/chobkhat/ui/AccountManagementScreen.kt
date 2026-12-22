@@ -302,7 +302,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     val hasTransactionsFlow = remember(db, editingAccountId) {
         editingAccountId?.let { db.transactions().observeHasTransactionsForAccount(it) } ?: flowOf(false)
     }
-    val hasTransactionsForEditingAccount by hasTransactionsFlow.collectAsState(initial = false)
+    val hasTransactionsForEditingAccount by hasTransactionsFlow.collectAsState(initial = editingAccountId != null)
     val accountDetailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedSenders by db.accountSmsSenders().observeForAccount(selectedAccountId).collectAsState(initial = emptyList())
 
