@@ -359,12 +359,15 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         scope.launch {
             runCatching {
                 db.withTransaction {
-                    val id = UUID.randomUUID().toString()
+                    val existing = db.financialLoans().findOpenMatching(loanKind, person, account.currencyCode)
+                    val id = existing?.id ?: UUID.randomUUID().toString()
                     val entryId = UUID.randomUUID().toString()
                     val signed = if (loanKind == "lend") -(amount + fee) else (amount - fee)
                     val now = System.currentTimeMillis()
-                    db.financialLoans().upsert(FinancialLoanEntity(id, loanKind, person, account.id, account.currencyCode,
-                        date, note, "open", JSONObject().put("due", due).toString(), now))
+                    if (existing == null) {
+                        db.financialLoans().upsert(FinancialLoanEntity(id, loanKind, person, account.id, account.currencyCode,
+                            date, note, "open", JSONObject().put("due", due).toString(), now))
+                    }
                     db.financialLoanEntries().upsert(FinancialLoanEntryEntity(entryId, id, "draw", amount, account.id,
                         date, due, feeMinor = fee, extraMinor = if (loanKind == "lend") extra else 0L,
                         note = note, createdAt = now))
