@@ -30,7 +30,6 @@ private val homeSectionOptions=listOf(
  HomeSectionOption("accounts","حساب‌های من","فهرست حساب‌ها و موجودی هر حساب",Icons.Outlined.AccountBalanceWallet),
  HomeSectionOption("recent","تراکنش‌های اخیر","آخرین فعالیت‌های مالی",Icons.AutoMirrored.Outlined.ReceiptLong),
  HomeSectionOption("sms","پیامک‌های بانکی","پیامک‌های قابل بررسی و ثبت",Icons.Outlined.Sms),
- HomeSectionOption("commitments","مدیریت تعهدات مالی","دکمه‌های دسترسی به اقساط، چک‌ها و بدهی و طلب",Icons.Outlined.CurrencyExchange)
 )
 @Composable
 fun HomeLayoutSettingsScreen(onBack:()->Unit,modifier:Modifier=Modifier){
