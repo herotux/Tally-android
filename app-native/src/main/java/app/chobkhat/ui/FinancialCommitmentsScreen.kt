@@ -904,7 +904,8 @@ private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDism
 @Composable
 private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEntryEntity>, remaining: Long,
     onDismiss: () -> Unit, onPayment: () -> Unit, onAddDraw: () -> Unit, onWriteOff: () -> Unit,
-    onReopen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    onReopen: () -> Unit, onEntryEdit: (FinancialLoanEntryEntity) -> Unit,
+    onEdit: () -> Unit, onDelete: () -> Unit) {
     val balance = remember(entries) { FinancialLoanCalculator.calculate(entries, financeTodayDate()) }
     val progress = if (balance.totalOwedMinor > 0L)
         ((balance.totalPaidMinor.toDouble() / balance.totalOwedMinor.toDouble()) * 100.0).toInt().coerceIn(0, 100)
