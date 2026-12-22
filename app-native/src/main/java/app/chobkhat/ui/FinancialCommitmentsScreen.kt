@@ -380,7 +380,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     }
                     val id = existing?.id ?: UUID.randomUUID().toString()
                     val entryId = UUID.randomUUID().toString()
-                    val signed = if (loanKind == "lend") -(amount + fee) else (amount - fee)
+                    val signed = financialLoanAccountImpact(loanKind, "draw", amount, fee, if (loanKind == "lend") extra else 0L)
                     val now = System.currentTimeMillis()
                     if (existing == null) {
                         db.financialLoans().upsert(FinancialLoanEntity(id, loanKind, person, account.id, account.currencyCode,
@@ -426,13 +426,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         db.withTransaction {
                             val entries = db.financialLoanEntries().getForLoan(loan.id)
                             entries.forEach { entry ->
-                                val signed = if (entry.entryKind == "draw") {
-                                    if (loan.kind == "lend") -(entry.amountMinor + entry.feeMinor)
-                                    else entry.amountMinor - entry.feeMinor
-                                } else {
-                                    if (loan.kind == "lend") entry.amountMinor + entry.extraMinor - entry.feeMinor
-                                    else -(entry.amountMinor + entry.feeMinor)
-                                }
+                                val signed = financialLoanAccountImpact(
+                                    loan.kind, entry.entryKind, entry.amountMinor, entry.feeMinor, entry.extraMinor
+                                )
                                 if (entry.accountId.isNotBlank()) db.accounts().adjustBalance(entry.accountId, -signed)
                                 db.transactions().delete(entry.id)
                             }
@@ -479,13 +475,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         val currentLoan = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
                         val current = db.financialLoanEntries().getForLoan(loan.id).firstOrNull { it.id == entry.id }
                             ?: error("گردش پیدا نشد.")
-                        val signed = if (current.entryKind == "draw") {
-                            if (currentLoan.kind == "lend") -(current.amountMinor + current.feeMinor)
-                            else current.amountMinor - current.feeMinor
-                        } else {
-                            if (currentLoan.kind == "lend") current.amountMinor + current.extraMinor - current.feeMinor
-                            else -(current.amountMinor + current.feeMinor)
-                        }
+                        val signed = financialLoanAccountImpact(
+                            currentLoan.kind, current.entryKind, current.amountMinor, current.feeMinor, current.extraMinor
+                        )
                         db.accounts().adjustBalance(current.accountId, -signed)
                         db.transactions().delete(current.id)
                         db.financialLoanEntries().delete(current.id)
@@ -517,14 +509,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
                                 }
                             }
-                            fun signed(row: FinancialLoanEntryEntity): Long =
-                                if (row.entryKind == "draw") {
-                                    if (currentLoan.kind == "lend") -(row.amountMinor + row.feeMinor)
-                                    else row.amountMinor - row.feeMinor
-                                } else {
-                                    if (currentLoan.kind == "lend") row.amountMinor + row.extraMinor - row.feeMinor
-                                    else -(row.amountMinor + row.feeMinor)
-                                }
+                            fun signed(row: FinancialLoanEntryEntity): Long = financialLoanAccountImpact(
+                                currentLoan.kind, row.entryKind, row.amountMinor, row.feeMinor, row.extraMinor
+                            )
                             val oldSigned = signed(current)
                             val newSigned = signed(updated)
                             db.accounts().adjustBalance(current.accountId, -oldSigned)
@@ -567,7 +554,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
                         }
                         val entryId = UUID.randomUUID().toString()
-                        val signed = if (current.kind == "lend") -(amount + fee) else amount - fee
+                        val signed = financialLoanAccountImpact(current.kind, "draw", amount, fee, if (current.kind == "lend") extra else 0L)
                         val now = System.currentTimeMillis()
                         db.financialLoanEntries().upsert(FinancialLoanEntryEntity(entryId, current.id, "draw",
                             amount, account.id, date, due, feeMinor = fee,
@@ -607,7 +594,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         val txnId = UUID.randomUUID().toString()
                         val appliedFee = if (current.kind == "borrow") fee else 0L
                         val appliedExtra = if (current.kind == "lend") extra else 0L
-                        val signed = if (current.kind == "lend") amount + appliedExtra else -(amount + appliedFee)
+                        val signed = financialLoanAccountImpact(current.kind, "payment", amount, appliedFee, appliedExtra)
                         db.financialLoanEntries().upsert(FinancialLoanEntryEntity(txnId, current.id, "payment",
                             amount, account.id, date, feeMinor = appliedFee, extraMinor = appliedExtra, note = note))
                         db.transactions().upsert(TransactionEntity(txnId, account.id,
@@ -1084,7 +1071,7 @@ private fun LoanEntryEditDialog(
                         label = { Text("سررسید اختیاری شمسی") }, singleLine = true)
                 }
                 if (entry.entryKind == "draw" || loan.kind == "borrow") {
-                    AmountField(value = fee, onValueChange = { fee = it }, label = "کارمزد انتقال", currency = loan.currencyCode)
+                    AmountField(value = fee, onValueChange = { fee = it }, label = if (loan.kind == "borrow") "هزینه اضافه روی بدهی" else "کارمزد انتقال", currency = loan.currencyCode)
                 }
                 if (loan.kind == "lend") {
                     AmountField(value = extra, onValueChange = { extra = it },
