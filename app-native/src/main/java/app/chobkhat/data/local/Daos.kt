@@ -247,6 +247,14 @@ interface FinancialLoanDao {
     @Query("SELECT * FROM financial_loans WHERE id = :id LIMIT 1")
     suspend fun get(id: String): FinancialLoanEntity?
 
+    @Query("""
+        SELECT * FROM financial_loans
+        WHERE kind = :kind AND currencyCode = :currencyCode
+          AND status = 'open' AND lower(trim(person)) = lower(trim(:person))
+        ORDER BY createdAt DESC LIMIT 1
+    """)
+    suspend fun findOpenMatching(kind: String, person: String, currencyCode: String): FinancialLoanEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: FinancialLoanEntity)
 
