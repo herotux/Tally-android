@@ -274,7 +274,17 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                 Text("فیلتر تراکنش‌ها", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("نوع تراکنش", style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    TransactionFilter.values().forEach { item -> FilterChip(typeFilter == item, { typeFilter = item }, label = { Text(item.label) }) }
+                    TransactionFilter.values().forEach { item ->
+                        FilterChip(typeFilter == item, {
+                            typeFilter = item
+                            if (item !in listOf(TransactionFilter.ALL, TransactionFilter.INCOME, TransactionFilter.EXPENSE)) {
+                                categoryFilter = ""; personFilter = ""
+                            }
+                            if (item != TransactionFilter.TRANSFER) {
+                                fromAccountFilter = ""; toAccountFilter = ""
+                            }
+                        }, label = { Text(item.label) })
+                    }
                 }
                 Text("حساب", style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
