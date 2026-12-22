@@ -435,22 +435,32 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                 scope.launch {
                     runCatching {
                         db.withTransaction {
-                            val current = transactions.firstOrNull { it.id == tx.id } ?: error("تراکنش پیدا نشد.")
+                            val current = db.transactions().get(tx.id) ?: error("تراکنش پیدا نشد.")
                             if (current.isTransfer()) {
-                                val other = pair ?: error("تراکنش جفت‌شده پیدا نشد.")
-                                val sourceOld = listOf(current, other).first { it.amountMinor < 0 }
-                                val destinationOld = listOf(current, other).first { it.amountMinor > 0 }
+                                val info = transfer ?: error("اطلاعات حساب مقصد پیدا نشد.")
                                 val targetTo = destinationId ?: error("حساب مقصد را انتخاب کن.")
                                 require(accountId != targetTo)
-                                db.accounts().adjustBalance(sourceOld.accountId, -sourceOld.amountMinor)
-                                db.accounts().adjustBalance(destinationOld.accountId, -destinationOld.amountMinor)
-                                val group = transactionMeta(sourceOld).optString("transferGroupId").ifBlank { UUID.randomUUID().toString() }
-                                val sourceMeta = transactionMeta(sourceOld).put("transferGroupId", group).put("category", "جابجایی").put("description", description)
-                                val destMeta = transactionMeta(destinationOld).put("transferGroupId", group).put("category", "جابجایی")
-                                db.transactions().upsert(sourceOld.copy(accountId = accountId, title = title, amountMinor = -amount,
-                                    occurredAtEpochMillis = dateMillis, payloadJson = sourceMeta.toString()))
-                                db.transactions().upsert(destinationOld.copy(accountId = targetTo, title = title, amountMinor = amount,
-                                    occurredAtEpochMillis = dateMillis, payloadJson = destMeta.toString()))
+                                if (info.pairedTransaction != null) {
+                                    val other = info.pairedTransaction
+                                    val sourceOld = if (current.amountMinor < 0) current else other
+                                    val destinationOld = if (current.amountMinor > 0) current else other
+                                    db.accounts().adjustBalance(sourceOld.accountId, -sourceOld.amountMinor)
+                                    db.accounts().adjustBalance(destinationOld.accountId, -destinationOld.amountMinor)
+                                    val group = transactionMeta(sourceOld).optString("transferGroupId").ifBlank { UUID.randomUUID().toString() }
+                                    val sourceMeta = transactionMeta(sourceOld).put("transferGroupId", group).put("category", "جابجایی").put("description", description)
+                                    val destMeta = transactionMeta(destinationOld).put("transferGroupId", group).put("category", "جابجایی")
+                                    db.transactions().upsert(sourceOld.copy(accountId = accountId, title = title, amountMinor = -amount,
+                                        occurredAtEpochMillis = dateMillis, payloadJson = sourceMeta.toString()))
+                                    db.transactions().upsert(destinationOld.copy(accountId = targetTo, title = title, amountMinor = amount,
+                                        occurredAtEpochMillis = dateMillis, payloadJson = destMeta.toString()))
+                                } else {
+                                    db.accounts().adjustBalance(info.sourceAccountId, info.sourceAmount)
+                                    db.accounts().adjustBalance(info.destinationAccountId, -info.destinationAmount)
+                                    val meta = transactionMeta(current).put("destinationAccountId", targetTo).put("to", targetTo)
+                                        .put("toAmount", amount).put("category", "جابجایی").put("description", description)
+                                    db.transactions().upsert(current.copy(accountId = accountId, title = title, amountMinor = amount,
+                                        occurredAtEpochMillis = dateMillis, payloadJson = meta.toString()))
+                                }
                                 db.accounts().adjustBalance(accountId, -amount)
                                 db.accounts().adjustBalance(targetTo, amount)
                             } else {
@@ -518,7 +528,6 @@ private fun TransactionDetailSheet(
             transactionMeta(item).optString("category").takeIf { it.isNotBlank() }?.let { DetailLine("دسته‌بندی", it) }
             if (personName.isNotBlank()) DetailLine("طرف‌حساب", personName)
             transactionMeta(item).optString("description").takeIf { it.isNotBlank() }?.let { DetailLine("توضیحات", it) }
-            if (item.isTransfer() && transferPair != null) DetailLine("حساب دیگر", "ردیف جفت جابجایی · " + formatAmount(abs(transferPair.amountMinor)))
             if (linked) Text("این تراکنش به پرونده مالی متصل است؛ تغییرات آن باید از صفحه همان پرونده انجام شود.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
