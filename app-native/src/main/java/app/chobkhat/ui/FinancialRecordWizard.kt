@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import app.chobkhat.core.format.formatAmount
 import app.chobkhat.core.date.financeLatinDigits
 import app.chobkhat.data.local.AccountEntity
+import app.chobkhat.data.local.ChobKhatDatabase
 
 internal enum class FinancialWizardType { INSTALLMENT, CHECK, LEND, BORROW }
 
@@ -49,9 +50,10 @@ internal fun FinancialRecordWizardSheet(
     type: FinancialWizardType,
     initial: app.chobkhat.data.local.FinancialCommitmentEntity? = null,
     accounts: List<AccountEntity> = emptyList(),
+    database: ChobKhatDatabase? = null,
     onDismiss: () -> Unit,
     onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String) -> Unit)? = null,
-    onLoanSave: ((String, Long, AccountEntity, String, String, String, Long, Long) -> Unit)? = null
+    onLoanSave: ((String, Long, AccountEntity, String, String, String, Long, Long, String?) -> Unit)? = null
 ) {
     val isLoan = type == FinancialWizardType.LEND || type == FinancialWizardType.BORROW
     val kind = when (type) {
@@ -71,6 +73,7 @@ internal fun FinancialRecordWizardSheet(
     var direction by remember(initial?.id) { mutableStateOf(initial?.direction ?: "pay") }
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
     var person by remember(initial?.id) { mutableStateOf(initial?.person.orEmpty()) }
+    var counterpartyId by remember(initial?.id) { mutableStateOf<String?>(null) }
     var amount by remember(initial?.id) { mutableStateOf(initial?.amountMinor?.toString().orEmpty()) }
     var currency by remember(initial?.id) { mutableStateOf(initial?.currencyCode ?: accounts.firstOrNull()?.currencyCode ?: "IRR") }
     var due by remember(initial?.id, type) {
@@ -164,6 +167,16 @@ internal fun FinancialRecordWizardSheet(
                         }
                         OutlinedTextField(person, { person = it; error = "" }, modifier = Modifier.fillMaxWidth(),
                             label = { Text("طرف حساب (اختیاری)".takeIf { !isLoan } ?: "طرف حساب") }, singleLine = true)
+                        if (isLoan && database != null) {
+                            CounterpartyPicker(
+                                database = database,
+                                selectedId = counterpartyId,
+                                onSelected = { selected ->
+                                    counterpartyId = selected?.id
+                                    if (selected != null) person = selected.name
+                                }
+                            )
+                        }
                         if (isLoan) {
                             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                                 Text(if (type == FinancialWizardType.LEND) "این پرونده برای مبلغی است که از شخص دیگری طلب دارید." else "این پرونده برای مبلغی است که به شخص دیگری بدهکار هستید.",
@@ -292,7 +305,7 @@ internal fun FinancialRecordWizardSheet(
                             val fee = transferFee.financeLatinDigits().toLongOrNull() ?: 0L
                             val extra = extraAmount.financeLatinDigits().toLongOrNull() ?: 0L
                             if (fee < 0L || extra < 0L) return@Button
-                            onLoanSave?.invoke(person.trim(), n, selected, recordDate.financeLatinDigits(), due.financeLatinDigits(), note.trim(), fee, extra)
+                            onLoanSave?.invoke(person.trim(), n, selected, recordDate.financeLatinDigits(), due.financeLatinDigits(), note.trim(), fee, extra, counterpartyId)
                         } else {
                             val parts = if (type == FinancialWizardType.INSTALLMENT && initial == null) parsedCount else (initial?.parts ?: 1)
                             onCommitmentSave?.invoke(title.trim(), direction, person.trim(), n, currency, due.financeLatinDigits(),
@@ -334,12 +347,14 @@ internal fun CommitmentWizardSheet(
 internal fun LoanWizardSheet(
     kind: String,
     accounts: List<AccountEntity>,
+    database: ChobKhatDatabase,
     onDismiss: () -> Unit,
-    onSave: (String, Long, AccountEntity, String, String, String, Long, Long) -> Unit
+    onSave: (String, Long, AccountEntity, String, String, String, Long, Long, String?) -> Unit
 ) {
     FinancialRecordWizardSheet(
         type = if (kind == "lend") FinancialWizardType.LEND else FinancialWizardType.BORROW,
         accounts = accounts,
+        database = database,
         onDismiss = onDismiss,
         onLoanSave = onSave
     )
