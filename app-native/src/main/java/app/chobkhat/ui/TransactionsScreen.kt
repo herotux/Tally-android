@@ -431,7 +431,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
         TransactionEditSheet(
             item = tx, transferInfo = transfer, accounts = accounts.filter { !it.archived },
             counterparties = counterparties, onDismiss = { editingId = null },
-            onSave = { title, amount, accountId, destinationId, dateMillis, category, description, personId ->
+            onSave = { title, amount, destinationAmount, accountId, destinationId, dateMillis, category, description, personId ->
                 scope.launch {
                     runCatching {
                         db.withTransaction {
@@ -451,18 +451,20 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                     val destMeta = transactionMeta(destinationOld).put("transferGroupId", group).put("category", "جابجایی")
                                     db.transactions().upsert(sourceOld.copy(accountId = accountId, title = title, amountMinor = -amount,
                                         occurredAtEpochMillis = dateMillis, payloadJson = sourceMeta.toString()))
-                                    db.transactions().upsert(destinationOld.copy(accountId = targetTo, title = title, amountMinor = amount,
+                                    db.transactions().upsert(destinationOld.copy(accountId = targetTo, title = title, amountMinor = destinationAmount,
                                         occurredAtEpochMillis = dateMillis, payloadJson = destMeta.toString()))
                                 } else {
                                     db.accounts().adjustBalance(info.sourceAccountId, info.sourceAmount)
                                     db.accounts().adjustBalance(info.destinationAccountId, -info.destinationAmount)
-                                    val meta = transactionMeta(current).put("destinationAccountId", targetTo).put("to", targetTo)
-                                        .put("toAmount", amount).put("category", "جابجایی").put("description", description)
+                                    val meta = transactionMeta(current).put("account", accountId)
+                                        .put("destinationAccountId", targetTo).put("to", targetTo)
+                                        .put("toAmount", destinationAmount).put("amount", amount)
+                                        .put("category", "جابجایی").put("description", description)
                                     db.transactions().upsert(current.copy(accountId = accountId, title = title, amountMinor = amount,
                                         occurredAtEpochMillis = dateMillis, payloadJson = meta.toString()))
                                 }
                                 db.accounts().adjustBalance(accountId, -amount)
-                                db.accounts().adjustBalance(targetTo, amount)
+                                db.accounts().adjustBalance(targetTo, destinationAmount)
                             } else {
                                 val signed = if (current.amountMinor < 0) -amount else amount
                                 val newDelta = when {
@@ -523,6 +525,9 @@ private fun TransactionDetailSheet(
             if (item.isTransfer() && transferInfo != null) {
                 DetailLine("حساب مبدأ", sourceAccountName)
                 DetailLine("حساب مقصد", destinationAccountName)
+                if (transferInfo.sourceAmount != transferInfo.destinationAmount) {
+                    DetailLine("مبلغ مقصد", formatAmount(transferInfo.destinationAmount))
+                }
             } else DetailLine("حساب", accountName)
             DetailLine("تاریخ", SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(item.occurredAtEpochMillis)))
             transactionMeta(item).optString("category").takeIf { it.isNotBlank() }?.let { DetailLine("دسته‌بندی", it) }
@@ -555,13 +560,14 @@ private fun DetailLine(label: String, value: String) {
 private fun TransactionEditSheet(
     item: TransactionEntity, transferInfo: TransferInfo?, accounts: List<AccountEntity>,
     counterparties: List<CounterpartyEntity>, onDismiss: () -> Unit,
-    onSave: (String, Long, String, String?, Long, String, String, String?) -> Unit
+    onSave: (String, Long, Long, String, String?, Long, String, String, String?) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
     val isTransfer = item.isTransfer()
     var title by remember(item.id) { mutableStateOf(item.title) }
-    var amount by remember(item.id) { mutableStateOf(abs(item.amountMinor).toString()) }
+    var amount by remember(item.id) { mutableStateOf((transferInfo?.sourceAmount ?: abs(item.amountMinor)).toString()) }
+    var destinationAmount by remember(item.id) { mutableStateOf((transferInfo?.destinationAmount ?: abs(item.amountMinor)).toString()) }
     var accountId by remember(item.id, transferInfo?.destinationAccountId) { mutableStateOf(transferInfo?.sourceAccountId ?: item.accountId) }
     var destinationId by remember(item.id, transferInfo?.destinationAccountId) { mutableStateOf(transferInfo?.destinationAccountId.orEmpty()) }
     var dateMillis by remember(item.id) { mutableLongStateOf(item.occurredAtEpochMillis) }
@@ -576,9 +582,14 @@ private fun TransactionEditSheet(
             verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Text("ویرایش تراکنش", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان") }, singleLine = true)
-            AmountField(amount, { amount = it }, "مبلغ", currency = accounts.firstOrNull { it.id == accountId }?.currencyCode ?: "ریال")
+            AmountField(amount, { amount = it }, if (isTransfer) "مبلغ مبدأ" else "مبلغ",
+                currency = accounts.firstOrNull { it.id == accountId }?.currencyCode ?: "ریال")
             TransactionAccountPicker("حساب مبدأ", accountId, accounts, onPick = { accountId = it })
-            if (isTransfer) TransactionAccountPicker("حساب مقصد", destinationId, accounts.filter { it.id != accountId }, onPick = { destinationId = it })
+            if (isTransfer) {
+                TransactionAccountPicker("حساب مقصد", destinationId, accounts.filter { it.id != accountId }, onPick = { destinationId = it })
+                AmountField(destinationAmount, { destinationAmount = it }, "مبلغ مقصد",
+                    currency = accounts.firstOrNull { it.id == destinationId }?.currencyCode ?: "ریال")
+            }
             Surface(Modifier.fillMaxWidth().clickable { showDate = true }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Text(dateLabel + "  ·  تغییر تاریخ", Modifier.padding(14.dp))
             }
@@ -590,12 +601,14 @@ private fun TransactionEditSheet(
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             Button(onClick = {
                 val n = amount.toLongOrNull()
+                val destinationValue = if (isTransfer) destinationAmount.toLongOrNull() else n
                 when {
                     title.isBlank() -> error = "عنوان را وارد کن."
-                    n == null || n <= 0L -> error = "مبلغ معتبر وارد کن."
+                    n == null || n <= 0L || destinationValue == null || destinationValue <= 0L -> error = "مبلغ معتبر وارد کن."
                     accountId.isBlank() -> error = "حساب را انتخاب کن."
                     isTransfer && (destinationId.isBlank() || destinationId == accountId) -> error = "حساب مقصد باید متفاوت باشد."
-                    else -> onSave(title.trim(), n, accountId, if (isTransfer) destinationId else null, dateMillis, category, description.trim(), personId)
+                    else -> onSave(title.trim(), n, destinationValue, accountId, if (isTransfer) destinationId else null,
+                        dateMillis, category, description.trim(), personId)
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره تغییرات") }
         }
