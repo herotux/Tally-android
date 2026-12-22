@@ -461,6 +461,16 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             ?: error("گردش پیدا نشد.")
                         require(updated.amountMinor > 0L && updated.feeMinor >= 0L && updated.extraMinor >= 0L)
                         require(updated.accountId.isNotBlank())
+                        require(financeDateMillis(updated.dateValue) != null) { "تاریخ واردشده معتبر نیست." }
+                        val projectedEntries = db.financialLoanEntries().getForLoan(loan.id)
+                            .map { if (it.id == current.id) updated else it }
+                        val projectedDrawTotal = projectedEntries.filter { it.entryKind == "draw" }
+                            .sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
+                        val projectedPayments = projectedEntries.filter { it.entryKind != "draw" }
+                            .sumOf { it.amountMinor }
+                        require(projectedPayments <= projectedDrawTotal) {
+                            "مجموع پرداخت‌ها از مبلغ تعهدشده بیشتر می‌شود؛ ابتدا پرداخت‌های مرتبط را اصلاح کن."
+                        }
                         if (current.entryKind == "draw") {
                             val earliestPayment = db.financialLoanEntries().getForLoan(loan.id)
                                 .filter { it.entryKind != "draw" }.minOfOrNull { it.dateValue }
@@ -529,6 +539,12 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     db.transactions().delete(current.id)
                     db.financialLoanEntries().delete(current.id)
                     val remainingEntries = db.financialLoanEntries().getForLoan(loan.id)
+                    val drawTotal = remainingEntries.filter { it.entryKind == "draw" }
+                        .sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
+                    val paymentTotal = remainingEntries.filter { it.entryKind != "draw" }.sumOf { it.amountMinor }
+                    require(paymentTotal <= drawTotal) {
+                        "حذف این افزایش مبلغ باعث می‌شود پرداخت‌های ثبت‌شده از مبلغ تعهدشده بیشتر شوند."
+                    }
                     val balance = FinancialLoanCalculator.calculate(remainingEntries, financeTodayDate())
                     db.financialLoans().setStatus(loan.id, if (balance.remainingMinor == 0L) "cleared" else "open")
                 }
@@ -544,7 +560,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     db.withTransaction {
                         val current = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
                         require(account.currencyCode == current.currencyCode)
-                        require(Regex("\\d{4,}-\\d{2}-\\d{2}").matches(date)) { "تاریخ ثبت مبلغ معتبر نیست." }
+                        require(financeDateMillis(date) != null) { "تاریخ ثبت مبلغ معتبر نیست." }
                         require(due.isBlank() || (Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due) && due >= date)) {
                             "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
                         }
@@ -581,7 +597,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         require(current.status == "open" && amount in 1..liveRemaining) {
                             "مبلغ پرداخت نمی‌تواند از مانده واقعی پرونده بیشتر باشد."
                         }
-                        require(Regex("\\d{4,}-\\d{2}-\\d{2}").matches(date)) { "تاریخ پرداخت معتبر نیست." }
+                        require(financeDateMillis(date) != null) { "تاریخ پرداخت معتبر نیست." }
                         val firstDrawDate = liveEntries.filter { it.entryKind == "draw" }
                             .minOfOrNull { it.dateValue }
                         require(firstDrawDate == null || date >= firstDrawDate) {
