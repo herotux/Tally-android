@@ -228,7 +228,11 @@ fun CategorySummarySheet(
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
                         if (expandedCategory == name) {
-                            expenses.filter { it.categoryLabel() == name }.sortedByDescending { it.occurredAtEpochMillis }.take(5).forEach { tx ->
+                            val recentCategoryTransactions = remember(expenses, name) {
+            expenses.asSequence().filter { it.categoryLabel() == name }
+                .sortedByDescending { it.occurredAtEpochMillis }.take(5).toList()
+        }
+        recentCategoryTransactions.forEach { tx ->
                                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(tx.title, style = MaterialTheme.typography.bodySmall)
