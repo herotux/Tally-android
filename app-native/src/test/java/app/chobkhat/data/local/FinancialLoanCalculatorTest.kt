@@ -103,7 +103,7 @@ class FinancialLoanCalculatorTest {
                 payment("pay", 200, date = "1405-02-02")
             ),
             "1405-05-10"
-        )
+        ) { "1405-03-01" }
 
         assertEquals(null, result.nextDueDate)
         assertEquals(0L, result.overdueAmountMinor)
