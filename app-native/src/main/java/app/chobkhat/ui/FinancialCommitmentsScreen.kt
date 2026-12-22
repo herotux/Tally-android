@@ -444,6 +444,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     db.withTransaction {
                         val current = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
                         require(account.currencyCode == current.currencyCode)
+                        require(Regex("\\d{4,}-\\d{2}-\\d{2}").matches(date)) { "تاریخ ثبت مبلغ معتبر نیست." }
+                        require(due.isBlank() || (Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due) && due >= date)) {
+                            "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
+                        }
                         val entryId = UUID.randomUUID().toString()
                         val signed = if (current.kind == "lend") -(amount + fee) else amount - fee
                         val now = System.currentTimeMillis()
@@ -474,6 +478,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         require(current.status == "open" && amount in 1..liveRemaining) {
                             "مبلغ پرداخت نمی‌تواند از مانده واقعی پرونده بیشتر باشد."
                         }
+                        require(Regex("\\d{4,}-\\d{2}-\\d{2}").matches(date)) { "تاریخ پرداخت معتبر نیست." }
                         val firstDrawDate = liveEntries.filter { it.entryKind == "draw" }
                             .minOfOrNull { it.dateValue }
                         require(firstDrawDate == null || date >= firstDrawDate) {
