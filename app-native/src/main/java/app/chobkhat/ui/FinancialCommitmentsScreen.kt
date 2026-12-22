@@ -482,8 +482,6 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         require(updated.amountMinor > 0L && updated.feeMinor >= 0L && updated.extraMinor >= 0L)
                         require(updated.accountId.isNotBlank())
                         require(financeDateMillis(updated.dateValue) != null) { "تاریخ واردشده معتبر نیست." }
-                        val projectedEntries = db.financialLoanEntries().getForLoan(loan.id)
-                            .map { if (it.id == current.id) updated else it }
                         if (current.entryKind == "draw") {
                             require(updated.dueDate.isBlank() || updated.dueDate >= updated.dateValue) {
                                 "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
@@ -540,12 +538,14 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     db.transactions().delete(current.id)
                     db.financialLoanEntries().delete(current.id)
                     val remainingEntries = db.financialLoanEntries().getForLoan(loan.id)
+                    val balance = FinancialLoanCalculator.calculate(remainingEntries, financeTodayDate())
                     db.financialLoans().setStatus(loan.id, if (balance.remainingMinor == 0L) "cleared" else "open")
                 }
             }.onSuccess { editingLoanEntry = null }
                 .onFailure { notice = it.message ?: "حذف گردش ناموفق بود." }
         }
     })
+    }
 
     drawLoan?.let { loan ->
         LoanDrawDialog(loan, accounts, onDismiss = { drawLoan = null }) { amount, account, date, due, note, fee, extra ->
