@@ -67,9 +67,14 @@ private fun findTransferPair(item: TransactionEntity, all: List<TransactionEntit
     if (!item.isTransfer()) return null
     val group = transactionMeta(item).optString("transferGroupId")
     val matches = all.filter { other ->
-        if (other.id == item.id || !other.isTransfer() || other.amountMinor != -item.amountMinor) return@filter false
-        if (group.isNotBlank()) transactionMeta(other).optString("transferGroupId") == group
-        else other.title == item.title && other.occurredAtEpochMillis == item.occurredAtEpochMillis
+        if (other.id == item.id || !other.isTransfer()) return@filter false
+        if (group.isNotBlank()) {
+            transactionMeta(other).optString("transferGroupId") == group &&
+                ((other.amountMinor < 0) != (item.amountMinor < 0))
+        } else {
+            other.amountMinor == -item.amountMinor &&
+                other.title == item.title && other.occurredAtEpochMillis == item.occurredAtEpochMillis
+        }
     }
     return matches.singleOrNull()
 }
