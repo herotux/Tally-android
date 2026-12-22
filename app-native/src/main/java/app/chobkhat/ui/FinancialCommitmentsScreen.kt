@@ -354,22 +354,24 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         }
     }
 
-    if (showLoanEditor) LoanWizardSheet(loanKind, accounts, onDismiss = { showLoanEditor = false }) { person, amount, account, due, note ->
+    if (showLoanEditor) LoanWizardSheet(loanKind, accounts, onDismiss = { showLoanEditor = false }) { person, amount, account, due, note, fee, extra ->
         scope.launch {
             runCatching {
                 db.withTransaction {
                     val id = UUID.randomUUID().toString()
                     val entryId = UUID.randomUUID().toString()
-                    val signed = if (loanKind == "lend") -amount else amount
+                    val signed = if (loanKind == "lend") -(amount + fee) else (amount - fee)
                     val now = System.currentTimeMillis()
                     db.financialLoans().upsert(FinancialLoanEntity(id, loanKind, person, account.id, account.currencyCode,
                         financeTodayDate(), note, "open", JSONObject().put("due", due).toString(), now))
                     db.financialLoanEntries().upsert(FinancialLoanEntryEntity(entryId, id, "draw", amount, account.id,
-                        financeTodayDate(), due, note = note, createdAt = now))
+                        financeTodayDate(), due, feeMinor = fee, extraMinor = if (loanKind == "lend") extra else 0L,
+                        note = note, createdAt = now))
                     db.transactions().upsert(TransactionEntity(entryId, account.id,
                         (if (loanKind == "lend") "قرض به " else "قرض از ") + person, signed, now,
                         if (signed > 0) "income" else "expense",
-                        JSONObject().put("loanId", id).put("entryKind", "draw").put("date", financeTodayDate()).toString()))
+                        JSONObject().put("loanId", id).put("entryKind", "draw").put("date", financeTodayDate())
+                            .put("fee", fee).put("extra", extra).toString()))
                     db.accounts().adjustBalance(account.id, signed)
                 }
             }.onSuccess { showLoanEditor = false }.onFailure { notice = it.message ?: "ثبت ناموفق بود." }
