@@ -353,7 +353,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
             Row { FilterChip(direction == "pay", { direction = "pay" }, label = { Text("پرداختنی") }); Spacer(Modifier.width(8.dp)); FilterChip(direction == "receive", { direction = "receive" }, label = { Text("دریافتنی") }) }
             OutlinedTextField(title, { title = it }, label = { Text("عنوان") }, singleLine = true)
             OutlinedTextField(person, { person = it }, label = { Text("طرف حساب") }, singleLine = true)
-            OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            AmountField(value = amount, onValueChange = { amount = it }, label = "مبلغ", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
             OutlinedTextField(currency, { currency = it.uppercase().take(8) }, label = { Text("واحد پول") }, singleLine = true)
             OutlinedTextField(due, { due = it.take(10) }, label = { Text("سررسید (سال-ماه-روز شمسی)") }, singleLine = true)
             if (kind == "installment" && initial == null) OutlinedTextField(count, { count = it.filter(Char::isDigit).take(3) }, label = { Text("تعداد اقساط") }, singleLine = true)
@@ -434,7 +434,7 @@ private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDism
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (kind == "lend") "ثبت طلب" else "ثبت بدهی") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             OutlinedTextField(person, { person = it }, label = { Text("طرف حساب") }, singleLine = true)
-            OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            AmountField(value = amount, onValueChange = { amount = it }, label = "مبلغ", currency = accounts.firstOrNull { it.id == accountId }?.currencyCode ?: "ریال")
             Box {
                 OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(accounts.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب") }
                 DropdownMenu(expanded, { expanded = false }) { accounts.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { accountId = a.id; expanded = false }) } }
@@ -480,8 +480,7 @@ private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEnti
     var expanded by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("افزودن مبلغ به پرونده") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ جدید") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            AmountField(value = amount, onValueChange = { amount = it }, label = "مبلغ جدید", currency = loan.currencyCode)
             Box {
                 OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(matching.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب")
@@ -514,7 +513,7 @@ private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, accounts: Li
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (loan.kind == "lend") "دریافت از طرف حساب" else "بازپرداخت بدهی") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("مانده: " + formatAmount(remaining))
-            OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ پرداخت") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            AmountField(value = amount, onValueChange = { amount = it }, label = "مبلغ پرداخت", currency = loan.currencyCode)
             Box {
                 OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(matching.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب") }
                 DropdownMenu(expanded, { expanded = false }) { matching.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { accountId = a.id; expanded = false }) } }
