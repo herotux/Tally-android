@@ -294,10 +294,8 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                 }
                 Text("محدوده مبلغ", style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(minAmountFilter, { minAmountFilter = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f),
-                        singleLine = true, label = { Text("از") })
-                    OutlinedTextField(maxAmountFilter, { maxAmountFilter = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f),
-                        singleLine = true, label = { Text("تا") })
+                    AmountField(minAmountFilter, { minAmountFilter = it }, "از", modifier = Modifier.weight(1f))
+                    AmountField(maxAmountFilter, { maxAmountFilter = it }, "تا", modifier = Modifier.weight(1f))
                 }
                 if (typeFilter == TransactionFilter.INCOME || typeFilter == TransactionFilter.EXPENSE || typeFilter == TransactionFilter.ALL) {
                     Text("دسته‌بندی", style = MaterialTheme.typography.titleSmall)
