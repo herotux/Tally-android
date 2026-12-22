@@ -438,17 +438,18 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         }
     }
     drawLoan?.let { loan ->
-        LoanDrawDialog(loan, accounts, onDismiss = { drawLoan = null }) { amount, account, due, note ->
+        LoanDrawDialog(loan, accounts, onDismiss = { drawLoan = null }) { amount, account, due, note, fee, extra ->
             scope.launch {
                 runCatching {
                     db.withTransaction {
                         val current = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
                         require(account.currencyCode == current.currencyCode)
                         val entryId = UUID.randomUUID().toString()
-                        val signed = if (current.kind == "lend") -amount else amount
+                        val signed = if (current.kind == "lend") -(amount + fee) else amount - fee
                         val now = System.currentTimeMillis()
                         db.financialLoanEntries().upsert(FinancialLoanEntryEntity(entryId, current.id, "draw",
-                            amount, account.id, financeTodayDate(), due, note = note, createdAt = now))
+                            amount, account.id, financeTodayDate(), due, feeMinor = fee,
+                            extraMinor = if (current.kind == "lend") extra else 0L, note = note, createdAt = now))
                         db.transactions().upsert(TransactionEntity(entryId, account.id,
                             (if (current.kind == "lend") "قرض بیشتر به " else "دریافت قرض بیشتر از ") + current.person,
                             signed, now, if (signed > 0) "income" else "expense",
@@ -852,12 +853,14 @@ private fun FinanceDetailLine(label: String, value: String) {
 }
 @Composable
 private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEntity>, onDismiss: () -> Unit,
-    onSave: (Long, AccountEntity, String, String) -> Unit) {
+    onSave: (Long, AccountEntity, String, String, Long, Long) -> Unit) {
     var amount by remember { mutableStateOf("") }
     val matching = accounts.filter { it.currencyCode == loan.currencyCode }
     var accountId by remember { mutableStateOf(matching.firstOrNull()?.id.orEmpty()) }
     var due by remember { mutableStateOf(financeTodayDate()) }
     var note by remember { mutableStateOf("") }
+    var fee by remember { mutableStateOf("0") }
+    var extra by remember { mutableStateOf("0") }
     var expanded by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("افزودن مبلغ به پرونده") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -871,13 +874,19 @@ private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEnti
                 }
             }
             OutlinedTextField(due, { due = it.take(10) }, label = { Text("سررسید شمسی") }, singleLine = true)
+            AmountField(value = fee, onValueChange = { fee = it }, label = "کارمزد انتقال", currency = loan.currencyCode)
+            if (loan.kind == "lend") AmountField(value = extra, onValueChange = { extra = it }, label = "مبلغ اضافه مورد توافق", currency = loan.currencyCode)
             OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
         } },
         confirmButton = { TextButton(enabled = (amount.financeLatinDigits().toLongOrNull() ?: 0L) > 0L &&
+            (fee.financeLatinDigits().toLongOrNull()?.let { it >= 0L } == true) &&
+            (extra.financeLatinDigits().toLongOrNull()?.let { it >= 0L } == true) &&
             matching.any { it.id == accountId }, onClick = {
                 val a = matching.firstOrNull { it.id == accountId }
                 val n = amount.financeLatinDigits().toLongOrNull()
-                if (a != null && n != null && n > 0L) onSave(n, a, due.financeLatinDigits(), note)
+                val f = fee.financeLatinDigits().toLongOrNull() ?: 0L
+                val x = extra.financeLatinDigits().toLongOrNull() ?: 0L
+                if (a != null && n != null && n > 0L) onSave(n, a, due.financeLatinDigits(), note, f, x)
             }) { Text("ثبت مبلغ") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
