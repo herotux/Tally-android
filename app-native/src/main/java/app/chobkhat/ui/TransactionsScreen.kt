@@ -444,7 +444,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
 
     val editing = transactions.firstOrNull { it.id == editingId }
     editing?.let { tx ->
-        val transfer = transferInfo(tx, transactions)
+        val transfer = transferIndexes.infos[tx.id]
         TransactionEditSheet(
             item = tx, transferInfo = transfer, accounts = accounts.filter { !it.archived },
             counterparties = counterparties, onDismiss = { editingId = null },
