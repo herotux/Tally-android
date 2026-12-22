@@ -659,13 +659,12 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                             label = { Text("نام دارایی") }
                         )
                     }
-                    OutlinedTextField(
+                    AmountField(
                         value = financialAmount,
-                        onValueChange = { financialAmount = it.filter(Char::isDigit) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("مبلغ یا ارزش (ریال)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        onValueChange = { financialAmount = it },
+                        label = "مبلغ یا ارزش",
+                        currency = "ریال",
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
