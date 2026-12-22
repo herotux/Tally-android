@@ -81,7 +81,7 @@ object FinancialLoanCalculator {
 
         val next = dueRows.firstOrNull()
         val overdue = dueRows.asSequence()
-            .filter { it.second.isNotBlank() && it.second <= today }
+             .filter { it.second.isNotBlank() && it.second < today }
             .fold(0L) { acc, item -> safeAdd(acc, item.first.remainingMinor) }
 
         return FinancialLoanBalance(
