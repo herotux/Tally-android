@@ -759,7 +759,16 @@ private fun TransactionRow(tx: TransactionEntity, unit: String) {
 
 @Composable
 private fun WeeklyChart(transactions: List<TransactionEntity>) {
-    val dayData = (6 downTo 0).map { offset ->
+    val dayData = remember(transactions) {
+        val totalsByDay = mutableMapOf<Long, Long>()
+        transactions.asSequence().filter { it.isExpense() }.forEach { tx ->
+            val dayStart = Calendar.getInstance().apply {
+                timeInMillis = tx.occurredAtEpochMillis
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            totalsByDay[dayStart] = (totalsByDay[dayStart] ?: 0L) + abs(tx.amountMinor)
+        }
+        (6 downTo 0).map { offset ->
         val day = Calendar.getInstance().apply {
             add(Calendar.DAY_OF_YEAR, -offset)
             set(Calendar.HOUR_OF_DAY, 0)
@@ -778,10 +787,9 @@ private fun WeeklyChart(transactions: List<TransactionEntity>) {
             else -> "ج"
         }
         day.add(Calendar.DAY_OF_YEAR, 1)
-        val amount = transactions
-            .filter { it.isExpense() && it.occurredAtEpochMillis >= start && it.occurredAtEpochMillis < day.timeInMillis }
-            .sumOf { abs(it.amountMinor) }
+        val amount = totalsByDay[start] ?: 0L
         amount to label
+        }
     }
     val values = dayData.map { it.first }
     val maxAmount = max(1L, values.maxOrNull() ?: 0L)
