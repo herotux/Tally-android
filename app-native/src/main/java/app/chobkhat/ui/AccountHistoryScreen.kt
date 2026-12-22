@@ -43,11 +43,7 @@ fun AccountHistoryScreen(
 ) {
     val context = LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
-    val allTransactions by db.transactions().observeAll().collectAsState(initial = emptyList())
-    val entries = remember(allTransactions, account.id) {
-        allTransactions.filter { it.accountId == account.id }
-            .sortedByDescending { it.occurredAtEpochMillis }
-    }
+    val entries by db.transactions().observeForAccount(account.id).collectAsState(initial = emptyList())
     val persianDate = remember {
         android.icu.text.SimpleDateFormat("d MMMM yyyy", android.icu.util.ULocale("fa_IR@calendar=persian"))
     }
