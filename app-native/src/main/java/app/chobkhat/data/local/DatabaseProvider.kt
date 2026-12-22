@@ -165,6 +165,15 @@ object DatabaseProvider {
         }
     }
 
+    private val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_accountId ON transactions(accountId)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_occurredAtEpochMillis ON transactions(occurredAtEpochMillis)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_tally_operational_records_collectionName_dateValue ON tally_operational_records(collectionName, dateValue)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitments_kind_dueDate ON financial_commitments(kind, dueDate)")
+        }
+    }
+
     @Volatile
     private var instance: ChobKhatDatabase? = null
 
@@ -174,6 +183,6 @@ object DatabaseProvider {
                 context.applicationContext,
                 ChobKhatDatabase::class.java,
                 "chobkhat.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { instance = it }
         }
 }
