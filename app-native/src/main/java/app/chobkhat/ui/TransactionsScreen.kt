@@ -2,16 +2,21 @@ package app.chobkhat.ui
 
 import android.icu.text.SimpleDateFormat
 import android.icu.util.ULocale
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,16 +24,41 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.chobkhat.core.format.formatAmount
+import app.chobkhat.data.local.AccountEntity
+import app.chobkhat.data.local.CounterpartyEntity
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
-import java.util.Date
+import androidx.room.withTransaction
+import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.util.Date
+import java.util.UUID
 import kotlin.math.abs
 
 private enum class TransactionFilter(val label: String) {
-    ALL("همه"), INCOME("دریافت"), EXPENSE("پرداخت"), TRANSFER("جابجایی")
+    ALL("همه"), INCOME("دریافت"), EXPENSE("پرداخت"), TRANSFER("جابجایی"), ADJUSTMENT("اصلاح موجودی")
+}
+
+private fun TransactionEntity.isTransfer(): Boolean = kind.equals("transfer", true) || kind.contains("جابجایی")
+private fun TransactionEntity.isAdjustment(): Boolean = kind.equals("balance_adjustment", true) || kind.equals("adjust", true)
+private fun TransactionEntity.isIncome(): Boolean = amountMinor > 0 && !isTransfer() && !isAdjustment()
+private fun TransactionEntity.isExpense(): Boolean = amountMinor < 0 && !isTransfer() && !isAdjustment()
+
+private fun transactionMeta(item: TransactionEntity): JSONObject =
+    runCatching { JSONObject(item.payloadJson) }.getOrDefault(JSONObject())
+
+private fun findTransferPair(item: TransactionEntity, all: List<TransactionEntity>): TransactionEntity? {
+    if (!item.isTransfer()) return null
+    val group = transactionMeta(item).optString("transferGroupId")
+    val matches = all.filter { other ->
+        if (other.id == item.id || !other.isTransfer() || other.amountMinor != -item.amountMinor) return@filter false
+        if (group.isNotBlank()) transactionMeta(other).optString("transferGroupId") == group
+        else other.title == item.title && other.occurredAtEpochMillis == item.occurredAtEpochMillis
+    }
+    return matches.singleOrNull()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,39 +66,65 @@ private enum class TransactionFilter(val label: String) {
 fun TransactionsScreen(modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
+    val scope = rememberCoroutineScope()
     val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
-    val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
+    val accounts by db.accounts().observeAll().collectAsState(initial = emptyList())
     val counterparties by db.counterparties().observeAll().collectAsState(initial = emptyList())
-    var filter by rememberSaveable { mutableStateOf(TransactionFilter.ALL) }
+
+    var typeFilter by rememberSaveable { mutableStateOf(TransactionFilter.ALL) }
+    var accountFilter by rememberSaveable { mutableStateOf("") }
+    var categoryFilter by rememberSaveable { mutableStateOf("") }
+    var personFilter by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var selectedPeriod by rememberSaveable { mutableStateOf<HomePeriod?>(null) }
     var periodAnchor by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     var rangeStart by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     var rangeEnd by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     var showPeriodDialog by rememberSaveable { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+
     val selectedRange = selectedPeriod?.let { homeDateRange(it, periodAnchor, rangeStart, rangeEnd) }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val counterpartyNames = remember(counterparties) { counterparties.associate { it.id to it.name } }
-    val visible = remember(transactions, accountNames, counterpartyNames, filter, query, selectedRange) {
+    val categories = remember(transactions) {
+        transactions.map { transactionMeta(it).optString("category") }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+    val visible = remember(transactions, accountNames, counterpartyNames, typeFilter, accountFilter, categoryFilter, personFilter, query, selectedRange) {
         transactions.filter { tx ->
-            val matchesPeriod = selectedRange == null || (tx.occurredAtEpochMillis >= selectedRange.start && tx.occurredAtEpochMillis < selectedRange.end)
-            val kind = tx.kind.lowercase()
-            val matchesType = when (filter) {
+            val meta = transactionMeta(tx)
+            val matchesPeriod = selectedRange == null ||
+                (tx.occurredAtEpochMillis >= selectedRange.start && tx.occurredAtEpochMillis < selectedRange.end)
+            val matchesType = when (typeFilter) {
                 TransactionFilter.ALL -> true
                 TransactionFilter.INCOME -> tx.isIncome()
                 TransactionFilter.EXPENSE -> tx.isExpense()
-                TransactionFilter.TRANSFER -> kind.contains("transfer") || kind.contains("جابجایی")
+                TransactionFilter.TRANSFER -> tx.isTransfer()
+                TransactionFilter.ADJUSTMENT -> tx.isAdjustment()
             }
-            val metadata = runCatching { JSONObject(tx.payloadJson) }.getOrNull()
-            val counterpartyName = counterpartyNames[metadata?.optString("counterpartyId").orEmpty()].orEmpty()
-            val text = listOf(tx.title, tx.kind, tx.categoryLabel(), tx.amountMinor.toString(), formatAmount(tx.amountMinor), accountNames[tx.accountId].orEmpty(), counterpartyName, tx.payloadJson).joinToString(" ")
-            matchesPeriod && matchesType && (query.isBlank() || text.contains(query.trim(), ignoreCase = true))
-        }
+            val category = meta.optString("category")
+            val person = meta.optString("counterpartyId")
+            val haystack = listOf(tx.title, tx.kind, category, tx.amountMinor.toString(),
+                formatAmount(abs(tx.amountMinor)), accountNames[tx.accountId].orEmpty(),
+                counterpartyNames[person].orEmpty(), meta.optString("description"),
+                meta.optString("hashtags")).joinToString(" ")
+            matchesPeriod && matchesType &&
+                (accountFilter.isBlank() || tx.accountId == accountFilter) &&
+                (categoryFilter.isBlank() || category == categoryFilter) &&
+                (personFilter.isBlank() || person == personFilter) &&
+                (query.isBlank() || haystack.contains(query.trim(), ignoreCase = true))
+        }.sortedByDescending { it.occurredAtEpochMillis }
     }
+    val activeFilterCount = listOf(accountFilter, categoryFilter, personFilter).count { it.isNotBlank() } +
+        if (typeFilter != TransactionFilter.ALL) 1 else 0
+    val persianDate = remember { SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")) }
+
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Text("تراکنش‌ها", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("${transactions.size} تراکنش ثبت‌شده", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${visible.size} مورد از ${transactions.size} تراکنش",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = query, onValueChange = { query = it },
@@ -76,86 +132,103 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
             placeholder = { Text("جست‌وجو در تراکنش‌ها") },
             shape = RoundedCornerShape(14.dp)
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(9.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(modifier = Modifier.weight(1f).clickable { showPeriodDialog = true }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Text(selectedRange?.label ?: "همه زمان‌ها  ▾", modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
+            Surface(
+                modifier = Modifier.weight(1f).clickable { showPeriodDialog = true },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selectedPeriod == null) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(selectedRange?.label ?: "همه زمان‌ها", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    Text("⌄", style = MaterialTheme.typography.titleMedium)
+                }
             }
-            if (selectedPeriod != null) TextButton(onClick = { selectedPeriod = null }) { Text("پاک کردن") }
+            FilledTonalButton(onClick = { showFilters = true }) {
+                Icon(Icons.Outlined.FilterList, contentDescription = null)
+                Spacer(Modifier.width(5.dp))
+                Text(if (activeFilterCount == 0) "فیلترها" else "فیلترها ($activeFilterCount)")
+            }
+            if (selectedPeriod != null) IconButton(onClick = { selectedPeriod = null }) {
+                Text("×", style = MaterialTheme.typography.titleLarge)
+            }
         }
         if (showPeriodDialog) {
-            HomePeriodDialog(period = selectedPeriod ?: HomePeriod.MONTH, anchor = selectedRange?.start ?: periodAnchor,
+            HomePeriodDialog(
+                period = selectedPeriod ?: HomePeriod.MONTH,
+                anchor = selectedRange?.start ?: periodAnchor,
                 rangeStart = if (selectedPeriod == HomePeriod.RANGE) rangeStart else periodAnchor,
                 rangeEnd = if (selectedPeriod == HomePeriod.RANGE) rangeEnd else periodAnchor,
                 onDismiss = { showPeriodDialog = false },
-                onApply = { newPeriod, anchor, start, end -> selectedPeriod = newPeriod; periodAnchor = anchor; rangeStart = start; rangeEnd = end; showPeriodDialog = false })
+                onApply = { newPeriod, anchor, start, end ->
+                    selectedPeriod = newPeriod; periodAnchor = anchor
+                    rangeStart = start; rangeEnd = end; showPeriodDialog = false
+                }
+            )
         }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            TransactionFilter.values().forEachIndexed { index, item ->
-                SegmentedButton(
-                    selected = filter == item,
-                    onClick = { filter = item },
-                    shape = SegmentedButtonDefaults.itemShape(index, TransactionFilter.values().size)
-                ) { Text(item.label, style = MaterialTheme.typography.labelSmall) }
+        if (activeFilterCount > 0) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (typeFilter != TransactionFilter.ALL) FilterChip(true, { typeFilter = TransactionFilter.ALL }, label = { Text(typeFilter.label + " ×") })
+                accountNames[accountFilter]?.let { name -> FilterChip(true, { accountFilter = "" }, label = { Text("$name ×") }) }
+                if (categoryFilter.isNotBlank()) FilterChip(true, { categoryFilter = "" }, label = { Text("$categoryFilter ×") })
+                counterpartyNames[personFilter]?.let { name -> FilterChip(true, { personFilter = "" }, label = { Text("$name ×") }) }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         if (visible.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(if (transactions.isEmpty()) "هنوز تراکنشی ثبت نشده است." else "تراکنشی با این مشخصات پیدا نشد.",
+                Text(if (transactions.isEmpty()) "هنوز تراکنشی ثبت نشده است." else "تراکنشی با این فیلترها پیدا نشد.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                 items(visible, key = { it.id }) { tx ->
-                    val income = tx.isIncome()
-                    val adjustment = tx.kind.equals("balance_adjustment", true) || tx.kind.equals("adjust", true)
-                    val transfer = tx.kind.equals("transfer", true) || tx.kind.contains("جابجایی")
+                    val meta = remember(tx.payloadJson) { transactionMeta(tx) }
+                    val counterparty = counterpartyNames[meta.optString("counterpartyId")]
+                    val pair = remember(tx.id, transactions) { findTransferPair(tx, transactions) }
                     val color = when {
-                        income -> MaterialTheme.colorScheme.primary
+                        tx.isIncome() -> MaterialTheme.colorScheme.primary
                         tx.isExpense() -> MaterialTheme.colorScheme.error
-                        adjustment -> MaterialTheme.colorScheme.secondary
+                        tx.isAdjustment() -> MaterialTheme.colorScheme.secondary
                         else -> MaterialTheme.colorScheme.tertiary
                     }
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(15.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        modifier = Modifier.fillMaxWidth().clickable { selectedId = tx.id },
+                        shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Surface(Modifier.size(42.dp), shape = RoundedCornerShape(12.dp), color = color.copy(alpha = .12f)) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(when { adjustment -> Icons.Outlined.AccountBalanceWallet; transfer -> Icons.Outlined.SwapHoriz; income -> Icons.Outlined.ArrowDownward; else -> Icons.Outlined.ArrowUpward },
-                                        contentDescription = null, tint = color)
+                                    Icon(when {
+                                        tx.isTransfer() -> Icons.Outlined.SwapHoriz
+                                        tx.isIncome() -> Icons.Outlined.ArrowDownward
+                                        tx.isExpense() -> Icons.Outlined.ArrowUpward
+                                        else -> Icons.Outlined.AccountBalanceWallet
+                                    }, contentDescription = null, tint = color)
                                 }
                             }
                             Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(tx.title.ifBlank { when { adjustment -> "اصلاح موجودی"; transfer -> "جابجایی"; else -> "بدون عنوان" } }, fontWeight = FontWeight.SemiBold)
-                                val metadata = remember(tx.payloadJson) { runCatching { JSONObject(tx.payloadJson) }.getOrNull() }
-                                val counterpartyName = counterpartyNames[metadata?.optString("counterpartyId").orEmpty()]
-                                if (!counterpartyName.isNullOrBlank()) {
-                                    Text("طرف‌حساب: $counterpartyName", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                                }
-                                val tags = remember(tx.payloadJson) {
-                                    val array = metadata?.optJSONArray("hashtags")
-                                    (0 until (array?.length() ?: 0)).mapNotNull { index -> array?.optString(index)?.takeIf { it.isNotBlank() } }
-                                }
-                                if (tags.isNotEmpty()) {
-                                    Text(tags.joinToString("  "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
-                                }
+                                Text(tx.title.ifBlank { if (tx.isTransfer()) "جابجایی" else "تراکنش بدون عنوان" },
+                                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (!counterparty.isNullOrBlank()) Text("طرف‌حساب: $counterparty",
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    "${accountNames[tx.accountId] ?: "حساب حذف‌شده"}  •  ${tx.categoryLabel()}  •  " +
-                                        SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(tx.occurredAtEpochMillis)),
-                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    listOf(accountNames[tx.accountId] ?: "حساب حذف‌شده",
+                                        meta.optString("category").takeIf { it.isNotBlank() } ?: transactionKindLabel(tx),
+                                        persianDate.format(Date(tx.occurredAtEpochMillis))).joinToString("  •  "),
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text((if (income) "+ " else if (tx.isExpense()) "− " else "") + formatAmount(abs(tx.amountMinor)),
-                                    color = color, fontWeight = FontWeight.Bold)
-                                Text(when { income -> "دریافت"; tx.isExpense() -> "پرداخت"; adjustment -> "اصلاح موجودی"; else -> "جابجایی" },
-                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text((if (tx.amountMinor > 0) "+ " else "− ") + formatAmount(abs(tx.amountMinor)),
+                                    color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Text(transactionKindLabel(tx), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (tx.isTransfer() && pair == null) Text("ناقص", color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -163,13 +236,246 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
             }
         }
     }
+
+    if (showFilters) {
+        ModalBottomSheet(onDismissRequest = { showFilters = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("فیلتر تراکنش‌ها", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("نوع تراکنش", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    TransactionFilter.values().forEach { item -> FilterChip(typeFilter == item, { typeFilter = item }, label = { Text(item.label) }) }
+                }
+                Text("حساب", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FilterChip(accountFilter.isBlank(), { accountFilter = "" }, label = { Text("همه حساب‌ها") })
+                    accounts.forEach { account -> FilterChip(accountFilter == account.id, { accountFilter = account.id }, label = { Text(account.name) }) }
+                }
+                if (typeFilter == TransactionFilter.INCOME || typeFilter == TransactionFilter.EXPENSE || typeFilter == TransactionFilter.ALL) {
+                    Text("دسته‌بندی", style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        FilterChip(categoryFilter.isBlank(), { categoryFilter = "" }, label = { Text("همه دسته‌ها") })
+                        categories.forEach { category -> FilterChip(categoryFilter == category, { categoryFilter = category }, label = { Text(category) }) }
+                    }
+                    Text("طرف‌حساب", style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        FilterChip(personFilter.isBlank(), { personFilter = "" }, label = { Text("همه اشخاص") })
+                        counterparties.forEach { person -> FilterChip(personFilter == person.id, { personFilter = person.id }, label = { Text(person.name) }) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { typeFilter = TransactionFilter.ALL; accountFilter = ""; categoryFilter = ""; personFilter = ""; query = "" }) {
+                        Text("پاک‌کردن همه")
+                    }
+                    Button(onClick = { showFilters = false }) { Text("نمایش ${visible.size} تراکنش") }
+                }
+            }
+        }
+    }
+
+    val selected = transactions.firstOrNull { it.id == selectedId }
+    selected?.let { tx ->
+        val pair = findTransferPair(tx, transactions)
+        val meta = transactionMeta(tx)
+        val linked = meta.has("loanId") || meta.has("commitmentId")
+        TransactionDetailSheet(
+            item = tx, accountName = accountNames[tx.accountId] ?: "حساب حذف‌شده",
+            personName = counterpartyNames[meta.optString("counterpartyId")].orEmpty(),
+            transferPair = pair, linked = linked,
+            onDismiss = { selectedId = null },
+            onEdit = {
+                if (!linked && (!tx.isTransfer() || pair != null) && !tx.isAdjustment()) {
+                    editingId = tx.id; selectedId = null
+                } else notice = "این نوع تراکنش باید از صفحه مربوط به خودش ویرایش شود."
+            },
+            onDelete = {
+                if (linked || (tx.isTransfer() && pair == null)) {
+                    notice = "برای جلوگیری از به‌هم‌خوردن مانده حساب، این تراکنش از اینجا حذف نمی‌شود."
+                } else scope.launch {
+                    runCatching {
+                        db.withTransaction {
+                            db.transactions().delete(tx.id)
+                            db.accounts().adjustBalance(tx.accountId, -tx.amountMinor)
+                            if (pair != null) {
+                                db.transactions().delete(pair.id)
+                                db.accounts().adjustBalance(pair.accountId, -pair.amountMinor)
+                            }
+                        }
+                    }.onFailure { notice = it.message ?: "حذف تراکنش انجام نشد." }
+                }
+                selectedId = null
+            }
+        )
+    }
+
+    val editing = transactions.firstOrNull { it.id == editingId }
+    editing?.let { tx ->
+        val pair = findTransferPair(tx, transactions)
+        TransactionEditSheet(
+            item = tx, transferPair = pair, accounts = accounts.filter { !it.archived },
+            counterparties = counterparties, onDismiss = { editingId = null },
+            onSave = { title, amount, accountId, destinationId, dateMillis, category, description, personId ->
+                scope.launch {
+                    runCatching {
+                        db.withTransaction {
+                            val current = transactions.firstOrNull { it.id == tx.id } ?: error("تراکنش پیدا نشد.")
+                            if (current.isTransfer()) {
+                                val other = pair ?: error("تراکنش جفت‌شده پیدا نشد.")
+                                val sourceOld = listOf(current, other).first { it.amountMinor < 0 }
+                                val destinationOld = listOf(current, other).first { it.amountMinor > 0 }
+                                val targetTo = destinationId ?: error("حساب مقصد را انتخاب کن.")
+                                require(accountId != targetTo)
+                                db.accounts().adjustBalance(sourceOld.accountId, -sourceOld.amountMinor)
+                                db.accounts().adjustBalance(destinationOld.accountId, -destinationOld.amountMinor)
+                                val group = transactionMeta(sourceOld).optString("transferGroupId").ifBlank { UUID.randomUUID().toString() }
+                                val sourceMeta = transactionMeta(sourceOld).put("transferGroupId", group).put("category", "جابجایی").put("description", description)
+                                val destMeta = transactionMeta(destinationOld).put("transferGroupId", group).put("category", "جابجایی")
+                                db.transactions().upsert(sourceOld.copy(accountId = accountId, title = title, amountMinor = -amount,
+                                    occurredAtEpochMillis = dateMillis, payloadJson = sourceMeta.toString()))
+                                db.transactions().upsert(destinationOld.copy(accountId = targetTo, title = title, amountMinor = amount,
+                                    occurredAtEpochMillis = dateMillis, payloadJson = destMeta.toString()))
+                                db.accounts().adjustBalance(accountId, -amount)
+                                db.accounts().adjustBalance(targetTo, amount)
+                            } else {
+                                val signed = if (current.amountMinor >= 0) amount else -amount
+                                val meta = transactionMeta(current).put("category", category).put("description", description)
+                                    .put("counterpartyId", personId.orEmpty())
+                                db.accounts().adjustBalance(current.accountId, -current.amountMinor)
+                                db.accounts().adjustBalance(accountId, signed)
+                                db.transactions().upsert(current.copy(accountId = accountId, title = title, amountMinor = signed,
+                                    occurredAtEpochMillis = dateMillis, payloadJson = meta.toString()))
+                            }
+                        }
+                    }.onSuccess { editingId = null }.onFailure { notice = it.message ?: "ویرایش تراکنش انجام نشد." }
+                }
+            }
+        )
+    }
+    notice?.let { message ->
+        AlertDialog(onDismissRequest = { notice = null }, title = { Text("پیام") }, text = { Text(message) },
+            confirmButton = { TextButton(onClick = { notice = null }) { Text("باشه") } })
+    }
 }
 
-private fun TransactionEntity.isIncome(): Boolean {
-    val value = kind.lowercase()
-    return value == "income" || value.contains("درآمد") || value.contains("دریافت")
+private fun transactionKindLabel(tx: TransactionEntity): String = when {
+    tx.isTransfer() -> "جابجایی"
+    tx.isAdjustment() -> "اصلاح موجودی"
+    tx.amountMinor >= 0 -> "دریافت"
+    else -> "پرداخت"
 }
-private fun TransactionEntity.isExpense(): Boolean {
-    val value = kind.lowercase()
-    return value == "expense" || value.contains("هزینه") || value.contains("پرداخت")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TransactionDetailSheet(
+    item: TransactionEntity, accountName: String, personName: String,
+    transferPair: TransactionEntity?, linked: Boolean,
+    onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(item.title.ifBlank { transactionKindLabel(item) }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text((if (item.amountMinor >= 0) "+ " else "− ") + formatAmount(abs(item.amountMinor)),
+                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                color = if (item.amountMinor >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+            DetailLine("نوع", transactionKindLabel(item))
+            DetailLine("حساب", accountName)
+            DetailLine("تاریخ", SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(item.occurredAtEpochMillis)))
+            transactionMeta(item).optString("category").takeIf { it.isNotBlank() }?.let { DetailLine("دسته‌بندی", it) }
+            if (personName.isNotBlank()) DetailLine("طرف‌حساب", personName)
+            transactionMeta(item).optString("description").takeIf { it.isNotBlank() }?.let { DetailLine("توضیحات", it) }
+            if (item.isTransfer() && transferPair != null) DetailLine("حساب دیگر", "ردیف جفت جابجایی · " + formatAmount(abs(transferPair.amountMinor)))
+            if (linked) Text("این تراکنش به پرونده مالی متصل است؛ تغییرات آن باید از صفحه همان پرونده انجام شود.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onDelete, enabled = !linked && (!item.isTransfer() || transferPair != null), modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.Delete, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("حذف")
+                }
+                Button(onClick = onEdit, enabled = !linked && !item.isAdjustment() && (!item.isTransfer() || transferPair != null), modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.Edit, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("ویرایش")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TransactionEditSheet(
+    item: TransactionEntity, transferPair: TransactionEntity?, accounts: List<AccountEntity>,
+    counterparties: List<CounterpartyEntity>, onDismiss: () -> Unit,
+    onSave: (String, Long, String, String?, Long, String, String, String?) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val db = remember(context) { DatabaseProvider.get(context) }
+    val isTransfer = item.isTransfer()
+    val sourceOld = if (isTransfer && transferPair != null) listOf(item, transferPair).first { it.amountMinor < 0 } else item
+    val destinationOld = if (isTransfer && transferPair != null) listOf(item, transferPair).first { it.amountMinor > 0 } else null
+    var title by remember(item.id) { mutableStateOf(item.title) }
+    var amount by remember(item.id) { mutableStateOf(abs(item.amountMinor).toString()) }
+    var accountId by remember(item.id, transferPair?.id) { mutableStateOf(sourceOld.accountId) }
+    var destinationId by remember(item.id, transferPair?.id) { mutableStateOf(destinationOld?.accountId.orEmpty()) }
+    var dateMillis by remember(item.id) { mutableLongStateOf(item.occurredAtEpochMillis) }
+    var category by remember(item.id) { mutableStateOf(transactionMeta(item).optString("category")) }
+    var description by remember(item.id) { mutableStateOf(transactionMeta(item).optString("description")) }
+    var personId by remember(item.id) { mutableStateOf(transactionMeta(item).optString("counterpartyId").takeIf { it.isNotBlank() }) }
+    var showDate by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val dateLabel = SimpleDateFormat("EEEE d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(dateMillis))
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Text("ویرایش تراکنش", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان") }, singleLine = true)
+            AmountField(amount, { amount = it }, "مبلغ", currency = accounts.firstOrNull { it.id == accountId }?.currencyCode ?: "ریال")
+            TransactionAccountPicker("حساب مبدأ", accountId, accounts, onPick = { accountId = it })
+            if (isTransfer) TransactionAccountPicker("حساب مقصد", destinationId, accounts.filter { it.id != accountId }, onPick = { destinationId = it })
+            Surface(Modifier.fillMaxWidth().clickable { showDate = true }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Text(dateLabel + "  ·  تغییر تاریخ", Modifier.padding(14.dp))
+            }
+            if (!isTransfer) {
+                if (category.isNotBlank()) OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(), label = { Text("دسته‌بندی") }, singleLine = true)
+                OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, singleLine = true)
+                CounterpartyPicker(database = db, selectedId = personId, onSelected = { personId = it?.id }, label = "طرف‌حساب")
+            }
+            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            Button(onClick = {
+                val n = amount.toLongOrNull()
+                when {
+                    title.isBlank() -> error = "عنوان را وارد کن."
+                    n == null || n <= 0L -> error = "مبلغ معتبر وارد کن."
+                    accountId.isBlank() -> error = "حساب را انتخاب کن."
+                    isTransfer && (destinationId.isBlank() || destinationId == accountId) -> error = "حساب مقصد باید متفاوت باشد."
+                    else -> onSave(title.trim(), n, accountId, if (isTransfer) destinationId else null, dateMillis, category, description.trim(), personId)
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره تغییرات") }
+        }
+    }
+    if (showDate) HomePeriodDialog(HomePeriod.DAY, dateMillis, dateMillis, dateMillis,
+        onDismiss = { showDate = false },
+        onApply = { _, _, start, _ -> dateMillis = start; showDate = false })
+}
+
+@Composable
+private fun TransactionAccountPicker(title: String, selectedId: String, accounts: List<AccountEntity>, onPick: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(accounts.firstOrNull { it.id == selectedId }?.name ?: "انتخاب حساب")
+            }
+            DropdownMenu(expanded, { expanded = false }) {
+                accounts.forEach { account -> DropdownMenuItem(text = { Text(account.name) }, onClick = { onPick(account.id); expanded = false }) }
+            }
+        }
+    }
 }
