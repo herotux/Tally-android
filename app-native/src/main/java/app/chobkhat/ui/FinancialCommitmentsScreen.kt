@@ -228,7 +228,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         activityDates.any { it >= selectedRange.start && it < selectedRange.end } ||
                         (financeDateMillis(loan.dateValue)?.let { it >= selectedRange.start && it < selectedRange.end } == true)
                     (loanKindFilter == "all" || loan.kind == loanKindFilter) &&
-                        (loanStatusFilter == "all" || loan.status == loanStatusFilter) &&
+                        (loanStatusFilter == "all" ||
+                            (loanStatusFilter == "overdue" && (loanBalancesById[loan.id]?.overdueAmountMinor ?: 0L) > 0L) ||
+                            (loanStatusFilter != "overdue" && loan.status == loanStatusFilter)) &&
                         (normalizedLoanQuery.isBlank() || loan.person.contains(normalizedLoanQuery, true) || loan.note.contains(normalizedLoanQuery, true)) &&
                         periodMatches
                 }
@@ -245,6 +247,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 FilterChip(loanKindFilter == "borrow", { loanKindFilter = "borrow" }, label = { Text("بدهی‌ها") })
                 FilterChip(loanStatusFilter == "all", { loanStatusFilter = "all" }, label = { Text("همه وضعیت‌ها") })
                 FilterChip(loanStatusFilter == "open", { loanStatusFilter = "open" }, label = { Text("باز") })
+                FilterChip(loanStatusFilter == "overdue", { loanStatusFilter = "overdue" }, label = { Text("معوق") })
                 FilterChip(loanStatusFilter == "cleared", { loanStatusFilter = "cleared" }, label = { Text("تسویه‌شده") })
                 FilterChip(loanStatusFilter == "writeoff", { loanStatusFilter = "writeoff" }, label = { Text("بخشوده‌شده") })
             }
@@ -275,7 +278,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             if (filteredLoans.isEmpty()) FinanceEmpty("بدهی یا طلبی با این فیلترها پیدا نشد.")
             else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(filteredLoans, key = { it.id }) { loan ->
-                    LoanCard(loan, loanLeft(loan.id), loanEntries.count { it.loanId == loan.id }) { selectedLoan = loan }
+                    LoanCard(loan, loanLeft(loan.id), loanEntries.count { it.loanId == loan.id },
+                        (loanBalancesById[loan.id]?.overdueAmountMinor ?: 0L) > 0L) { selectedLoan = loan }
                 }
             }
         }
@@ -693,7 +697,7 @@ private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, onCli
     }
 }
 @Composable
-private fun LoanCard(loan: FinancialLoanEntity, remaining: Long, count: Int, onClick: () -> Unit) {
+private fun LoanCard(loan: FinancialLoanEntity, remaining: Long, count: Int, overdue: Boolean, onClick: () -> Unit) {
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp),
         color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -709,6 +713,7 @@ private fun LoanCard(loan: FinancialLoanEntity, remaining: Long, count: Int, onC
                 Text(when {
                     loan.status == "writeoff" -> "بخشوده‌شده"
                     loan.status == "cleared" || remaining == 0L -> "تسویه‌شده"
+                    overdue -> "معوق"
                     else -> "مانده"
                 }, style = MaterialTheme.typography.labelSmall)
             }
