@@ -781,6 +781,10 @@ private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDism
 private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEntryEntity>, remaining: Long,
     onDismiss: () -> Unit, onPayment: () -> Unit, onAddDraw: () -> Unit, onWriteOff: () -> Unit,
     onEdit: () -> Unit, onDelete: () -> Unit) {
+    val balance = remember(entries) { FinancialLoanCalculator.calculate(entries, financeTodayDate()) }
+    val progress = if (balance.totalOwedMinor > 0L)
+        ((balance.totalPaidMinor.toDouble() / balance.totalOwedMinor.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+    else 100
     var confirmDelete by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
@@ -792,14 +796,41 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
             FinanceDetailLine("نوع پرونده", if (loan.kind == "lend") "طلب" else "بدهی")
             FinanceDetailLine("تاریخ ایجاد", financeDateLabel(loan.dateValue))
             FinanceDetailLine("وضعیت", when (loan.status) { "writeoff" -> "بخشوده‌شده"; "cleared" -> "تسویه‌شده"; else -> "باز" })
+            FinanceDetailLine("مجموع مبلغ تعهدشده", formatAmount(balance.totalOwedMinor))
+            FinanceDetailLine("مجموع پرداخت‌شده", formatAmount(balance.totalPaidMinor))
+            FinanceDetailLine("مانده سررسیدگذشته", formatAmount(balance.overdueAmountMinor))
+            FinanceDetailLine("سررسید بعدی", balance.nextDueDate?.let(::financeDateLabel) ?: "سررسید مشخص نشده")
+            LinearProgressIndicator(progress = progress / 100f, modifier = Modifier.fillMaxWidth())
+            Text("تسویه‌شده: $progress٪", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("گردش پرونده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            entries.sortedBy { financeDateMillis(it.dateValue) ?: Long.MAX_VALUE }.forEach { entry ->
+            balance.draws.forEach { drawBalance ->
+                val entry = drawBalance.draw
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("افزایش مبلغ", fontWeight = FontWeight.Medium)
+                                Text(financeDateLabel(entry.dateValue), style = MaterialTheme.typography.labelSmall)
+                            }
+                            Text(formatAmount(entry.amountMinor), fontWeight = FontWeight.Bold)
+                        }
+                        if (entry.feeMinor > 0L) FinanceDetailLine("کارمزد", formatAmount(entry.feeMinor))
+                        if (entry.extraMinor > 0L) FinanceDetailLine("مبلغ اضافه", formatAmount(entry.extraMinor))
+                        FinanceDetailLine("مانده این بخش", formatAmount(drawBalance.remainingMinor))
+                        FinanceDetailLine("سررسید", entry.dueDate.ifBlank { "یادآوری ماهانه" })
+                    }
+                }
+            }
+            entries.filter { it.entryKind != "draw" }.sortedBy { financeDateMillis(it.dateValue) ?: Long.MAX_VALUE }.forEach { entry ->
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (entry.entryKind == "draw") "مبلغ اولیه / افزایش" else "پرداخت", fontWeight = FontWeight.Medium)
+                            Text("پرداخت", fontWeight = FontWeight.Medium)
                             Text(financeDateLabel(entry.dateValue), style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (entry.feeMinor > 0L) Text("کارمزد: " + formatAmount(entry.feeMinor), style = MaterialTheme.typography.labelSmall)
+                            if (entry.extraMinor > 0L) Text("اضافه: " + formatAmount(entry.extraMinor), style = MaterialTheme.typography.labelSmall)
                         }
                         Text(formatAmount(entry.amountMinor), fontWeight = FontWeight.Bold)
                     }
