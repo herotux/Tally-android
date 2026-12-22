@@ -420,18 +420,18 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 showNewAccount = true
             }) { Text("حساب جدید") }
         }
-        val netWorthAccounts = accounts.filter { !it.archived && it.currencyCode.equals("IRR", true) }.sumOf { it.balanceMinor }
-        val netWorthLoans = loanRecords.filter { !it.status.equals("closed", true) && !it.status.equals("paid", true) }
-        val netWorthReceivables = netWorthLoans.filter {
-            it.kind.equals("lend", true) || it.kind.equals("receivable", true) || it.direction.equals("to_me", true)
-        }.sumOf { it.amount ?: 0L }
-        val netWorthPayables = netWorthLoans.filter {
-            it.kind.equals("borrow", true) || it.kind.equals("payable", true) || it.direction.equals("from_me", true)
-        }.sumOf { it.amount ?: 0L }
-        val netWorthOtherAssets = assetRecords.filter {
-            !it.status.equals("archived", true)
-        }.sumOf { it.amount ?: 0L }
-        val netWorth = netWorthAccounts + netWorthReceivables + netWorthOtherAssets - netWorthPayables
+        val netWorth = remember(accounts, loanRecords, assetRecords) {
+            val accountValue = accounts.asSequence().filter { !it.archived && it.currencyCode.equals("IRR", true) }.sumOf { it.balanceMinor }
+            val activeLoans = loanRecords.filter { !it.status.equals("closed", true) && !it.status.equals("paid", true) }
+            val receivables = activeLoans.asSequence().filter {
+                it.kind.equals("lend", true) || it.kind.equals("receivable", true) || it.direction.equals("to_me", true)
+            }.sumOf { it.amount ?: 0L }
+            val payables = activeLoans.asSequence().filter {
+                it.kind.equals("borrow", true) || it.kind.equals("payable", true) || it.direction.equals("from_me", true)
+            }.sumOf { it.amount ?: 0L }
+            val otherAssets = assetRecords.asSequence().filter { !it.status.equals("archived", true) }.sumOf { it.amount ?: 0L }
+            accountValue + receivables + otherAssets - payables
+        }
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -562,16 +562,16 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
-        val receivables = loanRecords.filter {
+        val receivables = remember(loanRecords) { loanRecords.filter {
             it.kind.equals("lend", true) ||
                 it.kind.equals("receivable", true) ||
                 it.direction.equals("to_me", true)
-        }
-        val payables = loanRecords.filter {
+        } }
+        val payables = remember(loanRecords) { loanRecords.filter {
             it.kind.equals("borrow", true) ||
                 it.kind.equals("payable", true) ||
                 it.direction.equals("from_me", true)
-        }
+        } }
         val assets = assetRecords
         FinancialRecordsSection(
             title = "بدهی دیگران به شما",
