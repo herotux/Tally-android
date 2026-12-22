@@ -363,6 +363,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         scope.launch {
             runCatching {
                 db.withTransaction {
+                    require(financeDateMillis(date) != null) { "تاریخ ثبت مبلغ معتبر نیست." }
+                    require(due.isBlank() || (financeDateMillis(due) != null && due >= date)) {
+                        "سررسید باید معتبر و هم‌زمان یا بعد از تاریخ ثبت باشد."
+                    }
+                    require(amount > 0L && fee >= 0L && extra >= 0L) { "مبلغ و هزینه‌ها معتبر نیستند." }
                     val existing = db.financialLoans().findOpenMatching(loanKind, person, account.currencyCode)
                     val id = existing?.id ?: UUID.randomUUID().toString()
                     val entryId = UUID.randomUUID().toString()
