@@ -175,6 +175,7 @@ private fun SettingsSectionHeading(title: String, description: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
 @Composable
 private fun SettingsEntry(icon: @Composable () -> Unit, title: String, description: String,
     onClick: () -> Unit = {}) {
@@ -190,8 +191,6 @@ private fun SettingsEntry(icon: @Composable () -> Unit, title: String, descripti
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!enabled) Text("به‌زودی", style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
