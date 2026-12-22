@@ -124,11 +124,12 @@ fun AmountField(
     val result = remember(expression) { evaluateAmountExpression(expression) }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            value = value,
+            value = if (calculatorOpen) expression else value,
             onValueChange = { incoming ->
-                val digits = amountLatinDigits(incoming).filter(Char::isDigit)
-                onValueChange(digits)
+                if (calculatorOpen) expression = incoming
+                else onValueChange(amountLatinDigits(incoming).filter(Char::isDigit))
             },
+            readOnly = calculatorOpen,
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             label = { Text(label) },
@@ -141,7 +142,7 @@ fun AmountField(
                 }) { Icon(Icons.Outlined.Calculate, contentDescription = "ماشین‌حساب مبلغ") }
             },
             textStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
-            visualTransformation = GroupedAmountTransformation(),
+            visualTransformation = if (calculatorOpen) VisualTransformation.None else GroupedAmountTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             shape = RoundedCornerShape(16.dp)
