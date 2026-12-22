@@ -814,9 +814,13 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     }
                     if (currencyLocked) Text("واحد پول حسابی که تراکنش دارد قابل تغییر نیست؛ برای حفظ ارزش سوابق مالی، حساب جداگانه بساز.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedTextField(balance, { balance = accountDigits(it) }, modifier = Modifier.fillMaxWidth(),
-                        singleLine = true, label = { Text(if (accountType == "card") "بدهی فعلی کارت" else "موجودی آغازین") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), visualTransformation = persianAmountTransformation)
+                    AmountField(
+                        value = balance,
+                        onValueChange = { balance = it },
+                        label = if (accountType == "card") "بدهی فعلی کارت" else "موجودی آغازین",
+                        currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     if (accountType == "bank") {
                         Text("شناسه‌های بانکی (اختیاری)", style = MaterialTheme.typography.titleSmall)
                         OutlinedTextField(bankCardNumber, { bankCardNumber = accountDigits(it).take(16) },
@@ -1042,7 +1046,13 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Text("اصلاح موجودی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("موجودی ثبت‌شده: ${formatAmount(account.balanceMinor)} ${account.currencyCode}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            OutlinedTextField(correctionBalance, { correctionBalance = accountDigits(it) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("موجودی واقعی حساب") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), visualTransformation = persianAmountTransformation)
+                            AmountField(
+                                value = correctionBalance,
+                                onValueChange = { correctionBalance = it },
+                                label = "موجودی واقعی حساب",
+                                currency = if (account.currencyCode == "IRR") "ریال" else if (account.currencyCode == "IRT") "تومان" else account.currencyCode,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             val entered = correctionBalance.toLongOrNull()
                             if (entered != null) {
                                 val normalizedTarget = if (meta?.optString("accountType") == "card") -kotlin.math.abs(entered) else entered
