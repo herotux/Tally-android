@@ -4,6 +4,10 @@ import android.icu.text.SimpleDateFormat
 import android.icu.util.Calendar
 import android.icu.util.ULocale
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +36,7 @@ import java.util.Date
 import java.util.UUID
 
 import app.chobkhat.core.date.financeDateLabel
+import app.chobkhat.core.date.financeDateMillis
 import app.chobkhat.core.date.financeIsOverdue
 import app.chobkhat.core.date.financeLatinDigits
 import app.chobkhat.core.date.financeNextMonth
@@ -58,6 +63,17 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     var paymentLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
     var drawLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var selectedPeriod by rememberSaveable { mutableStateOf<HomePeriod?>(HomePeriod.MONTH) }
+    var periodAnchor by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    var rangeStart by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    var rangeEnd by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    var showPeriodDialog by rememberSaveable { mutableStateOf(false) }
+    var directionFilter by rememberSaveable { mutableStateOf("all") }
+    var statusFilter by rememberSaveable { mutableStateOf("all") }
+    var personQuery by rememberSaveable { mutableStateOf("") }
+    var loanKindFilter by rememberSaveable { mutableStateOf("all") }
+    var loanQuery by rememberSaveable { mutableStateOf("") }
+    val selectedRange = selectedPeriod?.let { homeDateRange(it, periodAnchor, rangeStart, rangeEnd) }
     val today = remember { financeTodayDate() }
 
     fun loanTotal(id: String): Long {
@@ -77,37 +93,137 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         }
         if (tab < 2) {
             val kind = if (tab == 0) "installment" else "check"
-            val rows = commitments.filter { it.kind == kind }.sortedWith(compareBy<FinancialCommitmentEntity> { it.dueDate }.thenBy { it.title })
-            val payRows = rows.filter { it.status == "open" && it.direction == "pay" }
-            val receiveRows = rows.filter { it.status == "open" && it.direction == "receive" }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FinanceSummary("پرداختنی", currencyTotals(payRows.map { it.currencyCode to it.amountMinor }), Modifier.weight(1f), MaterialTheme.colorScheme.error)
-                FinanceSummary("دریافتنی", currencyTotals(receiveRows.map { it.currencyCode to it.amountMinor }), Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+            val allRows = commitments.filter { it.kind == kind }
+            val filteredRows = allRows.filter { row ->
+                val directionOk = directionFilter == "all" || row.direction == directionFilter
+                val statusOk = when (statusFilter) {
+                    "open" -> row.status == "open" && !financeIsOverdue(row.dueDate, today)
+                    "overdue" -> row.status == "open" && financeIsOverdue(row.dueDate, today)
+                    "done" -> row.status == "done"
+                    "returned" -> row.status == "returned"
+                    else -> true
+                }
+                directionOk && statusOk && (personQuery.isBlank() ||
+                    row.person.contains(personQuery.trim(), true) || row.title.contains(personQuery.trim(), true) ||
+                    row.bankName.contains(personQuery.trim(), true) || row.checkNumber.contains(personQuery.trim(), true))
+            }.sortedBy { financeDateMillis(it.dueDate) ?: Long.MAX_VALUE }
+            val dueRows = filteredRows.filter { row ->
+                val date = financeDateMillis(row.dueDate)
+                date != null && (selectedRange == null || (date >= selectedRange.start && date < selectedRange.end)) &&
+                    !(row.status == "open" && financeIsOverdue(row.dueDate, today))
             }
+            val overdueRows = filteredRows.filter { it.status == "open" && financeIsOverdue(it.dueDate, today) }
+            val plans = if (tab == 0) filteredRows.groupBy { it.groupId.ifBlank { it.id } }.values
+                .sortedBy { group -> group.mapNotNull { financeDateMillis(it.dueDate) }.minOrNull() ?: Long.MAX_VALUE }
+                else emptyList()
+
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(Modifier.weight(1f).clickable { showPeriodDialog = true },
+                    shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Text(selectedRange?.label ?: "همه زمان‌ها", Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.labelLarge)
+                }
+                if (selectedPeriod != null) TextButton(onClick = { selectedPeriod = null }) { Text("همه زمان‌ها") }
+            }
+            if (showPeriodDialog) HomePeriodDialog(
+                period = selectedPeriod ?: HomePeriod.MONTH,
+                anchor = selectedRange?.start ?: periodAnchor,
+                rangeStart = if (selectedPeriod == HomePeriod.RANGE) rangeStart else periodAnchor,
+                rangeEnd = if (selectedPeriod == HomePeriod.RANGE) rangeEnd else periodAnchor,
+                onDismiss = { showPeriodDialog = false },
+                onApply = { period, anchor, startDate, endDate ->
+                    selectedPeriod = period; periodAnchor = anchor; rangeStart = startDate; rangeEnd = endDate
+                    showPeriodDialog = false
+                }
+            )
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                FilterChip(directionFilter == "all", { directionFilter = "all" }, label = { Text("همه") })
+                FilterChip(directionFilter == "pay", { directionFilter = "pay" }, label = { Text("پرداختنی") })
+                FilterChip(directionFilter == "receive", { directionFilter = "receive" }, label = { Text("دریافتنی") })
+                FilterChip(statusFilter == "all", { statusFilter = "all" }, label = { Text("همه وضعیت‌ها") })
+                FilterChip(statusFilter == "open", { statusFilter = "open" }, label = { Text("باز") })
+                FilterChip(statusFilter == "overdue", { statusFilter = "overdue" }, label = { Text("معوق") })
+                FilterChip(statusFilter == "done", { statusFilter = "done" }, label = { Text("تسویه‌شده") })
+                if (tab == 1) FilterChip(statusFilter == "returned", { statusFilter = "returned" }, label = { Text("برگشت‌خورده") })
+            }
+            OutlinedTextField(personQuery, { personQuery = it }, modifier = Modifier.fillMaxWidth(),
+                singleLine = true, placeholder = { Text(if (tab == 0) "جست‌وجوی برنامه یا طرف حساب" else "جست‌وجوی شماره چک، بانک یا طرف حساب") })
+
             Button(onClick = { editCommitment = null; showEditor = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.Add, contentDescription = null); Spacer(Modifier.width(6.dp))
                 Text(if (tab == 0) "ساخت برنامه اقساط" else "ثبت چک")
             }
-            if (rows.isEmpty()) FinanceEmpty(if (tab == 0) "برنامه قسطی ثبت نشده است." else "چکی ثبت نشده است.")
-            else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(rows, key = { it.id }) { row ->
-                    CommitmentCard(row, today) { selectedCommitment = row }
+            if (tab == 0 && plans.isNotEmpty()) {
+                Text("برنامه‌های اقساط", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+                    items(plans, key = { group -> group.first().groupId.ifBlank { group.first().id } }) { group ->
+                        InstallmentPlanCard(group) {
+                            selectedCommitment = group.firstOrNull { it.status == "open" } ?: group.first()
+                        }
+                    }
+                }
+            }
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)) {
+                if (tab == 0) {
+                    item { Text("سررسیدهای بازه انتخابی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                    if (dueRows.isEmpty()) item { FinanceEmpty("در این بازه سررسیدی وجود ندارد.") }
+                    else items(dueRows, key = { "due-" + it.id }) { row -> CommitmentCard(row, today) { selectedCommitment = row } }
+                    item { Text("اقساط معوق", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                    if (overdueRows.isEmpty()) item { FinanceEmpty("قسط معوقی وجود ندارد.") }
+                    else items(overdueRows, key = { "late-" + it.id }) { row -> CommitmentCard(row, today) { selectedCommitment = row } }
+                } else {
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FinanceSummary("پرداختنی", currencyTotals(filteredRows.filter { it.status == "open" && it.direction == "pay" }.map { it.currencyCode to it.amountMinor }), Modifier.weight(1f), MaterialTheme.colorScheme.error)
+                            FinanceSummary("دریافتنی", currencyTotals(filteredRows.filter { it.status == "open" && it.direction == "receive" }.map { it.currencyCode to it.amountMinor }), Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    if (filteredRows.isEmpty()) item { FinanceEmpty("چکی با این فیلترها پیدا نشد.") }
+                    else items(filteredRows, key = { it.id }) { row -> CommitmentCard(row, today) { selectedCommitment = row } }
                 }
             }
         } else {
-            val lend = loans.filter { it.kind == "lend" && loanLeft(it.id) > 0 }
-            val borrow = loans.filter { it.kind == "borrow" && loanLeft(it.id) > 0 }
+            val filteredLoans = loans.filter { loan ->
+                (loanKindFilter == "all" || loan.kind == loanKindFilter) &&
+                    (loanQuery.isBlank() || loan.person.contains(loanQuery.trim(), true) || loan.note.contains(loanQuery.trim(), true)) &&
+                    (selectedRange == null || (financeDateMillis(loan.dateValue)?.let { it >= selectedRange.start && it < selectedRange.end } == true))
+            }
+            val lend = filteredLoans.filter { it.kind == "lend" && loanLeft(it.id) > 0 }
+            val borrow = filteredLoans.filter { it.kind == "borrow" && loanLeft(it.id) > 0 }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FinanceSummary("طلب‌ها", currencyTotals(lend.map { it.currencyCode to loanLeft(it.id) }), Modifier.weight(1f), MaterialTheme.colorScheme.primary)
                 FinanceSummary("بدهی‌ها", currencyTotals(borrow.map { it.currencyCode to loanLeft(it.id) }), Modifier.weight(1f), MaterialTheme.colorScheme.error)
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                FilterChip(loanKindFilter == "all", { loanKindFilter = "all" }, label = { Text("همه") })
+                FilterChip(loanKindFilter == "lend", { loanKindFilter = "lend" }, label = { Text("طلب‌ها") })
+                FilterChip(loanKindFilter == "borrow", { loanKindFilter = "borrow" }, label = { Text("بدهی‌ها") })
+            }
+            OutlinedTextField(loanQuery, { loanQuery = it }, modifier = Modifier.fillMaxWidth(),
+                singleLine = true, placeholder = { Text("جست‌وجوی طرف حساب") })
+            Surface(Modifier.fillMaxWidth().clickable { showPeriodDialog = true }, shape = RoundedCornerShape(13.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant) {
+                Text(selectedRange?.label ?: "همه زمان‌ها", Modifier.padding(13.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { loanKind = "lend"; showLoanEditor = true }, modifier = Modifier.weight(1f)) { Text("ثبت طلب") }
                 OutlinedButton(onClick = { loanKind = "borrow"; showLoanEditor = true }, modifier = Modifier.weight(1f)) { Text("ثبت بدهی") }
             }
-            if (loans.isEmpty()) FinanceEmpty("بدهی یا طلبی ثبت نشده است.")
-            else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(loans, key = { it.id }) { loan ->
+            if (showPeriodDialog) HomePeriodDialog(
+                period = selectedPeriod ?: HomePeriod.MONTH,
+                anchor = selectedRange?.start ?: periodAnchor,
+                rangeStart = if (selectedPeriod == HomePeriod.RANGE) rangeStart else periodAnchor,
+                rangeEnd = if (selectedPeriod == HomePeriod.RANGE) rangeEnd else periodAnchor,
+                onDismiss = { showPeriodDialog = false },
+                onApply = { period, anchor, startDate, endDate ->
+                    selectedPeriod = period; periodAnchor = anchor; rangeStart = startDate; rangeEnd = endDate
+                    showPeriodDialog = false
+                }
+            )
+            if (filteredLoans.isEmpty()) FinanceEmpty("بدهی یا طلبی با این فیلترها پیدا نشد.")
+            else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(filteredLoans, key = { it.id }) { loan ->
                     LoanCard(loan, loanLeft(loan.id), loanEntries.count { it.loanId == loan.id }) { selectedLoan = loan }
                 }
             }
