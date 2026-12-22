@@ -85,6 +85,7 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.flowOf
 
 private val accountEmojiOptions = listOf(
     "💳", "🏦", "💵", "💰", "👛", "🪙", "💎", "📈", "🎯", "🚗", "🏠", "✈️", "🛍️", "🎁", "📦",
@@ -238,7 +239,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     val db = remember(context) { DatabaseProvider.get(context) }
     val scope = rememberCoroutineScope()
     val accounts by db.accounts().observeAll().collectAsState(initial = emptyList())
-    val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
+    val transactionCounts by db.transactions().observeAccountTransactionCounts().collectAsState(initial = emptyList())
+    val transactionCountByAccount = remember(transactionCounts) { transactionCounts.associate { it.accountId to it.count } }
     var selectedAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var showAccountHistory by remember { mutableStateOf<AccountEntity?>(null) }
     var showArchivedAccounts by remember { mutableStateOf(false) }
@@ -280,7 +282,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var manualSender by remember { mutableStateOf("") }
     var showSenderPicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val financialRecords by db.tallyBackup().observeAllOperationalRecords().collectAsState(initial = emptyList())
+    val loanRecords by db.tallyBackup().observeOperationalRecords("loans").collectAsState(initial = emptyList())
+    val assetRecords by db.tallyBackup().observeOperationalRecords("assets").collectAsState(initial = emptyList())
     val counterparties by db.counterparties().observeAll().collectAsState(initial = emptyList())
     var showCounterpartyDialog by remember { mutableStateOf(false) }
     var editingCounterpartyId by remember { mutableStateOf<String?>(null) }
@@ -293,6 +296,10 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var financialAmount by remember { mutableStateOf("") }
     var financialCounterpartyId by remember { mutableStateOf<String?>(null) }
     val selectedAccountId = selectedAccount?.id.orEmpty()
+    val hasTransactionsFlow = remember(db, editingAccountId) {
+        editingAccountId?.let { db.transactions().observeHasTransactionsForAccount(it) } ?: flowOf(false)
+    }
+    val hasTransactionsForEditingAccount by hasTransactionsFlow.collectAsState(initial = false)
     val accountDetailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedSenders by db.accountSmsSenders().observeForAccount(selectedAccountId).collectAsState(initial = emptyList())
 
@@ -414,15 +421,15 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
             }) { Text("حساب جدید") }
         }
         val netWorthAccounts = accounts.filter { !it.archived && it.currencyCode.equals("IRR", true) }.sumOf { it.balanceMinor }
-        val netWorthLoans = financialRecords.filter { it.collectionName == "loans" && !it.status.equals("closed", true) && !it.status.equals("paid", true) }
+        val netWorthLoans = loanRecords.filter { !it.status.equals("closed", true) && !it.status.equals("paid", true) }
         val netWorthReceivables = netWorthLoans.filter {
             it.kind.equals("lend", true) || it.kind.equals("receivable", true) || it.direction.equals("to_me", true)
         }.sumOf { it.amount ?: 0L }
         val netWorthPayables = netWorthLoans.filter {
             it.kind.equals("borrow", true) || it.kind.equals("payable", true) || it.direction.equals("from_me", true)
         }.sumOf { it.amount ?: 0L }
-        val netWorthOtherAssets = financialRecords.filter {
-            it.collectionName == "assets" && !it.status.equals("archived", true)
+        val netWorthOtherAssets = assetRecords.filter {
+            !it.status.equals("archived", true)
         }.sumOf { it.amount ?: 0L }
         val netWorth = netWorthAccounts + netWorthReceivables + netWorthOtherAssets - netWorthPayables
 
@@ -555,7 +562,6 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
-        val loanRecords = financialRecords.filter { it.collectionName == "loans" }
         val receivables = loanRecords.filter {
             it.kind.equals("lend", true) ||
                 it.kind.equals("receivable", true) ||
@@ -566,7 +572,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 it.kind.equals("payable", true) ||
                 it.direction.equals("from_me", true)
         }
-        val assets = financialRecords.filter { it.collectionName == "assets" }
+        val assets = assetRecords
         FinancialRecordsSection(
             title = "بدهی دیگران به شما",
             subtitle = "قرض‌هایی که به دیگران داده‌اید و باید به شما برگردانند",
@@ -804,7 +810,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         Text("نوع انتخاب‌شده: ${newCustomAccountType.ifBlank { "حساب دلخواه" }}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    val currencyLocked = editingAccountId != null && transactions.any { it.accountId == editingAccountId || it.payloadJson.contains(editingAccountId!!) }
+                    val currencyLocked = editingAccountId != null && hasTransactionsForEditingAccount
                     Text("واحد پول", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("IRR" to "ریال", "IRT" to "تومان", "USD" to "دلار", "EUR" to "یورو").forEach { (code, title) ->
@@ -1118,7 +1124,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         showNewAccount = true
                     }) { Text("ویرایش حساب") }
                 }
-                val accountHistoryCount = transactions.count { it.accountId == account.id }
+                val accountHistoryCount = transactionCountByAccount[account.id] ?: 0
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable {
                         selectedAccount = null
