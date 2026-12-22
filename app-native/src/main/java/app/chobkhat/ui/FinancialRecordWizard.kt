@@ -51,7 +51,7 @@ internal fun FinancialRecordWizardSheet(
     accounts: List<AccountEntity> = emptyList(),
     onDismiss: () -> Unit,
     onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String) -> Unit)? = null,
-    onLoanSave: ((String, Long, AccountEntity, String, String) -> Unit)? = null
+    onLoanSave: ((String, Long, AccountEntity, String, String, Long, Long) -> Unit)? = null
 ) {
     val isLoan = type == FinancialWizardType.LEND || type == FinancialWizardType.BORROW
     val kind = when (type) {
@@ -80,6 +80,8 @@ internal fun FinancialRecordWizardSheet(
     var checkNo by remember(initial?.id) { mutableStateOf(initial?.checkNumber.orEmpty()) }
     var bank by remember(initial?.id) { mutableStateOf(initial?.bankName.orEmpty()) }
     var note by remember(initial?.id) { mutableStateOf(initial?.note.orEmpty()) }
+    var transferFee by remember(initial?.id) { mutableStateOf("0") }
+    var extraAmount by remember(initial?.id) { mutableStateOf("0") }
     var accountId by remember(type, accounts) { mutableStateOf(accounts.firstOrNull { it.currencyCode == currency }?.id ?: accounts.firstOrNull()?.id.orEmpty()) }
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -184,6 +186,10 @@ internal fun FinancialRecordWizardSheet(
                                     }
                                 }
                             }
+                            AmountField(value = transferFee, onValueChange = { transferFee = it }, label = "کارمزد انتقال", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                            if (type == FinancialWizardType.LEND) {
+                                AmountField(value = extraAmount, onValueChange = { extraAmount = it }, label = "مبلغ اضافه / توافقی", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                            }
                         }
                         if (type == FinancialWizardType.INSTALLMENT && initial == null) {
                             Text("مبلغ واردشده مربوط به چیست؟", style = MaterialTheme.typography.labelLarge)
@@ -227,7 +233,11 @@ internal fun FinancialRecordWizardSheet(
                                 WizardDetailLine("طرف حساب", person.ifBlank { "ثبت نشده" })
                                 WizardDetailLine("مبلغ", "${formatAmount(parsedAmount ?: 0L)} ${if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency}")
                                 WizardDetailLine("سررسید", due)
-                                if (isLoan) WizardDetailLine("حساب", account?.name ?: "انتخاب نشده")
+                                if (isLoan) {
+                                    WizardDetailLine("حساب", account?.name ?: "انتخاب نشده")
+                                    WizardDetailLine("کارمزد انتقال", formatAmount(transferFee.financeLatinDigits().toLongOrNull() ?: 0L))
+                                    if (type == FinancialWizardType.LEND) WizardDetailLine("مبلغ اضافه", formatAmount(extraAmount.financeLatinDigits().toLongOrNull() ?: 0L))
+                                }
                                 if (type == FinancialWizardType.INSTALLMENT && initial == null) {
                                     WizardDetailLine("تعداد اقساط", parsedCount.toString())
                                     WizardDetailLine("مبلغ کل برنامه", formatAmount(installmentTotal ?: 0L))
@@ -259,7 +269,10 @@ internal fun FinancialRecordWizardSheet(
                         val n = parsedAmount ?: return@Button
                         if (isLoan) {
                             val selected = account ?: return@Button
-                            onLoanSave?.invoke(person.trim(), n, selected, due.financeLatinDigits(), note.trim())
+                            val fee = transferFee.financeLatinDigits().toLongOrNull() ?: 0L
+                            val extra = extraAmount.financeLatinDigits().toLongOrNull() ?: 0L
+                            if (fee < 0L || extra < 0L) return@Button
+                            onLoanSave?.invoke(person.trim(), n, selected, due.financeLatinDigits(), note.trim(), fee, extra)
                         } else {
                             val parts = if (type == FinancialWizardType.INSTALLMENT && initial == null) parsedCount else (initial?.parts ?: 1)
                             onCommitmentSave?.invoke(title.trim(), direction, person.trim(), n, currency, due.financeLatinDigits(),
@@ -302,7 +315,7 @@ internal fun LoanWizardSheet(
     kind: String,
     accounts: List<AccountEntity>,
     onDismiss: () -> Unit,
-    onSave: (String, Long, AccountEntity, String, String) -> Unit
+    onSave: (String, Long, AccountEntity, String, String, Long, Long) -> Unit
 ) {
     FinancialRecordWizardSheet(
         type = if (kind == "lend") FinancialWizardType.LEND else FinancialWizardType.BORROW,
