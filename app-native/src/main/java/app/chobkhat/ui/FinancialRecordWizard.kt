@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -218,26 +219,26 @@ internal fun FinancialRecordWizardSheet(
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("خلاصه اطلاعات", fontWeight = FontWeight.Bold)
                                 if (!isLoan) WizardDetailLine("عنوان", title)
-                                FinanceDetailLine("نوع", when (type) {
+                                WizardDetailLine("نوع", when (type) {
                                     FinancialWizardType.INSTALLMENT -> if (direction == "pay") "اقساط پرداختنی" else "اقساط دریافتنی"
                                     FinancialWizardType.CHECK -> if (direction == "pay") "چک صادرشده" else "چک دریافتی"
                                     FinancialWizardType.LEND -> "طلب"
                                     FinancialWizardType.BORROW -> "بدهی"
                                 })
-                                FinanceDetailLine("طرف حساب", person.ifBlank { "ثبت نشده" })
-                                FinanceDetailLine("مبلغ", "${formatAmount(parsedAmount ?: 0L)} ${if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency}")
-                                FinanceDetailLine("سررسید", due)
-                                if (isLoan) FinanceDetailLine("حساب", account?.name ?: "انتخاب نشده")
+                                WizardDetailLine("طرف حساب", person.ifBlank { "ثبت نشده" })
+                                WizardDetailLine("مبلغ", "${formatAmount(parsedAmount ?: 0L)} ${if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency}")
+                                WizardDetailLine("سررسید", due)
+                                if (isLoan) WizardDetailLine("حساب", account?.name ?: "انتخاب نشده")
                                 if (type == FinancialWizardType.INSTALLMENT && initial == null) {
-                                    FinanceDetailLine("تعداد اقساط", parsedCount.toString())
-                                    FinanceDetailLine("مبلغ کل برنامه", formatAmount(installmentTotal ?: 0L))
-                                    FinanceDetailLine("دوره", when (frequencyDays) { 7 -> "هفتگی"; 14 -> "هر دو هفته"; else -> "ماهانه" })
+                                    WizardDetailLine("تعداد اقساط", parsedCount.toString())
+                                    WizardDetailLine("مبلغ کل برنامه", formatAmount(installmentTotal ?: 0L))
+                                    WizardDetailLine("دوره", when (frequencyDays) { 7 -> "هفتگی"; 14 -> "هر دو هفته"; else -> "ماهانه" })
                                 }
                                 if (type == FinancialWizardType.CHECK) {
-                                    FinanceDetailLine("شماره چک", checkNo.ifBlank { "ثبت نشده" })
-                                    FinanceDetailLine("بانک", bank.ifBlank { "ثبت نشده" })
+                                    WizardDetailLine("شماره چک", checkNo.ifBlank { "ثبت نشده" })
+                                    WizardDetailLine("بانک", bank.ifBlank { "ثبت نشده" })
                                 }
-                                if (note.isNotBlank()) FinanceDetailLine("توضیحات", note)
+                                if (note.isNotBlank()) WizardDetailLine("توضیحات", note)
                             }
                         }
                     }
