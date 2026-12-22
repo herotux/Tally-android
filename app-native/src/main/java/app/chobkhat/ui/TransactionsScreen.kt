@@ -301,8 +301,8 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                 items(visible, key = { it.id }) { tx ->
                     val meta = remember(tx.payloadJson) { transactionMeta(tx) }
                     val counterparty = counterpartyNames[meta.optString("counterpartyId")]
-                    val pair = remember(tx.id, transactions) { findTransferPair(tx, transactions) }
-                    val transfer = remember(tx.id, transactions) { transferInfo(tx, transactions) }
+                    val pair = transferIndexes.pairs[tx.id]
+                    val transfer = transferIndexes.infos[tx.id]
                     val color = when {
                         tx.isIncome() -> MaterialTheme.colorScheme.primary
                         tx.isExpense() -> MaterialTheme.colorScheme.error
@@ -432,7 +432,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
 
     val selected = transactions.firstOrNull { it.id == selectedId }
     selected?.let { tx ->
-        val transfer = transferInfo(tx, transactions)
+        val transfer = transferIndexes.infos[tx.id]
         val meta = transactionMeta(tx)
         val linked = meta.has("loanId") || meta.has("commitmentId") || tx.isLoan()
         TransactionDetailSheet(
