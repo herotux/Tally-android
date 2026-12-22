@@ -364,7 +364,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         }
     }
 
-    if (showLoanEditor) LoanWizardSheet(loanKind, accounts, onDismiss = { showLoanEditor = false }) { person, amount, account, date, due, note, fee, extra ->
+    if (showLoanEditor) LoanWizardSheet(loanKind, accounts, db, onDismiss = { showLoanEditor = false }) { person, amount, account, date, due, note, fee, extra, counterpartyId ->
         scope.launch {
             runCatching {
                 db.withTransaction {
@@ -380,7 +380,12 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     val now = System.currentTimeMillis()
                     if (existing == null) {
                         db.financialLoans().upsert(FinancialLoanEntity(id, loanKind, person, account.id, account.currencyCode,
-                            date, note, "open", JSONObject().put("due", due).toString(), now))
+                            date, note, "open", JSONObject().put("due", due).put("counterpartyId", counterpartyId ?: JSONObject.NULL).toString(), now))
+                    } else if (counterpartyId != null) {
+                        db.financialLoans().upsert(existing.copy(
+                            person = person,
+                            payloadJson = JSONObject(existing.payloadJson).put("counterpartyId", counterpartyId).toString()
+                        ))
                     }
                     db.financialLoanEntries().upsert(FinancialLoanEntryEntity(entryId, id, "draw", amount, account.id,
                         date, due, feeMinor = fee, extraMinor = if (loanKind == "lend") extra else 0L,
