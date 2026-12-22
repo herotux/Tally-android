@@ -193,7 +193,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                 (toAccountFilter.isBlank() || transfer?.destinationAccountId == toAccountFilter) &&
                 (minAmount == null || amount >= minAmount) && (maxAmount == null || amount <= maxAmount) &&
                 (query.isBlank() || haystack.contains(query.trim(), ignoreCase = true))
-        }.sortedByDescending { it.occurredAtEpochMillis }
+        }
         val emitted = mutableSetOf<String>()
         filtered.filter { tx ->
             if (!tx.isTransfer()) true
