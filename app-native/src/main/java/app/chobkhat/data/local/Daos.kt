@@ -80,6 +80,12 @@ interface TransactionDao {
     """)
     suspend fun moveAccountTransactions(sourceAccountId: String, targetAccountId: String): Int
 
+    @Query("SELECT COUNT(*) > 0 FROM transactions WHERE accountId = :accountId OR payloadJson LIKE '%' || :accountId || '%'")
+    fun observeHasTransactionsForAccount(accountId: String): Flow<Boolean>
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE accountId = :accountId")
+    fun observeCountForAccount(accountId: String): Flow<Int>
+
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 }
@@ -163,6 +169,9 @@ interface TallyBackupDao {
 
     @Query("SELECT * FROM tally_operational_records WHERE collectionName = :collectionName ORDER BY dateValue, recordId")
     suspend fun getOperationalRecords(collectionName: String): List<TallyOperationalRecordEntity>
+
+    @Query("SELECT * FROM tally_operational_records WHERE collectionName = :collectionName ORDER BY dateValue DESC, recordId")
+    fun observeOperationalRecords(collectionName: String): Flow<List<TallyOperationalRecordEntity>>
 
     @Query("""
         UPDATE tally_operational_records
