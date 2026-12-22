@@ -585,7 +585,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     paymentLoan?.let { loan ->
         val balance = loanBalancesById[loan.id]
         val remaining = loanLeft(loan.id)
-        val suggested = balance?.overdueAmountMinor?.takeIf { it > 0L }?.coerceAtMost(remaining) ?: remaining
+        val suggested = balance?.let {
+            (it.overdueAmountMinor.takeIf { amount -> amount > 0L } ?: it.nextDueAmountMinor.takeIf { amount -> amount > 0L }
+                ?: remaining).coerceAtMost(remaining)
+        } ?: remaining
         LoanPayment(loan, remaining, suggested, accounts, onDismiss = { paymentLoan = null }) { amount, account, date, note, fee, extra ->
             scope.launch {
                 runCatching {
