@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Date
 import java.util.UUID
+import kotlin.math.abs
 
 import app.chobkhat.core.date.financeDateLabel
 import app.chobkhat.core.date.financeDateMillis
@@ -58,6 +59,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     var selectedCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var settleCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var selectedLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
+    var editLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
     var showLoanEditor by remember { mutableStateOf(false) }
     var loanKind by remember { mutableStateOf("lend") }
     var paymentLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
@@ -340,7 +342,56 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             onWriteOff = {
                 scope.launch { db.financialLoans().setStatus(loan.id, "writeoff") }
                 selectedLoan = null
+            },
+            onEdit = { editLoan = loan; selectedLoan = null },
+            onDelete = {
+                scope.launch {
+                    runCatching {
+                        db.withTransaction {
+                            val entries = db.financialLoanEntries().getForLoan(loan.id)
+                            entries.forEach { entry ->
+                                val amount = abs(entry.amountMinor)
+                                val signed = if (entry.entryKind == "draw") {
+                                    if (loan.kind == "lend") -amount else amount
+                                } else {
+                                    if (loan.kind == "lend") amount else -amount
+                                }
+                                if (entry.accountId.isNotBlank()) db.accounts().adjustBalance(entry.accountId, -signed)
+                                db.transactions().delete(entry.id)
+                            }
+                            db.financialLoanEntries().deleteForLoan(loan.id)
+                            db.financialLoans().delete(loan.id)
+                        }
+                    }.onFailure { notice = it.message ?: "حذف پرونده انجام نشد." }
+                }
+                selectedLoan = null
             })
+    }
+    editLoan?.let { loan ->
+        LoanEditSheet(loan, onDismiss = { editLoan = null }) { person, note ->
+            scope.launch {
+                runCatching {
+                    db.withTransaction {
+                        val current = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
+                        db.financialLoans().upsert(current.copy(
+                            person = person,
+                            note = note,
+                            payloadJson = JSONObject(current.payloadJson).put("person", person).put("note", note).toString()
+                        ))
+                        db.financialLoanEntries().getForLoan(loan.id).forEach { entry ->
+                            val transaction = db.transactions().get(entry.id) ?: return@forEach
+                            val title = when {
+                                entry.entryKind == "draw" && current.kind == "lend" -> "قرض به $person"
+                                entry.entryKind == "draw" -> "قرض از $person"
+                                current.kind == "lend" -> "دریافت از $person"
+                                else -> "بازپرداخت به $person"
+                            }
+                            db.transactions().upsert(transaction.copy(title = title))
+                        }
+                    }
+                }.onSuccess { editLoan = null }.onFailure { notice = it.message ?: "ویرایش پرونده انجام نشد." }
+            }
+        }
     }
     drawLoan?.let { loan ->
         LoanDrawDialog(loan, accounts, onDismiss = { drawLoan = null }) { amount, account, due, note ->
@@ -622,7 +673,9 @@ private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDism
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEntryEntity>, remaining: Long,
-    onDismiss: () -> Unit, onPayment: () -> Unit, onAddDraw: () -> Unit, onWriteOff: () -> Unit) {
+    onDismiss: () -> Unit, onPayment: () -> Unit, onAddDraw: () -> Unit, onWriteOff: () -> Unit,
+    onEdit: () -> Unit, onDelete: () -> Unit) {
+    var confirmDelete by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -655,6 +708,38 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
                     Text(if (loan.kind == "lend") "صرف‌نظر از طلب" else "بخشودگی بدهی")
                 }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("ویرایش پرونده") }
+                OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f)) { Text("حذف پرونده") }
+            }
+        }
+    }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("حذف پرونده؟") },
+        text = { Text("تمام گردش‌های این پرونده حذف و تغییرات موجودی حساب‌ها برگردانده می‌شود.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("حذف") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("انصراف") } }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LoanEditSheet(loan: FinancialLoanEntity, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    var person by remember(loan.id) { mutableStateOf(loan.person) }
+    var note by remember(loan.id) { mutableStateOf(loan.note) }
+    var error by remember { mutableStateOf("") }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("ویرایش پرونده", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            OutlinedTextField(person, { person = it }, modifier = Modifier.fillMaxWidth(), label = { Text("طرف‌حساب") }, singleLine = true)
+            OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, minLines = 2)
+            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            Button(onClick = {
+                if (person.isBlank()) error = "نام طرف‌حساب را وارد کن."
+                else onSave(person.trim(), note.trim())
+            }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره تغییرات") }
         }
     }
 }
