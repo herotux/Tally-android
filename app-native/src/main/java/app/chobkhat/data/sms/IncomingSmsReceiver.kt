@@ -13,6 +13,20 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 class IncomingSmsReceiver : BroadcastReceiver() {
+    private fun normalizeSender(value: String): String {
+        val normalized = value.map { ch ->
+            when (ch) {
+                in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
+                in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+                else -> ch
+            }
+        }.joinToString("").lowercase().filter { it.isLetterOrDigit() }
+        return when {
+            normalized.startsWith("0098") -> "0" + normalized.drop(4)
+            normalized.startsWith("98") && normalized.length >= 12 -> "0" + normalized.drop(2)
+            else -> normalized
+        }
+    }
     @Suppress("DEPRECATION")
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
@@ -24,12 +38,14 @@ class IncomingSmsReceiver : BroadcastReceiver() {
                 val sender = parts.first().displayOriginatingAddress.orEmpty().trim()
                 val body = parts.joinToString(separator = "") { it.messageBody.orEmpty() }
                 val receivedAt = parts.minOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
-                val hints = listOf("برداشت", "واریز", "خرید", "مانده", "کارت", "حساب", "انتقال", "تراکنش", "مبلغ")
-                if (sender.isBlank() || body.isBlank() || hints.none { body.contains(it, ignoreCase = true) }) return@launch
+                if (sender.isBlank() || body.isBlank()) return@launch
 
                 val db = DatabaseProvider.get(context)
-                // Never collect a bank sender globally: the sender must have been explicitly linked to an account.
-                val linkedAccounts = db.accountSmsSenders().findAccountsForSender(sender)
+                // Only explicitly linked senders are accepted; normalize punctuation and Iranian number prefixes.
+                val normalizedSender = normalizeSender(sender)
+                val linkedAccounts = db.accountSmsSenders().findEnabledSenders().filter {
+                    normalizeSender(it.sender) == normalizedSender
+                }
                 linkedAccounts.forEach { link ->
                     db.smsInbox().insert(
                         SmsInboxEntity(
