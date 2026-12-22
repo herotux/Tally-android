@@ -15,8 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -125,9 +123,7 @@ fun AppSettingsScreen(
                 }
             }
         }
-        SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
         SettingsSectionHeading("شخصی‌سازی برنامه", "تنظیم صفحه خانه و نمودار")
-        SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
             "چیدمان صفحه خانه", "انتخاب بخش‌های نمایشی و جابه‌جایی ترتیب کارت‌ها", onClick = onHomeLayoutClick)
         SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
             "تنظیمات نمودار", "انتخاب شیوه نمایش مبلغ در مرکز نمودار خانه", onClick = onChartSettingsClick)
@@ -168,8 +164,6 @@ fun AppSettingsScreen(
     }
 }
 
-@Composable
-@Composable
 private fun SettingsSectionHeading(title: String, description: String) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -179,8 +173,8 @@ private fun SettingsSectionHeading(title: String, description: String) {
 }
 
 private fun SettingsEntry(icon: @Composable () -> Unit, title: String, description: String,
-    enabled: Boolean = true, onClick: () -> Unit = {}) {
-    Surface(modifier = Modifier.fillMaxWidth().then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+    onClick: () -> Unit = {}) {
+    Surface(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically,
@@ -192,7 +186,6 @@ private fun SettingsEntry(icon: @Composable () -> Unit, title: String, descripti
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!enabled) Text("به‌زودی", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
