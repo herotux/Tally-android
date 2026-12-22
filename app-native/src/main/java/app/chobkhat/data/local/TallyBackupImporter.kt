@@ -1,5 +1,7 @@
 package app.chobkhat.data.local
 
+import app.chobkhat.core.date.normalizeFinanceDate
+
 import androidx.room.withTransaction
 import org.json.JSONArray
 import org.json.JSONObject
@@ -196,7 +198,7 @@ object TallyBackupImporter {
                 person = item.optString("person"),
                 accountId = accountId,
                 currencyCode = accountCurrency,
-                dateValue = item.optString("date"),
+                dateValue = normalizeFinanceDate(item.optString("date")).ifBlank { item.optString("date") },
                 note = item.optString("note"),
                 status = item.optString("status").ifBlank { "open" },
                 payloadJson = item.toString(),
@@ -218,8 +220,8 @@ object TallyBackupImporter {
                 entryKind = if (item.optBoolean("principal", false)) "draw" else "payment",
                 amountMinor = amount,
                 accountId = accountId,
-                dateValue = item.optString("date"),
-                dueDate = item.optString("due"),
+                dateValue = normalizeFinanceDate(item.optString("date")).ifBlank { item.optString("date") },
+                dueDate = normalizeFinanceDate(item.optString("due")).ifBlank { item.optString("due") },
                 feeMinor = decimal(item.opt("fee"))?.longExactOrNull() ?: 0L,
                 extraMinor = decimal(item.opt("onTop"))?.longExactOrNull() ?: 0L,
                 note = item.optString("note"),
@@ -248,7 +250,7 @@ object TallyBackupImporter {
                 person = item.optString("person"),
                 amountMinor = amount,
                 currencyCode = item.optString("currency").ifBlank { "IRR" },
-                dueDate = item.optString("due"),
+                dueDate = normalizeFinanceDate(item.optString("due")).ifBlank { item.optString("due") },
                 status = item.optString("status").ifBlank { "open" },
                 checkNumber = item.optString("checkNo"),
                 bankName = item.optString("bank"),
@@ -256,7 +258,7 @@ object TallyBackupImporter {
                 part = item.optInt("part", 0),
                 parts = item.optInt("parts", 0),
                 note = item.optString("note"),
-                settledAt = item.optString("settledDate"),
+                settledAt = normalizeFinanceDate(item.optString("settledDate")).ifBlank { item.optString("settledDate") },
                 transactionId = item.optString("txnId"),
                 payloadJson = item.toString(),
                 createdAt = item.optLong("ts", System.currentTimeMillis())
