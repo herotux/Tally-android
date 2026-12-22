@@ -445,7 +445,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         }
     }
     editingLoanEntry?.let { (loan, entry) ->
-        LoanEntryEditDialog(entry, loan, accounts, onDismiss = { editingLoanEntry = null }) { updated ->
+        LoanEntryEditDialog(entry, loan, accounts, onDismiss = { editingLoanEntry = null }, onSave = { updated ->
             scope.launch {
                 runCatching {
                     db.withTransaction {
@@ -504,7 +504,31 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     .onFailure { notice = it.message ?: "ویرایش گردش ناموفق بود." }
             }
         }
-    }
+    }, onDelete = {
+        scope.launch {
+            runCatching {
+                db.withTransaction {
+                    val currentLoan = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
+                    val current = db.financialLoanEntries().getForLoan(loan.id).firstOrNull { it.id == entry.id }
+                        ?: error("گردش پیدا نشد.")
+                    val signed = if (current.entryKind == "draw") {
+                        if (currentLoan.kind == "lend") -(current.amountMinor + current.feeMinor)
+                        else current.amountMinor - current.feeMinor
+                    } else {
+                        if (currentLoan.kind == "lend") current.amountMinor + current.extraMinor - current.feeMinor
+                        else -(current.amountMinor + current.feeMinor)
+                    }
+                    db.accounts().adjustBalance(current.accountId, -signed)
+                    db.transactions().delete(current.id)
+                    db.financialLoanEntries().delete(current.id)
+                    val remainingEntries = db.financialLoanEntries().getForLoan(loan.id)
+                    val balance = FinancialLoanCalculator.calculate(remainingEntries, financeTodayDate())
+                    db.financialLoans().setStatus(loan.id, if (balance.remainingMinor == 0L) "cleared" else "open")
+                }
+            }.onSuccess { editingLoanEntry = null }
+                .onFailure { notice = it.message ?: "حذف گردش ناموفق بود." }
+        }
+    })
 
     drawLoan?.let { loan ->
         LoanDrawDialog(loan, accounts, onDismiss = { drawLoan = null }) { amount, account, date, due, note, fee, extra ->
@@ -965,6 +989,99 @@ private fun FinanceDetailLine(label: String, value: String) {
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
+@Composable
+private fun LoanEntryEditDialog(
+    entry: FinancialLoanEntryEntity,
+    loan: FinancialLoanEntity,
+    accounts: List<AccountEntity>,
+    onDismiss: () -> Unit,
+    onSave: (FinancialLoanEntryEntity) -> Unit,
+    onDelete: () -> Unit
+) {
+    var amount by remember(entry.id) { mutableStateOf(entry.amountMinor.toString()) }
+    var date by remember(entry.id) { mutableStateOf(entry.dateValue) }
+    var due by remember(entry.id) { mutableStateOf(entry.dueDate) }
+    var fee by remember(entry.id) { mutableStateOf(entry.feeMinor.toString()) }
+    var extra by remember(entry.id) { mutableStateOf(entry.extraMinor.toString()) }
+    var note by remember(entry.id) { mutableStateOf(entry.note) }
+    var accountId by remember(entry.id) { mutableStateOf(entry.accountId) }
+    var expanded by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val matching = accounts.filter { it.currencyCode == loan.currencyCode }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (entry.entryKind == "draw") "ویرایش افزایش مبلغ" else "ویرایش پرداخت") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                AmountField(value = amount, onValueChange = { amount = it }, label = "مبلغ", currency = loan.currencyCode)
+                Box {
+                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(matching.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب")
+                    }
+                    DropdownMenu(expanded, { expanded = false }) {
+                        matching.forEach { account ->
+                            DropdownMenuItem(text = { Text(account.name) }, onClick = {
+                                accountId = account.id
+                                expanded = false
+                            })
+                        }
+                    }
+                }
+                OutlinedTextField(date, { date = it.take(10); error = "" },
+                    label = { Text("تاریخ شمسی") }, singleLine = true)
+                if (entry.entryKind == "draw") {
+                    OutlinedTextField(due, { due = it.take(10); error = "" },
+                        label = { Text("سررسید اختیاری شمسی") }, singleLine = true)
+                }
+                AmountField(value = fee, onValueChange = { fee = it }, label = "کارمزد انتقال", currency = loan.currencyCode)
+                if (loan.kind == "lend") {
+                    AmountField(value = extra, onValueChange = { extra = it },
+                        label = if (entry.entryKind == "draw") "مبلغ اضافه توافقی" else "مبلغ اضافه دریافتی",
+                        currency = loan.currencyCode)
+                }
+                OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val n = amount.financeLatinDigits().toLongOrNull()
+                val f = fee.financeLatinDigits().toLongOrNull()
+                val x = extra.financeLatinDigits().toLongOrNull()
+                val normalizedDate = date.financeLatinDigits()
+                val normalizedDue = due.financeLatinDigits()
+                when {
+                    n == null || n <= 0L -> error = "مبلغ معتبر وارد کن."
+                    f == null || f < 0L || x == null || x < 0L -> error = "کارمزد و مبلغ اضافه معتبر وارد کن."
+                    !Regex("\\d{4,}-\\d{2}-\\d{2}").matches(normalizedDate) -> error = "تاریخ معتبر وارد کن."
+                    entry.entryKind == "draw" && normalizedDue.isNotBlank() &&
+                        (!Regex("\\d{4,}-\\d{2}-\\d{2}").matches(normalizedDue) || normalizedDue < normalizedDate) ->
+                        error = "سررسید معتبر و هم‌زمان یا بعد از تاریخ ثبت وارد کن."
+                    matching.none { it.id == accountId } -> error = "حساب را انتخاب کن."
+                    else -> onSave(entry.copy(amountMinor = n, dateValue = normalizedDate,
+                        dueDate = if (entry.entryKind == "draw") normalizedDue else "",
+                        feeMinor = f, extraMinor = if (loan.kind == "lend") x else 0L,
+                        accountId = accountId, note = note.trim()))
+                }
+            }) { Text("ذخیره تغییرات") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { confirmDelete = true }) { Text("حذف گردش", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text("انصراف") }
+            }
+        }
+    )
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("حذف این گردش؟") },
+        text = { Text("اثر این گردش از موجودی حساب و مانده پرونده حذف می‌شود.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("حذف") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("انصراف") } }
+    )
+}
+
 @Composable
 private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEntity>, onDismiss: () -> Unit,
     onSave: (Long, AccountEntity, String, String, String, Long, Long) -> Unit) {
