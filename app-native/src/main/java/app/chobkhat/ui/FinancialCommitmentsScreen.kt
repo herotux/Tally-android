@@ -479,20 +479,17 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             "مجموع پرداخت‌ها از مبلغ تعهدشده بیشتر می‌شود؛ ابتدا پرداخت‌های مرتبط را اصلاح کن."
                         }
                         if (current.entryKind == "draw") {
-                            val earliestPayment = db.financialLoanEntries().getForLoan(loan.id)
-                                .filter { it.entryKind != "draw" }.minOfOrNull { it.dateValue }
-                            require(earliestPayment == null || updated.dateValue <= earliestPayment) {
-                                "تاریخ مبلغ جدید نمی‌تواند بعد از پرداخت‌های ثبت‌شده باشد."
-                            }
                             require(updated.dueDate.isBlank() || updated.dueDate >= updated.dateValue) {
                                 "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
                             }
-                        } else {
-                            val firstDraw = db.financialLoanEntries().getForLoan(loan.id)
-                                .filter { it.entryKind == "draw" }.minOfOrNull { it.dateValue }
-                            require(firstDraw == null || updated.dateValue >= firstDraw) {
-                                "تاریخ پرداخت نمی‌تواند پیش از نخستین مبلغ پرونده باشد."
-                            }
+                        }
+                        val firstProjectedDraw = projectedEntries.filter { it.entryKind == "draw" }
+                            .minOfOrNull { it.dateValue }
+                        val earliestProjectedPayment = projectedEntries.filter { it.entryKind != "draw" }
+                            .minOfOrNull { it.dateValue }
+                        require(firstProjectedDraw == null || earliestProjectedPayment == null ||
+                            earliestProjectedPayment >= firstProjectedDraw) {
+                            "تاریخ پرداخت نمی‌تواند پیش از نخستین مبلغ پرونده باشد."
                         }
                         fun signed(row: FinancialLoanEntryEntity): Long =
                             if (row.entryKind == "draw") {
@@ -546,11 +543,17 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     db.transactions().delete(current.id)
                     db.financialLoanEntries().delete(current.id)
                     val remainingEntries = db.financialLoanEntries().getForLoan(loan.id)
-                    val drawTotal = remainingEntries.filter { it.entryKind == "draw" }
-                        .sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
-                    val paymentTotal = remainingEntries.filter { it.entryKind != "draw" }.sumOf { it.amountMinor }
+                    val drawRows = remainingEntries.filter { it.entryKind == "draw" }
+                    val paymentRows = remainingEntries.filter { it.entryKind != "draw" }
+                    val drawTotal = drawRows.sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
+                    val paymentTotal = paymentRows.sumOf { it.amountMinor }
                     require(paymentTotal <= drawTotal) {
                         "حذف این افزایش مبلغ باعث می‌شود پرداخت‌های ثبت‌شده از مبلغ تعهدشده بیشتر شوند."
+                    }
+                    val firstDraw = drawRows.minOfOrNull { it.dateValue }
+                    val firstPayment = paymentRows.minOfOrNull { it.dateValue }
+                    require(firstDraw == null || firstPayment == null || firstPayment >= firstDraw) {
+                        "حذف این مبلغ باعث می‌شود تاریخ پرداختی پیش از نخستین مبلغ پرونده قرار بگیرد."
                     }
                     val balance = FinancialLoanCalculator.calculate(remainingEntries, financeTodayDate())
                     db.financialLoans().setStatus(loan.id, if (balance.remainingMinor == 0L) "cleared" else "open")
