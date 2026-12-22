@@ -23,7 +23,8 @@ data class FinancialLoanBalance(
     val draws: List<FinancialLoanDrawBalance>,
     val nextDueDate: String?,
     val nextDueAmountMinor: Long,
-    val overdueAmountMinor: Long
+    val overdueAmountMinor: Long,
+    val unappliedPaymentMinor: Long
 )
 
 object FinancialLoanCalculator {
@@ -52,11 +53,14 @@ object FinancialLoanCalculator {
         // Each payment is applied to the earliest due outstanding draw. This
         // allocation is recalculated from the ledger, so edits/deletions cannot
         // leave stale allocation references behind.
+        var unappliedTotal = 0L
         payments.forEach { payment ->
             var unapplied = payment.amountMinor.coerceAtLeast(0L)
             for (index in balances.indices) {
                 if (unapplied == 0L) break
                 val current = balances[index]
+                // A repayment cannot settle a draw that did not exist yet.
+                if (current.draw.dateValue > payment.dateValue) continue
                 if (current.remainingMinor <= 0L) continue
                 val applied = minOf(unapplied, current.remainingMinor)
                 balances[index] = current.copy(
@@ -65,6 +69,7 @@ object FinancialLoanCalculator {
                 )
                 unapplied -= applied
             }
+            unappliedTotal = safeAdd(unappliedTotal, unapplied)
         }
 
         val total = balances.fold(0L) { acc, item -> safeAdd(acc, item.originalOwedMinor) }
@@ -91,7 +96,8 @@ object FinancialLoanCalculator {
             draws = balances,
             nextDueDate = next?.second,
             nextDueAmountMinor = next?.first?.remainingMinor ?: 0L,
-            overdueAmountMinor = overdue
+            overdueAmountMinor = overdue,
+            unappliedPaymentMinor = unappliedTotal
         )
     }
 
