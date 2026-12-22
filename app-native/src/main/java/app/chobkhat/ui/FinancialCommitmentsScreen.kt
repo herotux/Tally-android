@@ -531,8 +531,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 }.onSuccess { editingLoanEntry = null }
                     .onFailure { notice = it.message ?: "ویرایش گردش ناموفق بود." }
             }
-        }
-    }, onDelete = {
+        }, onDelete = {
         scope.launch {
             runCatching {
                 db.withTransaction {
