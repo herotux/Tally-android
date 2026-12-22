@@ -72,6 +72,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     var statusFilter by rememberSaveable { mutableStateOf("all") }
     var personQuery by rememberSaveable { mutableStateOf("") }
     var loanKindFilter by rememberSaveable { mutableStateOf("all") }
+    var loanStatusFilter by rememberSaveable { mutableStateOf("all") }
     var loanQuery by rememberSaveable { mutableStateOf("") }
     val selectedRange = selectedPeriod?.let { homeDateRange(it, periodAnchor, rangeStart, rangeEnd) }
     val today = remember { financeTodayDate() }
@@ -185,9 +186,16 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             }
         } else {
             val filteredLoans = loans.filter { loan ->
+                val activityDates = loanEntries.filter { it.loanId == loan.id }.mapNotNull {
+                    financeDateMillis(it.dueDate.ifBlank { it.dateValue })
+                }
+                val periodMatches = selectedRange == null ||
+                    activityDates.any { it >= selectedRange.start && it < selectedRange.end } ||
+                    (financeDateMillis(loan.dateValue)?.let { it >= selectedRange.start && it < selectedRange.end } == true)
                 (loanKindFilter == "all" || loan.kind == loanKindFilter) &&
+                    (loanStatusFilter == "all" || loan.status == loanStatusFilter) &&
                     (loanQuery.isBlank() || loan.person.contains(loanQuery.trim(), true) || loan.note.contains(loanQuery.trim(), true)) &&
-                    (selectedRange == null || (financeDateMillis(loan.dateValue)?.let { it >= selectedRange.start && it < selectedRange.end } == true))
+                    periodMatches
             }
             val lend = filteredLoans.filter { it.kind == "lend" && loanLeft(it.id) > 0 }
             val borrow = filteredLoans.filter { it.kind == "borrow" && loanLeft(it.id) > 0 }
@@ -199,6 +207,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 FilterChip(loanKindFilter == "all", { loanKindFilter = "all" }, label = { Text("همه") })
                 FilterChip(loanKindFilter == "lend", { loanKindFilter = "lend" }, label = { Text("طلب‌ها") })
                 FilterChip(loanKindFilter == "borrow", { loanKindFilter = "borrow" }, label = { Text("بدهی‌ها") })
+                FilterChip(loanStatusFilter == "all", { loanStatusFilter = "all" }, label = { Text("همه وضعیت‌ها") })
+                FilterChip(loanStatusFilter == "open", { loanStatusFilter = "open" }, label = { Text("باز") })
+                FilterChip(loanStatusFilter == "cleared", { loanStatusFilter = "cleared" }, label = { Text("تسویه‌شده") })
+                FilterChip(loanStatusFilter == "writeoff", { loanStatusFilter = "writeoff" }, label = { Text("بخشوده‌شده") })
             }
             OutlinedTextField(loanQuery, { loanQuery = it }, modifier = Modifier.fillMaxWidth(),
                 singleLine = true, placeholder = { Text("جست‌وجوی طرف حساب") })
@@ -622,7 +634,7 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
             FinanceDetailLine("تاریخ ایجاد", financeDateLabel(loan.dateValue))
             FinanceDetailLine("وضعیت", when (loan.status) { "writeoff" -> "بخشوده‌شده"; "cleared" -> "تسویه‌شده"; else -> "باز" })
             Text("گردش پرونده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            entries.sortedBy { it.dateValue }.forEach { entry ->
+            entries.sortedBy { financeDateMillis(it.dateValue) ?: Long.MAX_VALUE }.forEach { entry ->
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
