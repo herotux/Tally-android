@@ -387,6 +387,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 scope.launch { db.financialLoans().setStatus(loan.id, "writeoff") }
                 selectedLoan = null
             },
+            onReopen = {
+                scope.launch { db.financialLoans().setStatus(loan.id, if (loanLeft(loan.id) == 0L) "cleared" else "open") }
+                selectedLoan = null
+            },
             onEdit = { editLoan = loan; selectedLoan = null },
             onDelete = {
                 scope.launch {
@@ -784,7 +788,7 @@ private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDism
 @Composable
 private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEntryEntity>, remaining: Long,
     onDismiss: () -> Unit, onPayment: () -> Unit, onAddDraw: () -> Unit, onWriteOff: () -> Unit,
-    onEdit: () -> Unit, onDelete: () -> Unit) {
+    onReopen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val balance = remember(entries) { FinancialLoanCalculator.calculate(entries, financeTodayDate()) }
     val progress = if (balance.totalOwedMinor > 0L)
         ((balance.totalPaidMinor.toDouble() / balance.totalOwedMinor.toDouble()) * 100.0).toInt().coerceIn(0, 100)
@@ -839,6 +843,9 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
                         Text(formatAmount(entry.amountMinor), fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+            if (loan.status == "writeoff") {
+                Button(onClick = onReopen, modifier = Modifier.fillMaxWidth()) { Text("بازگشایی پرونده") }
             }
             if (remaining > 0 && loan.status == "open") {
                 Button(onClick = onPayment, modifier = Modifier.fillMaxWidth()) {
