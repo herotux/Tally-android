@@ -804,8 +804,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CommitmentActions(item: FinancialCommitmentEntity, onDismiss: () -> Unit, onSettle: () -> Unit,
-    onReturn: () -> Unit, onReopen: () -> Unit, onEntryEdit: (FinancialLoanEntryEntity) -> Unit,
-    onEdit: () -> Unit, onDelete: () -> Unit) {
+    onReturn: () -> Unit, onReopen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     var confirmDelete by remember(item.id) { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
