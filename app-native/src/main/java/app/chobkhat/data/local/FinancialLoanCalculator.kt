@@ -1,5 +1,7 @@
 package app.chobkhat.data.local
 
+import app.chobkhat.core.date.financeNextMonth
+
 /**
  * Deterministic loan ledger calculation.
  *
@@ -67,22 +69,27 @@ object FinancialLoanCalculator {
         val total = balances.fold(0L) { acc, item -> safeAdd(acc, item.originalOwedMinor) }
         val left = balances.fold(0L) { acc, item -> safeAdd(acc, item.remainingMinor) }
         val paid = total - left
-        val dueRows = balances.filter { it.remainingMinor > 0L && it.draw.dueDate.isNotBlank() }
-            .sortedWith(compareBy<FinancialLoanDrawBalance> { it.draw.dueDate }
-                .thenBy { it.draw.dateValue }.thenBy { it.draw.createdAt })
+        // Tally's fallback reminder for a draw without an explicit due date is
+        // one month after that draw. Keep the original stored dueDate untouched.
+        val dueRows = balances.filter { it.remainingMinor > 0L }
+            .map { item ->
+                item to item.draw.dueDate.ifBlank { financeNextMonth(item.draw.dateValue, 1) }
+            }
+            .sortedWith(compareBy<Pair<FinancialLoanDrawBalance, String>> { it.second }
+                .thenBy { it.first.draw.dateValue }.thenBy { it.first.draw.createdAt })
 
         val next = dueRows.firstOrNull()
         val overdue = dueRows.asSequence()
-            .filter { it.draw.dueDate <= today }
-            .fold(0L) { acc, item -> safeAdd(acc, item.remainingMinor) }
+            .filter { it.second.isNotBlank() && it.second <= today }
+            .fold(0L) { acc, item -> safeAdd(acc, item.first.remainingMinor) }
 
         return FinancialLoanBalance(
             totalOwedMinor = total,
             totalPaidMinor = paid,
             remainingMinor = left,
             draws = balances,
-            nextDueDate = next?.draw?.dueDate,
-            nextDueAmountMinor = next?.remainingMinor ?: 0L,
+            nextDueDate = next?.second,
+            nextDueAmountMinor = next?.first?.remainingMinor ?: 0L,
             overdueAmountMinor = overdue
         )
     }
