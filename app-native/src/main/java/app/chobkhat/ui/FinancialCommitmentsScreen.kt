@@ -230,9 +230,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     (loanKindFilter == "all" || loan.kind == loanKindFilter) &&
                         (loanStatusFilter == "all" ||
                             (loanStatusFilter == "overdue" && (loanBalancesById[loan.id]?.overdueAmountMinor ?: 0L) > 0L) ||
+                            (loanStatusFilter == "partial" && (loanBalancesById[loan.id]?.totalPaidMinor ?: 0L) > 0L && loanLeft(loan.id) > 0L) ||
                             (loanStatusFilter == "open" && loan.status == "open" &&
                                 (loanBalancesById[loan.id]?.overdueAmountMinor ?: 0L) == 0L) ||
-                            (loanStatusFilter != "overdue" && loanStatusFilter != "open" && loan.status == loanStatusFilter)) &&
+                            (loanStatusFilter != "overdue" && loanStatusFilter != "partial" && loanStatusFilter != "open" && loan.status == loanStatusFilter)) &&
                         (normalizedLoanQuery.isBlank() || loan.person.contains(normalizedLoanQuery, true) || loan.note.contains(normalizedLoanQuery, true)) &&
                         periodMatches
                 }
@@ -250,6 +251,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 FilterChip(loanStatusFilter == "all", { loanStatusFilter = "all" }, label = { Text("همه وضعیت‌ها") })
                 FilterChip(loanStatusFilter == "open", { loanStatusFilter = "open" }, label = { Text("باز") })
                 FilterChip(loanStatusFilter == "overdue", { loanStatusFilter = "overdue" }, label = { Text("معوق") })
+                FilterChip(loanStatusFilter == "partial", { loanStatusFilter = "partial" }, label = { Text("نیمه‌پرداخت‌شده") })
                 FilterChip(loanStatusFilter == "cleared", { loanStatusFilter = "cleared" }, label = { Text("تسویه‌شده") })
                 FilterChip(loanStatusFilter == "writeoff", { loanStatusFilter = "writeoff" }, label = { Text("بخشوده‌شده") })
             }
