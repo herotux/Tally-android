@@ -177,8 +177,8 @@ private fun SettingsSectionHeading(title: String, description: String) {
 }
 @Composable
 private fun SettingsEntry(icon: @Composable () -> Unit, title: String, description: String,
-    enabled: Boolean = true, onClick: () -> Unit = {}) {
-    Surface(modifier = Modifier.fillMaxWidth().then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+    onClick: () -> Unit = {}) {
+    Surface(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically,
