@@ -2,13 +2,6 @@ package app.chobkhat.data.local
 
 import app.chobkhat.core.date.financeNextMonth
 
-/**
- * Deterministic loan ledger calculation.
- *
- * Draw add-ons are part of the amount owed. Payment add-ons are cash-flow
- * adjustments and do not silently reduce principal. Payments are allocated
- * to the oldest outstanding draw first, using due date and then draw date.
- */
 data class FinancialLoanDrawBalance(
     val draw: FinancialLoanEntryEntity,
     val originalOwedMinor: Long,
@@ -24,21 +17,28 @@ data class FinancialLoanBalance(
     val nextDueDate: String?,
     val nextDueAmountMinor: Long,
     val overdueAmountMinor: Long,
-    val unappliedPaymentMinor: Long
+    val unappliedPaymentMinor: Long,
+    val monthlyReminderDate: String?,
+    val monthlyReminderAmountMinor: Long
 )
 
 object FinancialLoanCalculator {
-    fun calculate(
-        entries: List<FinancialLoanEntryEntity>,
-        today: String
-    ): FinancialLoanBalance {
+    fun calculate(entries: List<FinancialLoanEntryEntity>, today: String): FinancialLoanBalance {
         val draws = entries.asSequence()
             .filter { it.entryKind == "draw" }
-            .sortedWith(compareBy<FinancialLoanEntryEntity> {
-                it.dueDate.ifBlank { financeNextMonth(it.dateValue, 1) }
-            }.thenBy { it.dateValue }.thenBy { it.createdAt }.thenBy { it.id })
+            .sortedWith(compareBy<FinancialLoanEntryEntity> { it.dateValue }
+                .thenBy { it.createdAt }.thenBy { it.id })
             .toList()
 
+        // Tally allocates to dated draws first (earliest due date), then undated draws.
+        // Ties retain the original oldest-draw order.
+        val allocationOrder = draws.sortedWith(
+            compareBy<FinancialLoanEntryEntity> { if (it.dueDate.isBlank()) 1 else 0 }
+                .thenBy { it.dueDate }
+                .thenBy { it.dateValue }
+                .thenBy { it.createdAt }
+                .thenBy { it.id }
+        )
         val payments = entries.asSequence()
             .filter { it.entryKind != "draw" }
             .sortedWith(compareBy<FinancialLoanEntryEntity> { it.dateValue }
@@ -49,55 +49,74 @@ object FinancialLoanCalculator {
             val owed = safeAdd(draw.amountMinor, draw.feeMinor, draw.extraMinor)
             FinancialLoanDrawBalance(draw, owed, 0L, owed)
         }.toMutableList()
+        val indexById = balances.mapIndexed { index, item -> item.draw.id to index }.toMap()
 
-        // Each payment is applied to the earliest due outstanding draw. This
-        // allocation is recalculated from the ledger, so edits/deletions cannot
-        // leave stale allocation references behind.
-        var unappliedTotal = 0L
-        payments.forEach { payment ->
-            var unapplied = payment.amountMinor.coerceAtLeast(0L)
-            for (index in balances.indices) {
-                if (unapplied == 0L) break
+        fun allocate(available: Long, eligibleOnOrBefore: String?): Long {
+            var credit = available
+            for (draw in allocationOrder) {
+                if (credit <= 0L) break
+                if (eligibleOnOrBefore != null && draw.dateValue > eligibleOnOrBefore) continue
+                val index = indexById[draw.id] ?: continue
                 val current = balances[index]
-                // A repayment cannot settle a draw that did not exist yet.
-                if (current.draw.dateValue > payment.dateValue) continue
                 if (current.remainingMinor <= 0L) continue
-                val applied = minOf(unapplied, current.remainingMinor)
+                val applied = minOf(credit, current.remainingMinor)
                 balances[index] = current.copy(
                     paidMinor = safeAdd(current.paidMinor, applied),
                     remainingMinor = current.remainingMinor - applied
                 )
-                unapplied -= applied
+                credit -= applied
             }
-            unappliedTotal = safeAdd(unappliedTotal, unapplied)
+            return credit
         }
+
+        // Payments made before a later draw remain as credit and are applied when
+        // that draw exists, matching Tally's loan ledger behaviour.
+        var credit = 0L
+        payments.forEach { payment ->
+            credit = safeAdd(credit, payment.amountMinor.coerceAtLeast(0L))
+            credit = allocate(credit, payment.dateValue)
+        }
+        credit = allocate(credit, null)
 
         val total = balances.fold(0L) { acc, item -> safeAdd(acc, item.originalOwedMinor) }
         val left = balances.fold(0L) { acc, item -> safeAdd(acc, item.remainingMinor) }
         val paid = total - left
-        // Tally's fallback reminder for a draw without an explicit due date is
-        // one month after that draw. Keep the original stored dueDate untouched.
-        val dueRows = balances.filter { it.remainingMinor > 0L }
-            .map { item ->
-                item to item.draw.dueDate.ifBlank { financeNextMonth(item.draw.dateValue, 1) }
-            }
-            .sortedWith(compareBy<Pair<FinancialLoanDrawBalance, String>> { it.second }
-                .thenBy { it.first.draw.dateValue }.thenBy { it.first.draw.createdAt })
 
-        val next = dueRows.firstOrNull()
-        val overdue = dueRows.asSequence()
-             .filter { it.second.isNotBlank() && it.second < today }
-            .fold(0L) { acc, item -> safeAdd(acc, item.first.remainingMinor) }
+        val datedOutstanding = balances.filter { it.remainingMinor > 0L && it.draw.dueDate.isNotBlank() }
+            .sortedWith(compareBy<FinancialLoanDrawBalance> { it.draw.dueDate }
+                .thenBy { it.draw.dateValue }.thenBy { it.draw.createdAt })
+        val next = datedOutstanding.firstOrNull()
+        val dueThrough = next?.draw?.dueDate?.let { if (it > today) it else today }
+        val dueAmount = if (dueThrough == null) 0L else datedOutstanding.asSequence()
+            .filter { it.draw.dueDate <= dueThrough }
+            .fold(0L) { acc, item -> safeAdd(acc, item.remainingMinor) }
+        val overdue = datedOutstanding.asSequence()
+            .filter { it.draw.dueDate < today }
+            .fold(0L) { acc, item -> safeAdd(acc, item.remainingMinor) }
+
+        // Tally's monthly fallback is a reminder, not a contractual due date.
+        // It is based on the oldest still-outstanding undated draw, only when
+        // no dated outstanding draw remains.
+        val undatedOutstanding = balances.filter { it.remainingMinor > 0L && it.draw.dueDate.isBlank() }
+            .sortedWith(compareBy<FinancialLoanDrawBalance> { it.draw.dateValue }
+                .thenBy { it.draw.createdAt })
+        val reminderDate = if (next == null) undatedOutstanding.firstOrNull()?.draw?.dateValue
+            ?.let { financeNextMonth(it, 1) } else null
+        val reminderAmount = if (reminderDate != null) undatedOutstanding.fold(0L) { acc, item ->
+            safeAdd(acc, item.remainingMinor)
+        } else 0L
 
         return FinancialLoanBalance(
             totalOwedMinor = total,
             totalPaidMinor = paid,
             remainingMinor = left,
             draws = balances,
-            nextDueDate = next?.second,
-            nextDueAmountMinor = next?.first?.remainingMinor ?: 0L,
+            nextDueDate = next?.draw?.dueDate,
+            nextDueAmountMinor = dueAmount,
             overdueAmountMinor = overdue,
-            unappliedPaymentMinor = unappliedTotal
+            unappliedPaymentMinor = credit,
+            monthlyReminderDate = reminderDate,
+            monthlyReminderAmountMinor = reminderAmount
         )
     }
 
