@@ -73,7 +73,9 @@ internal fun FinancialRecordWizardSheet(
     var person by remember(initial?.id) { mutableStateOf(initial?.person.orEmpty()) }
     var amount by remember(initial?.id) { mutableStateOf(initial?.amountMinor?.toString().orEmpty()) }
     var currency by remember(initial?.id) { mutableStateOf(initial?.currencyCode ?: accounts.firstOrNull()?.currencyCode ?: "IRR") }
-    var due by remember(initial?.id) { mutableStateOf(initial?.dueDate ?: "") }
+    var due by remember(initial?.id, type) {
+        mutableStateOf(initial?.dueDate ?: if (type == FinancialWizardType.LEND || type == FinancialWizardType.BORROW) "" else app.chobkhat.core.date.financeTodayDate())
+    }
     var recordDate by remember(initial?.id) { mutableStateOf(app.chobkhat.core.date.financeTodayDate()) }
     var count by remember(initial?.id) { mutableStateOf((initial?.parts?.takeIf { it > 0 } ?: 12).toString()) }
     var amountMode by remember(initial?.id) { mutableStateOf("total") }
