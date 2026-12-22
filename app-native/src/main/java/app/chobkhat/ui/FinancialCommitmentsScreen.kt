@@ -255,7 +255,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     }
 
     if (showEditor) CommitmentEditor(editCommitment, if (tab == 0) "installment" else "check",
-        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, checkNo, bank, note ->
+        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, amountMode, frequencyDays, checkNo, bank, note ->
         scope.launch {
             runCatching {
                 db.withTransaction {
@@ -271,15 +271,21 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     } else {
                         val group = if (tab == 0) UUID.randomUUID().toString() else ""
                         val number = if (tab == 0) count.coerceIn(1, 360) else 1
+                        val baseAmount = if (tab == 0 && amountMode == "total") amount / number else amount
+                        val remainder = if (tab == 0 && amountMode == "total") (amount % number).toInt() else 0
                         val newRows = (0 until number).map { i ->
-                            val dueDate = if (tab == 0) financeNextMonth(due, i) else due
+                            val dueDate = if (tab == 0) financeInstallmentDate(due, i, frequencyDays) else due
+                            val installmentAmount = baseAmount + if (i < remainder) 1L else 0L
+                            require(installmentAmount > 0L) { "مبلغ کل برای این تعداد قسط کافی نیست." }
                             FinancialCommitmentEntity(UUID.randomUUID().toString(), if (tab == 0) "installment" else "check",
-                                direction, title, person, amount, currency, dueDate,
+                                direction, title, person, installmentAmount, currency, dueDate,
                                 checkNumber = checkNo, bankName = bank, groupId = group,
                                 part = if (group.isNotBlank()) i + 1 else 0, parts = if (group.isNotBlank()) number else 0,
                                 note = note, payloadJson = JSONObject().put("kind", if (tab == 0) "installment" else "check")
                                     .put("direction", direction).put("title", title).put("person", person)
-                                    .put("amount", amount).put("currency", currency).put("due", dueDate)
+                                    .put("amount", installmentAmount).put("contractAmount", if (amountMode == "total") amount else amount * number)
+                                    .put("amountMode", amountMode).put("frequencyDays", frequencyDays)
+                                    .put("currency", currency).put("due", dueDate)
                                     .put("checkNo", checkNo).put("bank", bank).put("note", note).toString())
                         }
                         db.financialCommitments().upsertAll(newRows)
@@ -458,6 +464,16 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         text = { Text(it) }, confirmButton = { TextButton(onClick = { notice = null }) { Text("باشه") } }) }
 }
 
+private fun financeInstallmentDate(start: String, index: Int, intervalDays: Int): String {
+    if (index <= 0) return start
+    val millis = financeDateMillis(start) ?: return start
+    val calendar = Calendar.getInstance(ULocale("en_US@calendar=persian"))
+    calendar.timeInMillis = millis
+    calendar.add(Calendar.DAY_OF_MONTH, index * intervalDays)
+    val formatter = SimpleDateFormat("yyyy-MM-dd", ULocale("en_US@calendar=persian"))
+    return formatter.format(calendar.time)
+}
+
 private fun currencyTotals(rows: List<Pair<String, Long>>): String = rows.groupBy { it.first }
     .map { (currency, values) -> formatAmount(values.sumOf { it.second }) + " " + if (currency == "IRR") "ریال" else currency }
     .joinToString(" / ").ifBlank { "۰" }
@@ -482,6 +498,8 @@ private fun InstallmentPlanCard(rows: List<FinancialCommitmentEntity>, onClick: 
     val open = rows.filter { it.status == "open" }
     val paid = rows.filter { it.status == "done" }
     val remaining = open.sumOf { it.amountMinor }
+    val total = rows.sumOf { it.amountMinor }
+    val paidAmount = paid.sumOf { it.amountMinor }
     val next = open.minByOrNull { financeDateMillis(it.dueDate) ?: Long.MAX_VALUE }
     Surface(
         Modifier.width(238.dp).clickable(onClick = onClick),
@@ -494,8 +512,10 @@ private fun InstallmentPlanCard(rows: List<FinancialCommitmentEntity>, onClick: 
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(first.person.ifBlank { "بدون طرف حساب" }, style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(formatAmount(remaining) + " " + if (first.currencyCode == "IRR") "ریال" else if (first.currencyCode == "IRT") "تومان" else first.currencyCode,
+            Text("مانده: " + formatAmount(remaining) + " " + if (first.currencyCode == "IRR") "ریال" else if (first.currencyCode == "IRT") "تومان" else first.currencyCode,
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("کل برنامه: " + formatAmount(total) + " · پرداخت‌شده: " + formatAmount(paidAmount),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LinearProgressIndicator(
                 progress = if (rows.isEmpty()) 0f else (paid.size.toFloat() / rows.size.toFloat()).coerceIn(0f, 1f),
                 modifier = Modifier.fillMaxWidth()
@@ -557,7 +577,7 @@ private fun LoanCard(loan: FinancialLoanEntity, remaining: Long, count: Int, onC
 }
 @Composable
 private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, onDismiss: () -> Unit,
-    onSave: (String, String, String, Long, String, String, Int, String, String, String) -> Unit) {
+    onSave: (String, String, String, Long, String, String, Int, String, Int, String, String, String) -> Unit) {
     var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
     var direction by remember(initial) { mutableStateOf(initial?.direction ?: "pay") }
     var person by remember(initial) { mutableStateOf(initial?.person.orEmpty()) }
@@ -565,6 +585,8 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
     var currency by remember(initial) { mutableStateOf(initial?.currencyCode ?: "IRR") }
     var due by remember(initial) { mutableStateOf(initial?.dueDate ?: financeTodayDate()) }
     var count by remember(initial) { mutableStateOf((initial?.parts ?: 12).toString()) }
+    var amountMode by remember(initial) { mutableStateOf("total") }
+    var frequencyDays by remember(initial) { mutableIntStateOf(30) }
     var checkNo by remember(initial) { mutableStateOf(initial?.checkNumber.orEmpty()) }
     var bank by remember(initial) { mutableStateOf(initial?.bankName.orEmpty()) }
     var note by remember(initial) { mutableStateOf(initial?.note.orEmpty()) }
@@ -577,7 +599,28 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
             AmountField(value = amount, onValueChange = { amount = it }, label = "مبلغ", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
             OutlinedTextField(currency, { currency = it.uppercase().take(8) }, label = { Text("واحد پول") }, singleLine = true)
             OutlinedTextField(due, { due = it.take(10) }, label = { Text("سررسید (سال-ماه-روز شمسی)") }, singleLine = true)
-            if (kind == "installment" && initial == null) OutlinedTextField(count, { count = it.filter(Char::isDigit).take(3) }, label = { Text("تعداد اقساط") }, singleLine = true)
+            if (kind == "installment" && initial == null) {
+                Text("مبلغ واردشده مربوط به چیست؟", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(amountMode == "total", { amountMode = "total" }, label = { Text("کل قرارداد") })
+                    FilterChip(amountMode == "each", { amountMode = "each" }, label = { Text("مبلغ هر قسط") })
+                }
+                OutlinedTextField(count, { count = it.filter(Char::isDigit).take(3) }, label = { Text("تعداد اقساط") }, singleLine = true)
+                Text("فاصله پرداخت", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(frequencyDays == 7, { frequencyDays = 7 }, label = { Text("هفتگی") })
+                    FilterChip(frequencyDays == 14, { frequencyDays = 14 }, label = { Text("دو هفته") })
+                    FilterChip(frequencyDays == 30, { frequencyDays = 30 }, label = { Text("ماهانه") })
+                }
+                val parsedAmount = amount.financeLatinDigits().toLongOrNull() ?: 0L
+                val parsedCount = count.financeLatinDigits().toIntOrNull() ?: 0
+                if (parsedAmount > 0 && parsedCount in 1..360) {
+                    val total = if (amountMode == "total") parsedAmount else parsedAmount * parsedCount
+                    val each = if (amountMode == "total") parsedAmount / parsedCount else parsedAmount
+                    Text("مبلغ کل برنامه: " + formatAmount(total) + " · مبلغ پایه هر قسط: " + formatAmount(each),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
             if (kind == "check") {
                 OutlinedTextField(checkNo, { checkNo = it }, label = { Text("شماره چک") }, singleLine = true)
                 OutlinedTextField(bank, { bank = it }, label = { Text("بانک") }, singleLine = true)
@@ -594,7 +637,10 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
                 currency.isBlank() -> error = "واحد پول را وارد کن."
                 !Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due.financeLatinDigits()) -> error = "تاریخ را به شکل سال-ماه-روز وارد کن."
                 kind == "installment" && initial == null && parts !in 1..360 -> error = "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
-                else -> onSave(title.trim(), direction, person.trim(), n, currency, due.financeLatinDigits(), if (parts == 0) 1 else parts, checkNo.trim(), bank.trim(), note.trim())
+                kind == "installment" && initial == null && amountMode == "total" && n < parts.toLong() -> error = "مبلغ کل باید حداقل به اندازه تعداد اقساط باشد."
+                kind == "installment" && initial == null && amountMode == "each" && n > Long.MAX_VALUE / parts.coerceAtLeast(1) -> error = "مبلغ کل برنامه بیش از حد مجاز است."
+                else -> onSave(title.trim(), direction, person.trim(), n, currency, due.financeLatinDigits(), if (parts == 0) 1 else parts,
+                    amountMode, frequencyDays, checkNo.trim(), bank.trim(), note.trim())
             }
         }) { Text("ذخیره") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
