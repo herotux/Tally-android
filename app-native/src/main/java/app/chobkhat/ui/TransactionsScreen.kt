@@ -75,6 +75,10 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
     var accountFilter by rememberSaveable { mutableStateOf("") }
     var categoryFilter by rememberSaveable { mutableStateOf("") }
     var personFilter by rememberSaveable { mutableStateOf("") }
+    var fromAccountFilter by rememberSaveable { mutableStateOf("") }
+    var toAccountFilter by rememberSaveable { mutableStateOf("") }
+    var minAmountFilter by rememberSaveable { mutableStateOf("") }
+    var maxAmountFilter by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var selectedPeriod by rememberSaveable { mutableStateOf<HomePeriod?>(null) }
     var periodAnchor by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
@@ -92,9 +96,13 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
     val categories = remember(transactions) {
         transactions.map { transactionMeta(it).optString("category") }.filter { it.isNotBlank() }.distinct().sorted()
     }
-    val visible = remember(transactions, accountNames, counterpartyNames, typeFilter, accountFilter, categoryFilter, personFilter, query, selectedRange) {
-        transactions.filter { tx ->
+    val visible = remember(transactions, accountNames, counterpartyNames, typeFilter, accountFilter, categoryFilter, personFilter,
+        fromAccountFilter, toAccountFilter, minAmountFilter, maxAmountFilter, query, selectedRange) {
+        val filtered = transactions.filter { tx ->
             val meta = transactionMeta(tx)
+            val pair = findTransferPair(tx, transactions)
+            val source = if (tx.amountMinor < 0) tx else pair?.takeIf { it.amountMinor < 0 }
+            val destination = if (tx.amountMinor > 0) tx else pair?.takeIf { it.amountMinor > 0 }
             val matchesPeriod = selectedRange == null ||
                 (tx.occurredAtEpochMillis >= selectedRange.start && tx.occurredAtEpochMillis < selectedRange.end)
             val matchesType = when (typeFilter) {
@@ -106,19 +114,35 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
             }
             val category = meta.optString("category")
             val person = meta.optString("counterpartyId")
+            val amount = abs(tx.amountMinor)
+            val minAmount = minAmountFilter.toLongOrNull()
+            val maxAmount = maxAmountFilter.toLongOrNull()
+            val accountMatches = accountFilter.isBlank() || tx.accountId == accountFilter || pair?.accountId == accountFilter
             val haystack = listOf(tx.title, tx.kind, category, tx.amountMinor.toString(),
-                formatAmount(abs(tx.amountMinor)), accountNames[tx.accountId].orEmpty(),
+                formatAmount(amount), accountNames[tx.accountId].orEmpty(),
                 counterpartyNames[person].orEmpty(), meta.optString("description"),
                 meta.optString("hashtags")).joinToString(" ")
-            matchesPeriod && matchesType &&
-                (accountFilter.isBlank() || tx.accountId == accountFilter) &&
+            matchesPeriod && matchesType && accountMatches &&
                 (categoryFilter.isBlank() || category == categoryFilter) &&
                 (personFilter.isBlank() || person == personFilter) &&
+                (fromAccountFilter.isBlank() || source?.accountId == fromAccountFilter) &&
+                (toAccountFilter.isBlank() || destination?.accountId == toAccountFilter) &&
+                (minAmount == null || amount >= minAmount) && (maxAmount == null || amount <= maxAmount) &&
                 (query.isBlank() || haystack.contains(query.trim(), ignoreCase = true))
         }.sortedByDescending { it.occurredAtEpochMillis }
+        val emitted = mutableSetOf<String>()
+        filtered.filter { tx ->
+            if (!tx.isTransfer()) true
+            else if (tx.id in emitted) false
+            else {
+                emitted += tx.id
+                findTransferPair(tx, transactions)?.let { emitted += it.id }
+                true
+            }
+        }
     }
-    val activeFilterCount = listOf(accountFilter, categoryFilter, personFilter).count { it.isNotBlank() } +
-        if (typeFilter != TransactionFilter.ALL) 1 else 0
+    val activeFilterCount = listOf(accountFilter, categoryFilter, personFilter, fromAccountFilter, toAccountFilter,
+        minAmountFilter, maxAmountFilter).count { it.isNotBlank() } + if (typeFilter != TransactionFilter.ALL) 1 else 0
     val persianDate = remember { SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")) }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -172,6 +196,10 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                 accountNames[accountFilter]?.let { name -> FilterChip(true, { accountFilter = "" }, label = { Text("$name ×") }) }
                 if (categoryFilter.isNotBlank()) FilterChip(true, { categoryFilter = "" }, label = { Text("$categoryFilter ×") })
                 counterpartyNames[personFilter]?.let { name -> FilterChip(true, { personFilter = "" }, label = { Text("$name ×") }) }
+                accountNames[fromAccountFilter]?.let { name -> FilterChip(true, { fromAccountFilter = "" }, label = { Text("از $name ×") }) }
+                accountNames[toAccountFilter]?.let { name -> FilterChip(true, { toAccountFilter = "" }, label = { Text("به $name ×") }) }
+                if (minAmountFilter.isNotBlank() || maxAmountFilter.isNotBlank()) FilterChip(true, { minAmountFilter = ""; maxAmountFilter = "" },
+                    label = { Text("مبلغ ×") })
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -251,6 +279,25 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                     FilterChip(accountFilter.isBlank(), { accountFilter = "" }, label = { Text("همه حساب‌ها") })
                     accounts.forEach { account -> FilterChip(accountFilter == account.id, { accountFilter = account.id }, label = { Text(account.name) }) }
                 }
+                if (typeFilter == TransactionFilter.TRANSFER || typeFilter == TransactionFilter.ALL) {
+                    Text("حساب مبدأ", style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        FilterChip(fromAccountFilter.isBlank(), { fromAccountFilter = "" }, label = { Text("همه") })
+                        accounts.forEach { account -> FilterChip(fromAccountFilter == account.id, { fromAccountFilter = account.id }, label = { Text(account.name) }) }
+                    }
+                    Text("حساب مقصد", style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        FilterChip(toAccountFilter.isBlank(), { toAccountFilter = "" }, label = { Text("همه") })
+                        accounts.forEach { account -> FilterChip(toAccountFilter == account.id, { toAccountFilter = account.id }, label = { Text(account.name) }) }
+                    }
+                }
+                Text("محدوده مبلغ", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(minAmountFilter, { minAmountFilter = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f),
+                        singleLine = true, label = { Text("از") })
+                    OutlinedTextField(maxAmountFilter, { maxAmountFilter = it.filter(Char::isDigit) }, modifier = Modifier.weight(1f),
+                        singleLine = true, label = { Text("تا") })
+                }
                 if (typeFilter == TransactionFilter.INCOME || typeFilter == TransactionFilter.EXPENSE || typeFilter == TransactionFilter.ALL) {
                     Text("دسته‌بندی", style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -264,7 +311,10 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { typeFilter = TransactionFilter.ALL; accountFilter = ""; categoryFilter = ""; personFilter = ""; query = "" }) {
+                    TextButton(onClick = {
+                        typeFilter = TransactionFilter.ALL; accountFilter = ""; categoryFilter = ""; personFilter = ""
+                        fromAccountFilter = ""; toAccountFilter = ""; minAmountFilter = ""; maxAmountFilter = ""; query = ""
+                    }) {
                         Text("پاک‌کردن همه")
                     }
                     Button(onClick = { showFilters = false }) { Text("نمایش ${visible.size} تراکنش") }
