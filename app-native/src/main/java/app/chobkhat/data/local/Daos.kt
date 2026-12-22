@@ -43,6 +43,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :transactionId LIMIT 1")
     suspend fun get(transactionId: String): TransactionEntity?
 
+    @Query("SELECT * FROM transactions WHERE accountId = :accountId ORDER BY occurredAtEpochMillis DESC")
+    fun observeForAccount(accountId: String): Flow<List<TransactionEntity>>
+
     @Query("""
         SELECT transactions.* FROM transactions
         INNER JOIN accounts ON accounts.id = transactions.accountId
