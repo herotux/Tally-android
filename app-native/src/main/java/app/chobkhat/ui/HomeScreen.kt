@@ -212,11 +212,20 @@ fun HomeScreen(
         .observeRecentForCurrency(currency, 5)
         .collectAsState(initial = emptyList())
 
-    val currencyAccounts = accounts.filter { it.currencyCode == currency }
-    val balance = currencyAccounts.sumOf { it.balanceMinor }
-    val income = monthTx.filter { it.isIncome() }.sumOf { abs(it.amountMinor) }
-    val expense = monthTx.filter { it.isExpense() }.sumOf { abs(it.amountMinor) }
-    val weekExpense = weekTx.filter { it.isExpense() }.sumOf { abs(it.amountMinor) }
+    val currencyAccounts = remember(accounts, currency) { accounts.filter { it.currencyCode == currency } }
+    val balance = remember(currencyAccounts) { currencyAccounts.sumOf { it.balanceMinor } }
+    val monthlyTotals = remember(monthTx) {
+        monthTx.fold(0L to 0L) { totals, tx ->
+            when {
+                tx.isIncome() -> (totals.first + abs(tx.amountMinor)) to totals.second
+                tx.isExpense() -> totals.first to (totals.second + abs(tx.amountMinor))
+                else -> totals
+            }
+        }
+    }
+    val income = monthlyTotals.first
+    val expense = monthlyTotals.second
+    val weekExpense = remember(weekTx) { weekTx.asSequence().filter { it.isExpense() }.sumOf { abs(it.amountMinor) } }
     val unit = when (currency) {
         "IRR" -> "ریال"
         "IRT" -> "تومان"
