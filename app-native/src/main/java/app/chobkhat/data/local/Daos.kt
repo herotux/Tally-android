@@ -63,6 +63,9 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(transactions: List<TransactionEntity>)
 
+    @Query("DELETE FROM transactions WHERE id = :transactionId")
+    suspend fun delete(transactionId: String): Int
+
     @Query("""
         UPDATE transactions
         SET accountId = CASE WHEN accountId = :sourceAccountId THEN :targetAccountId ELSE accountId END,
