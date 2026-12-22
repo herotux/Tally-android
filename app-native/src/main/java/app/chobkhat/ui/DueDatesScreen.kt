@@ -76,6 +76,7 @@ fun DueDatesScreen(
                 }
             }
         }
+    }
 }
 
 @Composable
@@ -97,5 +98,4 @@ private fun DueShortcut(
                 fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1)
         }
     }
-}
 }
