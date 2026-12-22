@@ -111,13 +111,15 @@ fun CategorySummarySheet(
         .collectAsState(initial = emptyList())
     val previousTx by db.transactions().observeBetweenForCurrency(currency, previous.start, previous.end)
         .collectAsState(initial = emptyList())
-    val expenses = currentTx.filter { it.isExpenseReport() }
-    val income = currentTx.filter { it.isIncomeReport() }.sumOf { abs(it.amountMinor) }
-    val total = expenses.sumOf { abs(it.amountMinor) }
-    val previousTotal = previousTx.filter { it.isExpenseReport() }.sumOf { abs(it.amountMinor) }
-    val byCategory = expenses.groupBy { it.categoryLabel() }
-        .mapValues { (_, rows) -> rows.sumOf { abs(it.amountMinor) } }
-        .toList().sortedByDescending { it.second }
+    val expenses = remember(currentTx) { currentTx.filter { it.isExpenseReport() } }
+    val income = remember(currentTx) { currentTx.asSequence().filter { it.isIncomeReport() }.sumOf { abs(it.amountMinor) } }
+    val total = remember(expenses) { expenses.asSequence().sumOf { abs(it.amountMinor) } }
+    val previousTotal = remember(previousTx) { previousTx.asSequence().filter { it.isExpenseReport() }.sumOf { abs(it.amountMinor) } }
+    val byCategory = remember(expenses) {
+        expenses.groupBy { it.categoryLabel() }
+            .mapValues { (_, rows) -> rows.sumOf { abs(it.amountMinor) } }
+            .toList().sortedByDescending { it.second }
+    }
     val elapsedEnd = minOf(System.currentTimeMillis(), range.end)
     val elapsedDays = (((elapsedEnd - range.start).coerceAtLeast(1L)) / 86_400_000L + 1L).coerceAtLeast(1L)
     val dailyAverage = total / elapsedDays
