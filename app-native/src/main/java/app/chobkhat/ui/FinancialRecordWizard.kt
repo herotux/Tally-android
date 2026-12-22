@@ -117,7 +117,7 @@ internal fun FinancialRecordWizardSheet(
                 isLoan && !Regex("\\d{4,}-\\d{2}-\\d{2}").matches(recordDate.financeLatinDigits()) -> "تاریخ ثبت را به شکل سال-ماه-روز شمسی وارد کن."
                 isLoan && due.isNotBlank() && !validDate -> "سررسید را به شکل سال-ماه-روز شمسی وارد کن."
                 isLoan && due.isNotBlank() && due.financeLatinDigits() < recordDate.financeLatinDigits() -> "سررسید نمی‌تواند پیش از تاریخ ثبت باشد."
-                isLoan && (parsedFee == null || parsedFee < 0L) -> "کارمزد انتقال معتبر وارد کن."
+                isLoan && (parsedFee == null || parsedFee < 0L) -> if (type == FinancialWizardType.BORROW) "هزینه اضافه روی بدهی معتبر وارد کن." else "کارمزد انتقال معتبر وارد کن."
                 type == FinancialWizardType.LEND && (parsedExtra == null || parsedExtra < 0L) -> "مبلغ اضافه معتبر وارد کن."
                 !isLoan && !validDate -> "تاریخ را به شکل سال-ماه-روز شمسی وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && parsedCount !in 1..360 -> "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
@@ -216,7 +216,7 @@ internal fun FinancialRecordWizardSheet(
                                     }
                                 }
                             }
-                            AmountField(value = transferFee, onValueChange = { transferFee = it }, label = "کارمزد انتقال", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                            AmountField(value = transferFee, onValueChange = { transferFee = it }, label = if (type == FinancialWizardType.BORROW) "هزینه اضافه روی بدهی" else "کارمزد انتقال", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
                             if (type == FinancialWizardType.LEND) {
                                 AmountField(value = extraAmount, onValueChange = { extraAmount = it }, label = "مبلغ اضافه / توافقی", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
                             }
@@ -268,7 +268,7 @@ internal fun FinancialRecordWizardSheet(
                                 } else WizardDetailLine("سررسید", due)
                                 if (isLoan) {
                                     WizardDetailLine("حساب", account?.name ?: "انتخاب نشده")
-                                    WizardDetailLine("کارمزد انتقال", formatAmount(transferFee.financeLatinDigits().toLongOrNull() ?: 0L))
+                                    WizardDetailLine(if (type == FinancialWizardType.BORROW) "هزینه اضافه روی بدهی" else "کارمزد انتقال", formatAmount(transferFee.financeLatinDigits().toLongOrNull() ?: 0L))
                                     if (type == FinancialWizardType.LEND) WizardDetailLine("مبلغ اضافه", formatAmount(extraAmount.financeLatinDigits().toLongOrNull() ?: 0L))
                                 }
                                 if (type == FinancialWizardType.INSTALLMENT && initial == null) {
