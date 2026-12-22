@@ -481,6 +481,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         require(projectedPayments <= projectedDrawTotal) {
                             "مجموع پرداخت‌ها از مبلغ تعهدشده بیشتر می‌شود؛ ابتدا پرداخت‌های مرتبط را اصلاح کن."
                         }
+                        val projectedBalance = FinancialLoanCalculator.calculate(projectedEntries, financeTodayDate())
+                        require(projectedBalance.unappliedPaymentMinor == 0L) {
+                            "این تغییر باعث می‌شود بخشی از پرداخت‌ها پیش از ایجاد مبلغ مربوط ثبت شده یا بدون محل تخصیص بماند."
+                        }
                         if (current.entryKind == "draw") {
                             require(updated.dueDate.isBlank() || updated.dueDate >= updated.dateValue) {
                                 "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
@@ -559,6 +563,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         "حذف این مبلغ باعث می‌شود تاریخ پرداختی پیش از نخستین مبلغ پرونده قرار بگیرد."
                     }
                     val balance = FinancialLoanCalculator.calculate(remainingEntries, financeTodayDate())
+                    require(balance.unappliedPaymentMinor == 0L) {
+                        "حذف این گردش باعث می‌شود بخشی از پرداخت‌ها بدون مبلغ قابل تسویه باقی بماند."
+                    }
                     db.financialLoans().setStatus(loan.id, if (balance.remainingMinor == 0L) "cleared" else "open")
                 }
             }.onSuccess { editingLoanEntry = null }
