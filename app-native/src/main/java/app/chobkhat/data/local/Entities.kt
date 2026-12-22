@@ -15,7 +15,7 @@ data class AccountEntity(
     @ColumnInfo(defaultValue = "'{}'") val payloadJson: String = "{}"
 )
 
-@Entity(tableName = "transactions", indices = [Index(value = ["accountId"]), Index(value = ["occurredAtEpochMillis"])])
+@Entity(tableName = "transactions", indices = [Index(value = ["accountId", "occurredAtEpochMillis"]), Index(value = ["occurredAtEpochMillis"])])
 data class TransactionEntity(
     @PrimaryKey val id: String,
     val accountId: String,
