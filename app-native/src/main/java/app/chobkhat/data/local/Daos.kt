@@ -255,6 +255,14 @@ interface FinancialLoanDao {
     """)
     suspend fun findOpenMatching(kind: String, person: String, currencyCode: String): FinancialLoanEntity?
 
+    @Query("""
+        SELECT * FROM financial_loans
+        WHERE kind = :kind AND currencyCode = :currencyCode AND status = 'open'
+          AND payloadJson LIKE '%' || '"counterpartyId":"' || :counterpartyId || '"' || '%'
+        ORDER BY createdAt DESC LIMIT 1
+    """)
+    suspend fun findOpenMatchingCounterparty(kind: String, counterpartyId: String, currencyCode: String): FinancialLoanEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: FinancialLoanEntity)
 
