@@ -6,6 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+data class AccountTransactionCount(val accountId: String, val count: Int)
+
 @Dao
 interface AccountDao {
     @Query("SELECT * FROM accounts WHERE archived = 0 ORDER BY name COLLATE NOCASE")
@@ -85,6 +87,9 @@ interface TransactionDao {
 
     @Query("SELECT COUNT(*) FROM transactions WHERE accountId = :accountId")
     fun observeCountForAccount(accountId: String): Flow<Int>
+
+    @Query("SELECT accountId, COUNT(*) AS count FROM transactions GROUP BY accountId")
+    fun observeAccountTransactionCounts(): Flow<List<AccountTransactionCount>>
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
