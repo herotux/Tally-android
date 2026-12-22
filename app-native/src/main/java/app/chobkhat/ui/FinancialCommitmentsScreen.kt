@@ -603,6 +603,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
 @Composable
 private fun CommitmentActions(item: FinancialCommitmentEntity, onDismiss: () -> Unit, onSettle: () -> Unit,
     onReturn: () -> Unit, onReopen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    var confirmDelete by remember(item.id) { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -627,10 +628,17 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, onDismiss: () -> 
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (item.status == "open") OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("ویرایش") }
-                if (item.status == "open" || item.status == "returned") OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f)) { Text("حذف") }
+                if (item.status == "open" || item.status == "returned") OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f)) { Text("حذف") }
             }
         }
     }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("حذف مورد مالی؟") },
+        text = { Text("این مورد از فهرست اقساط و چک‌ها حذف خواهد شد.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("حذف") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("انصراف") } }
+    )
 }
 @Composable
 private fun AccountSettlement(item: FinancialCommitmentEntity, accounts: List<AccountEntity>, onDismiss: () -> Unit,
