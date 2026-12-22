@@ -26,7 +26,8 @@ class BluNotificationListener : NotificationListenerService() {
         if (hints.none { textValue.contains(it, ignoreCase = true) }) return
         scope.launch {
             val db = DatabaseProvider.get(applicationContext)
-            val linked = db.accountSmsSenders().findAccountsForSender("notification:blu")
+            val linked = db.accountSmsSenders().findEnabledSenders()
+                .filter { it.sender.equals("notification:blu", ignoreCase = true) }
             linked.forEach { link ->
                 db.smsInbox().insert(SmsInboxEntity(
                     id = UUID.nameUUIDFromBytes(("blu:" + sbn.key + ":" + link.accountId).toByteArray()).toString(),
