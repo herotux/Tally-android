@@ -44,10 +44,21 @@ private fun amountLatinDigits(value: String): String = value.map { c ->
     }
 }.joinToString("")
 
+private fun amountPersianDigits(value: String): String = value.map { c ->
+    if (c in '0'..'9') ('۰'.code + c.code - '0'.code).toChar() else c
+}.joinToString("")
+
+internal fun amountCurrencyLabel(code: String?): String = when (code?.uppercase()) {
+    "IRR" -> "ریال"
+    "IRT" -> "تومان"
+    null, "" -> ""
+    else -> code
+}
+
 private class GroupedAmountTransformation : VisualTransformation {
     override fun filter(text: androidx.compose.ui.text.AnnotatedString): TransformedText {
         val raw = text.text
-        val grouped = raw.reversed().chunked(3).joinToString(",").reversed()
+        val grouped = amountPersianDigits(raw.reversed().chunked(3).joinToString(",").reversed())
         val mapping = object : OffsetMapping {
             override fun originalToTransformed(offset: Int): Int {
                 val safe = offset.coerceIn(0, raw.length)
@@ -134,7 +145,7 @@ fun AmountField(
             enabled = enabled,
             label = { Text(label) },
             placeholder = { Text("۰") },
-            suffix = { if (!currency.isNullOrBlank()) Text(currency) },
+            suffix = { if (!currency.isNullOrBlank()) Text(amountCurrencyLabel(currency)) },
             trailingIcon = {
                 IconButton(enabled = enabled, onClick = {
                     expression = value
@@ -156,7 +167,7 @@ fun AmountField(
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        result?.let { "نتیجه: " + it.reversed().chunked(3).joinToString(",").reversed() } ?: expression,
+                        result?.let { "نتیجه: " + amountPersianDigits(it.reversed().chunked(3).joinToString(",").reversed()) } ?: expression,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
