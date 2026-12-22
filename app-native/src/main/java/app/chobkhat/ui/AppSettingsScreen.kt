@@ -50,9 +50,6 @@ fun AppSettingsScreen(
     onBack: () -> Unit,
     onChartSettingsClick: () -> Unit,
     onHomeLayoutClick: () -> Unit,
-    onInstallmentsClick: () -> Unit = {},
-    onChecksClick: () -> Unit = {},
-    onDebtsReceivablesClick: () -> Unit = {},
     onRestoreFinished: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -135,12 +132,6 @@ fun AppSettingsScreen(
             "چیدمان صفحه خانه", "انتخاب بخش‌های نمایشی و جابه‌جایی ترتیب کارت‌ها", onClick = onHomeLayoutClick)
         SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
             "تنظیمات نمودار", "نحوه نمایش مبلغ در مرکز نمودار خانه", onClick = onChartSettingsClick)
-        SettingsEntry({ Icon(Icons.Outlined.Event, contentDescription = null) },
-            "اقساط", "ساخت برنامه اقساط و پیگیری پرداخت و سررسید", onClick = onInstallmentsClick)
-        SettingsEntry({ Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null) },
-            "چک‌ها", "مدیریت چک‌های دریافتی و پرداختی و وضعیت وصول", onClick = onChecksClick)
-        SettingsEntry({ Icon(Icons.Outlined.CurrencyExchange, contentDescription = null) },
-            "بدهی و طلب", "مدیریت بدهی‌ها و مطالبات اشخاص و تسویه حساب", onClick = onDebtsReceivablesClick)
         SettingsEntry({ Icon(Icons.Outlined.Palette, contentDescription = null) },
             "ظاهر برنامه", "رنگ‌بندی و شیوه نمایش", enabled = false)
         SettingsEntry({ Icon(Icons.Outlined.Category, contentDescription = null) },
