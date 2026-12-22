@@ -116,15 +116,21 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     !(row.status == "open" && financeIsOverdue(row.dueDate, today))
             }
             val overdueRows = filteredRows.filter { it.status == "open" && financeIsOverdue(it.dueDate, today) }
-            val plans = if (tab == 0) filteredRows.groupBy { it.groupId.ifBlank { it.id } }.values
+            val planRows = allRows.filter { row ->
+                (directionFilter == "all" || row.direction == directionFilter) &&
+                    (personQuery.isBlank() || row.person.contains(personQuery.trim(), true) || row.title.contains(personQuery.trim(), true))
+            }
+            val plans = if (tab == 0) planRows.groupBy { it.groupId.ifBlank { it.id } }.values
                 .sortedBy { group -> group.mapNotNull { financeDateMillis(it.dueDate) }.minOrNull() ?: Long.MAX_VALUE }
                 else emptyList()
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(Modifier.weight(1f).clickable { showPeriodDialog = true },
                     shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Text(selectedRange?.label ?: "همه زمان‌ها", Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(selectedRange?.label ?: "همه زمان‌ها", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                        Text("⌄", style = MaterialTheme.typography.titleMedium)
+                    }
                 }
                 if (selectedPeriod != null) TextButton(onClick = { selectedPeriod = null }) { Text("همه زمان‌ها") }
             }
@@ -218,7 +224,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 singleLine = true, placeholder = { Text("جست‌وجوی طرف حساب") })
             Surface(Modifier.fillMaxWidth().clickable { showPeriodDialog = true }, shape = RoundedCornerShape(13.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant) {
-                Text(selectedRange?.label ?: "همه زمان‌ها", Modifier.padding(13.dp))
+                Row(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(selectedRange?.label ?: "همه زمان‌ها", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    Text("⌄", style = MaterialTheme.typography.titleMedium)
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { loanKind = "lend"; showLoanEditor = true }, modifier = Modifier.weight(1f)) { Text("ثبت طلب") }
