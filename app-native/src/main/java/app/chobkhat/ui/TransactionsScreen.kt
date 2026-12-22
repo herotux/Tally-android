@@ -251,7 +251,8 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text((if (tx.amountMinor > 0) "+ " else "− ") + formatAmount(abs(tx.amountMinor)),
+                                Text(if (tx.isTransfer()) formatAmount(abs(tx.amountMinor))
+                                    else (if (tx.amountMinor > 0) "+ " else "− ") + formatAmount(abs(tx.amountMinor)),
                                     color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                 Text(transactionKindLabel(tx), style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -313,6 +314,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                     TextButton(onClick = {
                         typeFilter = TransactionFilter.ALL; accountFilter = ""; categoryFilter = ""; personFilter = ""
                         fromAccountFilter = ""; toAccountFilter = ""; minAmountFilter = ""; maxAmountFilter = ""; query = ""
+                        selectedPeriod = null
                     }) {
                         Text("پاک‌کردن همه")
                     }
@@ -426,9 +428,11 @@ private fun TransactionDetailSheet(
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(item.title.ifBlank { transactionKindLabel(item) }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text((if (item.amountMinor >= 0) "+ " else "− ") + formatAmount(abs(item.amountMinor)),
+            Text(if (item.isTransfer()) formatAmount(abs(item.amountMinor))
+                else (if (item.amountMinor >= 0) "+ " else "− ") + formatAmount(abs(item.amountMinor)),
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                color = if (item.amountMinor >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                color = if (item.isTransfer()) MaterialTheme.colorScheme.tertiary
+                    else if (item.amountMinor >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             DetailLine("نوع", transactionKindLabel(item))
             if (item.isTransfer() && transferPair != null) {
                 val sourceName = if (item.amountMinor < 0) accountName else transferPairAccountName
