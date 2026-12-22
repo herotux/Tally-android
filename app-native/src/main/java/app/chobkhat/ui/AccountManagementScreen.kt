@@ -1452,7 +1452,7 @@ private fun BankLogo(bankId: String, modifier: Modifier = Modifier) {
         else -> bankId
     }
     val supported = setOf("blu", "dey", "eghtesad-novin", "gardeshgari", "iran-venezuela",
-        "iran-zamin", "karafarin", "keshavarzi", "khavar-mianeh", "maskan", "melal",
+        "iran-zamin", "karafarin", "keshavarzi", "khavar-mianeh", "maskan", "mehr-iran", "melal",
         "mellat", "melli", "parsian", "pasargad", "post", "refah", "resalat", "saderat",
         "saman", "sanat-madan", "sarmayeh", "sepah", "shahr", "sina", "tejarat",
         "tosee-saderat", "tosee-taavon")
