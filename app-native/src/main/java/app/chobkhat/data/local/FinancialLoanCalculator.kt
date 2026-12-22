@@ -80,7 +80,7 @@ object FinancialLoanCalculator {
 
         val total = balances.fold(0L) { acc, item -> safeAdd(acc, item.originalOwedMinor) }
         val left = balances.fold(0L) { acc, item -> safeAdd(acc, item.remainingMinor) }
-        val paid = total - left
+        val paid = payments.fold(0L) { acc, item -> safeAdd(acc, item.amountMinor.coerceAtLeast(0L)) }
 
         val datedOutstanding = balances.filter { it.remainingMinor > 0L && it.draw.dueDate.isNotBlank() }
             .sortedWith(compareBy<FinancialLoanDrawBalance> { it.draw.dueDate }
