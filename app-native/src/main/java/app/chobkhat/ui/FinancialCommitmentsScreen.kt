@@ -484,29 +484,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         require(financeDateMillis(updated.dateValue) != null) { "تاریخ واردشده معتبر نیست." }
                         val projectedEntries = db.financialLoanEntries().getForLoan(loan.id)
                             .map { if (it.id == current.id) updated else it }
-                        val projectedDrawTotal = projectedEntries.filter { it.entryKind == "draw" }
-                            .sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
-                        val projectedPayments = projectedEntries.filter { it.entryKind != "draw" }
-                            .sumOf { it.amountMinor }
-                        require(projectedPayments <= projectedDrawTotal) {
-                            "مجموع پرداخت‌ها از مبلغ تعهدشده بیشتر می‌شود؛ ابتدا پرداخت‌های مرتبط را اصلاح کن."
-                        }
-                        val projectedBalance = FinancialLoanCalculator.calculate(projectedEntries, financeTodayDate())
-                        require(projectedBalance.unappliedPaymentMinor == 0L) {
-                            "این تغییر باعث می‌شود بخشی از پرداخت‌ها پیش از ایجاد مبلغ مربوط ثبت شده یا بدون محل تخصیص بماند."
-                        }
                         if (current.entryKind == "draw") {
                             require(updated.dueDate.isBlank() || updated.dueDate >= updated.dateValue) {
                                 "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
                             }
-                        }
-                        val firstProjectedDraw = projectedEntries.filter { it.entryKind == "draw" }
-                            .minOfOrNull { it.dateValue }
-                        val earliestProjectedPayment = projectedEntries.filter { it.entryKind != "draw" }
-                            .minOfOrNull { it.dateValue }
-                        require(firstProjectedDraw == null || earliestProjectedPayment == null ||
-                            earliestProjectedPayment >= firstProjectedDraw) {
-                            "تاریخ پرداخت نمی‌تواند پیش از نخستین مبلغ پرونده باشد."
                         }
                         fun signed(row: FinancialLoanEntryEntity): Long =
                             if (row.entryKind == "draw") {
@@ -559,22 +540,6 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     db.transactions().delete(current.id)
                     db.financialLoanEntries().delete(current.id)
                     val remainingEntries = db.financialLoanEntries().getForLoan(loan.id)
-                    val drawRows = remainingEntries.filter { it.entryKind == "draw" }
-                    val paymentRows = remainingEntries.filter { it.entryKind != "draw" }
-                    val drawTotal = drawRows.sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
-                    val paymentTotal = paymentRows.sumOf { it.amountMinor }
-                    require(paymentTotal <= drawTotal) {
-                        "حذف این افزایش مبلغ باعث می‌شود پرداخت‌های ثبت‌شده از مبلغ تعهدشده بیشتر شوند."
-                    }
-                    val firstDraw = drawRows.minOfOrNull { it.dateValue }
-                    val firstPayment = paymentRows.minOfOrNull { it.dateValue }
-                    require(firstDraw == null || firstPayment == null || firstPayment >= firstDraw) {
-                        "حذف این مبلغ باعث می‌شود تاریخ پرداختی پیش از نخستین مبلغ پرونده قرار بگیرد."
-                    }
-                    val balance = FinancialLoanCalculator.calculate(remainingEntries, financeTodayDate())
-                    require(balance.unappliedPaymentMinor == 0L) {
-                        "حذف این گردش باعث می‌شود بخشی از پرداخت‌ها بدون مبلغ قابل تسویه باقی بماند."
-                    }
                     db.financialLoans().setStatus(loan.id, if (balance.remainingMinor == 0L) "cleared" else "open")
                 }
             }.onSuccess { editingLoanEntry = null }
@@ -626,18 +591,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         val liveEntries = db.financialLoanEntries().getForLoan(current.id)
                         val liveBalance = FinancialLoanCalculator.calculate(liveEntries, financeTodayDate())
                         val liveRemaining = liveBalance.remainingMinor
-                        require(liveBalance.unappliedPaymentMinor == 0L) {
-                            "ابتدا پرداخت‌های تخصیص‌نیافته این پرونده را اصلاح کن."
-                        }
                         require(current.status == "open" && amount in 1..liveRemaining) {
                             "مبلغ پرداخت نمی‌تواند از مانده واقعی پرونده بیشتر باشد."
                         }
                         require(financeDateMillis(date) != null) { "تاریخ پرداخت معتبر نیست." }
-                        val firstDrawDate = liveEntries.filter { it.entryKind == "draw" }
-                            .minOfOrNull { it.dateValue }
-                        require(firstDrawDate == null || date >= firstDrawDate) {
-                            "تاریخ پرداخت نمی‌تواند پیش از نخستین مبلغ پرونده باشد."
-                        }
                         require(account.currencyCode == current.currencyCode)
                         val txnId = UUID.randomUUID().toString()
                         val appliedFee = if (current.kind == "borrow") fee else 0L
@@ -965,7 +922,12 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
             FinanceDetailLine("مجموع مبلغ تعهدشده", formatAmount(balance.totalOwedMinor))
             FinanceDetailLine("مجموع پرداخت‌شده", formatAmount(balance.totalPaidMinor))
             FinanceDetailLine("مانده سررسیدگذشته", formatAmount(balance.overdueAmountMinor))
-            FinanceDetailLine("سررسید بعدی", balance.nextDueDate?.let(::financeDateLabel) ?: "سررسید مشخص نشده")
+            FinanceDetailLine("سررسید بعدی", balance.nextDueDate?.let(::financeDateLabel)
+                ?: balance.monthlyReminderDate?.let { "یادآوری ماهانه · " + financeDateLabel(it) }
+                ?: "سررسید مشخص نشده")
+            if (balance.unappliedPaymentMinor > 0L) {
+                FinanceDetailLine("اعتبار پرداخت‌شده برای مبالغ بعدی", formatAmount(balance.unappliedPaymentMinor))
+            }
             FinanceDetailLine("مبلغ سررسید بعدی", formatAmount(balance.nextDueAmountMinor))
             LinearProgressIndicator(progress = progress / 100f, modifier = Modifier.fillMaxWidth())
             Text("تسویه‌شده: $progress٪", style = MaterialTheme.typography.labelSmall,
