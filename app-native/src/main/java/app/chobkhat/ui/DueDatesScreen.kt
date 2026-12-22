@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.Event
@@ -77,13 +76,6 @@ fun DueDatesScreen(
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("مدیریت سررسیدها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            DueNavigationRow("برنامه اقساط", "اقساط پرداختنی و دریافتنی و موارد معوق", Icons.Outlined.Event, onInstallmentsClick)
-            DueNavigationRow("چک‌ها", "چک‌های دریافتی، پرداختی و وضعیت وصول", Icons.Outlined.ReceiptLong, onChecksClick)
-            DueNavigationRow("بدهی و طلب", "مانده حساب اشخاص و ثبت تسویه‌ها", Icons.Outlined.CurrencyExchange, onDebtsReceivablesClick)
-        }
-    }
 }
 
 @Composable
@@ -107,27 +99,3 @@ private fun DueShortcut(
     }
 }
 
-@Composable
-private fun DueNavigationRow(
-    title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit
-) {
-    Surface(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(17.dp), color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Row(Modifier.padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(10.dp).size(23.dp))
-            }
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
