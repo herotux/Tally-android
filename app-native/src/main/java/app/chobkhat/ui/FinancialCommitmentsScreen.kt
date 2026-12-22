@@ -343,7 +343,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         val txnId = UUID.randomUUID().toString()
                         db.transactions().upsert(TransactionEntity(txnId, account.id,
                             (if (current.kind == "check") "وصول چک: " else "تسویه قسط: ") + current.title,
-                            signed, financeDateMillis(date) ?: System.currentTimeMillis(), if (signed > 0) "income" else "expense",
+                            signed, financeDateMillis(financeTodayDate()) ?: System.currentTimeMillis(), if (signed > 0) "income" else "expense",
                             JSONObject().put("commitmentId", current.id).toString()))
                         db.accounts().adjustBalance(account.id, signed)
                         db.financialCommitments().upsert(current.copy(status = "done", settlementAccountId = account.id,
@@ -368,7 +368,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         date, due, feeMinor = fee, extraMinor = if (loanKind == "lend") extra else 0L,
                         note = note, createdAt = now))
                     db.transactions().upsert(TransactionEntity(entryId, account.id,
-                        (if (loanKind == "lend") "قرض به " else "قرض از ") + person, signed, now,
+                        (if (loanKind == "lend") "قرض به " else "قرض از ") + person, signed, financeDateMillis(date) ?: now,
                         if (signed > 0) "income" else "expense",
                         JSONObject().put("loanId", id).put("entryKind", "draw").put("date", date)
                             .put("fee", fee).put("extra", extra).toString()))
@@ -499,7 +499,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             amount, account.id, date, feeMinor = fee, extraMinor = extra, note = note))
                         db.transactions().upsert(TransactionEntity(txnId, account.id,
                             (if (current.kind == "lend") "دریافت از " else "بازپرداخت به ") + current.person,
-                            signed, System.currentTimeMillis(), if (signed > 0) "income" else "expense",
+                            signed, financeDateMillis(date) ?: System.currentTimeMillis(), if (signed > 0) "income" else "expense",
                             JSONObject().put("loanId", current.id).put("entryKind", "payment").put("date", date).toString()))
                         db.accounts().adjustBalance(account.id, signed)
                         if (amount == liveRemaining) db.financialLoans().setStatus(current.id, "cleared")
