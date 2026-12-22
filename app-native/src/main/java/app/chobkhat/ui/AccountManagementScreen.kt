@@ -298,10 +298,11 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var financialAmount by remember { mutableStateOf("") }
     var financialCounterpartyId by remember { mutableStateOf<String?>(null) }
     val selectedAccountId = selectedAccount?.id.orEmpty()
-    val hasTransactionsForEditingAccount by produceState(initialValue = true, editingAccountId, db) {
-        value = editingAccountId != null
-        if (editingAccountId != null) {
-            db.transactions().observeHasTransactionsForAccount(editingAccountId).collect { value = it }
+    val accountIdBeingEdited = editingAccountId
+    val hasTransactionsForEditingAccount by produceState(initialValue = true, accountIdBeingEdited, db) {
+        value = accountIdBeingEdited != null
+        accountIdBeingEdited?.let { accountId ->
+            db.transactions().observeHasTransactionsForAccount(accountId).collect { value = it }
         }
     }
     val accountDetailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
