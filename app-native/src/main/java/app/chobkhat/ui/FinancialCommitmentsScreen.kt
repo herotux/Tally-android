@@ -31,30 +31,11 @@ import org.json.JSONObject
 import java.util.Date
 import java.util.UUID
 
-private val financeLocale = ULocale("fa_IR@calendar=persian")
-private fun String.financeLatinDigits(): String = map { ch ->
-    when (ch) {
-        in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
-        in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
-        else -> ch
-    }
-}.joinToString("")
-private fun financeToday(): String = SimpleDateFormat("yyyy-MM-dd", financeLocale).format(Date())
-private fun financeNextMonth(value: String, offset: Int): String = runCatching {
-    val p = value.split("-").map { it.toInt() }
-    val c = Calendar.getInstance(financeLocale)
-    c.clear()
-    c.set(p[0], p[1] - 1, p[2], 12, 0, 0)
-    c.add(Calendar.MONTH, offset)
-    SimpleDateFormat("yyyy-MM-dd", financeLocale).format(c.time)
-}.getOrDefault(value)
-private fun financeDateLabel(value: String): String = runCatching {
-    val p = value.split("-").map { it.toInt() }
-    val c = Calendar.getInstance(financeLocale)
-    c.clear()
-    c.set(p[0], p[1] - 1, p[2], 12, 0, 0)
-    SimpleDateFormat("d MMMM yyyy", financeLocale).format(c.time)
-}.getOrDefault(value)
+import app.chobkhat.core.date.financeDateLabel
+import app.chobkhat.core.date.financeIsOverdue
+import app.chobkhat.core.date.financeLatinDigits
+import app.chobkhat.core.date.financeNextMonth
+import app.chobkhat.core.date.financeTodayDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,7 +58,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     var paymentLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
     var drawLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
-    val today = remember { financeToday() }
+    val today = remember { financeTodayDate() }
 
     fun loanTotal(id: String): Long {
         val rows = loanEntries.filter { it.loanId == id }
@@ -194,7 +175,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             JSONObject().put("commitmentId", current.id).toString()))
                         db.accounts().adjustBalance(account.id, signed)
                         db.financialCommitments().upsert(current.copy(status = "done", settlementAccountId = account.id,
-                            settledAt = financeToday(), transactionId = txnId))
+                            settledAt = financeTodayDate(), transactionId = txnId))
                     }
                 }.onSuccess { settleCommitment = null }.onFailure { notice = it.message ?: "تسویه ناموفق بود." }
             }
@@ -210,13 +191,13 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     val signed = if (loanKind == "lend") -amount else amount
                     val now = System.currentTimeMillis()
                     db.financialLoans().upsert(FinancialLoanEntity(id, loanKind, person, account.id, account.currencyCode,
-                        financeToday(), note, "open", JSONObject().put("due", due).toString(), now))
+                        financeTodayDate(), note, "open", JSONObject().put("due", due).toString(), now))
                     db.financialLoanEntries().upsert(FinancialLoanEntryEntity(entryId, id, "draw", amount, account.id,
-                        financeToday(), due, note = note, createdAt = now))
+                        financeTodayDate(), due, note = note, createdAt = now))
                     db.transactions().upsert(TransactionEntity(entryId, account.id,
                         (if (loanKind == "lend") "قرض به " else "قرض از ") + person, signed, now,
                         if (signed > 0) "income" else "expense",
-                        JSONObject().put("loanId", id).put("entryKind", "draw").put("date", financeToday()).toString()))
+                        JSONObject().put("loanId", id).put("entryKind", "draw").put("date", financeTodayDate()).toString()))
                     db.accounts().adjustBalance(account.id, signed)
                 }
             }.onSuccess { showLoanEditor = false }.onFailure { notice = it.message ?: "ثبت ناموفق بود." }
@@ -244,11 +225,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         val signed = if (current.kind == "lend") -amount else amount
                         val now = System.currentTimeMillis()
                         db.financialLoanEntries().upsert(FinancialLoanEntryEntity(entryId, current.id, "draw",
-                            amount, account.id, financeToday(), due, note = note, createdAt = now))
+                            amount, account.id, financeTodayDate(), due, note = note, createdAt = now))
                         db.transactions().upsert(TransactionEntity(entryId, account.id,
                             (if (current.kind == "lend") "قرض بیشتر به " else "دریافت قرض بیشتر از ") + current.person,
                             signed, now, if (signed > 0) "income" else "expense",
-                            JSONObject().put("loanId", current.id).put("entryKind", "draw").put("date", financeToday()).toString()))
+                            JSONObject().put("loanId", current.id).put("entryKind", "draw").put("date", financeTodayDate()).toString()))
                         db.accounts().adjustBalance(account.id, signed)
                         db.financialLoans().upsert(current.copy(accountId = account.id))
                     }
@@ -308,7 +289,7 @@ private fun FinanceEmpty(label: String) {
 }
 @Composable
 private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, onClick: () -> Unit) {
-    val late = item.status == "open" && item.dueDate < today
+    val late = item.status == "open" && financeIsOverdue(item.dueDate, today)
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp),
         color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -361,7 +342,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
     var person by remember(initial) { mutableStateOf(initial?.person.orEmpty()) }
     var amount by remember(initial) { mutableStateOf(initial?.amountMinor?.toString().orEmpty()) }
     var currency by remember(initial) { mutableStateOf(initial?.currencyCode ?: "IRR") }
-    var due by remember(initial) { mutableStateOf(initial?.dueDate ?: financeToday()) }
+    var due by remember(initial) { mutableStateOf(initial?.dueDate ?: financeTodayDate()) }
     var count by remember(initial) { mutableStateOf((initial?.parts ?: 12).toString()) }
     var checkNo by remember(initial) { mutableStateOf(initial?.checkNumber.orEmpty()) }
     var bank by remember(initial) { mutableStateOf(initial?.bankName.orEmpty()) }
@@ -446,7 +427,7 @@ private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDism
     var person by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var accountId by remember { mutableStateOf(accounts.firstOrNull()?.id.orEmpty()) }
-    var due by remember { mutableStateOf(financeToday()) }
+    var due by remember { mutableStateOf(financeTodayDate()) }
     var note by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -494,7 +475,7 @@ private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEnti
     var amount by remember { mutableStateOf("") }
     val matching = accounts.filter { it.currencyCode == loan.currencyCode }
     var accountId by remember { mutableStateOf(matching.firstOrNull()?.id.orEmpty()) }
-    var due by remember { mutableStateOf(financeToday()) }
+    var due by remember { mutableStateOf(financeTodayDate()) }
     var note by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("افزودن مبلغ به پرونده") },
@@ -526,7 +507,7 @@ private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, accounts: Li
     onSave: (Long, AccountEntity, String, String) -> Unit) {
     var amount by remember { mutableStateOf(remaining.toString()) }
     var accountId by remember { mutableStateOf(accounts.firstOrNull { it.currencyCode == loan.currencyCode }?.id.orEmpty()) }
-    var date by remember { mutableStateOf(financeToday()) }
+    var date by remember { mutableStateOf(financeTodayDate()) }
     var note by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     val matching = accounts.filter { it.currencyCode == loan.currencyCode }
