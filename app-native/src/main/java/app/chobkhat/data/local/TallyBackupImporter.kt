@@ -95,6 +95,10 @@ object TallyBackupImporter {
             val title = item.optString("note").ifBlank {
                 item.optString("cat").ifBlank { item.optString("type").ifBlank { "تراکنش واردشده" } }
             }
+            val transactionPayload = JSONObject(item.toString())
+            if (kind == "transfer") {
+                accountIdMap[item.optString("to")]?.let { transactionPayload.put("destinationAccountId", it) }
+            }
             transactions += TransactionEntity(
                 id = uniqueId(originalId, usedTransactionIds),
                 accountId = accountId,
@@ -102,7 +106,7 @@ object TallyBackupImporter {
                 amountMinor = amount,
                 occurredAtEpochMillis = timestamp,
                 kind = kind,
-                payloadJson = item.toString()
+                payloadJson = transactionPayload.toString()
             )
 
             movements += TallyBalanceMovement(
