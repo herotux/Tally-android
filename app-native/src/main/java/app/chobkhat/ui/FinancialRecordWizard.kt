@@ -89,6 +89,8 @@ internal fun FinancialRecordWizardSheet(
     val account = accounts.firstOrNull { it.id == accountId }
     val parsedAmount = amount.financeLatinDigits().toLongOrNull()
     val parsedCount = count.financeLatinDigits().toIntOrNull() ?: 0
+    val parsedFee = transferFee.financeLatinDigits().toLongOrNull()
+    val parsedExtra = extraAmount.financeLatinDigits().toLongOrNull()
     val validDate = Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due.financeLatinDigits())
     val installmentTotal = when (amountMode) {
         "each" -> parsedAmount?.takeIf { parsedCount in 1..360 && it <= Long.MAX_VALUE / parsedCount }?.times(parsedCount)
@@ -109,6 +111,9 @@ internal fun FinancialRecordWizardSheet(
                 currency.isBlank() -> "واحد پول را مشخص کن."
                 isLoan && !Regex("\\d{4,}-\\d{2}-\\d{2}").matches(recordDate.financeLatinDigits()) -> "تاریخ ثبت را به شکل سال-ماه-روز شمسی وارد کن."
                 isLoan && due.isNotBlank() && !validDate -> "سررسید را به شکل سال-ماه-روز شمسی وارد کن."
+                isLoan && due.isNotBlank() && due.financeLatinDigits() < recordDate.financeLatinDigits() -> "سررسید نمی‌تواند پیش از تاریخ ثبت باشد."
+                isLoan && (parsedFee == null || parsedFee < 0L) -> "کارمزد انتقال معتبر وارد کن."
+                type == FinancialWizardType.LEND && (parsedExtra == null || parsedExtra < 0L) -> "مبلغ اضافه معتبر وارد کن."
                 !isLoan && !validDate -> "تاریخ را به شکل سال-ماه-روز شمسی وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && parsedCount !in 1..360 -> "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && amountMode == "total" && parsedAmount < parsedCount.toLong() -> "مبلغ کل باید حداقل به اندازه تعداد اقساط باشد."
