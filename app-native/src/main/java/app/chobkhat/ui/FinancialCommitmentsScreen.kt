@@ -945,6 +945,7 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
             FinanceDetailLine("مجموع پرداخت‌شده", formatAmount(balance.totalPaidMinor))
             FinanceDetailLine("مانده سررسیدگذشته", formatAmount(balance.overdueAmountMinor))
             FinanceDetailLine("سررسید بعدی", balance.nextDueDate?.let(::financeDateLabel) ?: "سررسید مشخص نشده")
+            FinanceDetailLine("مبلغ سررسید بعدی", formatAmount(balance.nextDueAmountMinor))
             LinearProgressIndicator(progress = progress / 100f, modifier = Modifier.fillMaxWidth())
             Text("تسویه‌شده: $progress٪", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -965,6 +966,7 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
                         if (entry.extraMinor > 0L) FinanceDetailLine("مبلغ اضافه", formatAmount(entry.extraMinor))
                         FinanceDetailLine("مانده این بخش", formatAmount(drawBalance.remainingMinor))
                         FinanceDetailLine("سررسید", entry.dueDate.ifBlank { "یادآوری ماهانه" })
+                        if (entry.note.isNotBlank()) Text(entry.note, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -977,6 +979,7 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (entry.feeMinor > 0L) Text("کارمزد: " + formatAmount(entry.feeMinor), style = MaterialTheme.typography.labelSmall)
                             if (entry.extraMinor > 0L) Text("اضافه: " + formatAmount(entry.extraMinor), style = MaterialTheme.typography.labelSmall)
+                            if (entry.note.isNotBlank()) Text(entry.note, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(formatAmount(entry.amountMinor), fontWeight = FontWeight.Bold)
                     }
