@@ -16,6 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chobkhat.data.local.DatabaseProvider
+import app.chobkhat.data.local.AccountEntity
+import app.chobkhat.data.local.TransactionEntity
+import app.chobkhat.data.local.SmsInboxEntity
+import app.chobkhat.data.local.TallyOperationalRecordEntity
+import app.chobkhat.data.local.TallyBackupRecordEntity
+import kotlinx.coroutines.flow.flowOf
 import app.chobkhat.core.format.formatAmount
 
 private data class SearchHit(val title: String, val detail: String, val section: String, val haystack: String)
@@ -24,12 +30,18 @@ private data class SearchHit(val title: String, val detail: String, val section:
 fun GlobalSearchScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
-    val accounts by db.accounts().observeAll().collectAsState(initial = emptyList())
-    val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
-    val messages by db.smsInbox().observeAll().collectAsState(initial = emptyList())
-    val operational by db.tallyBackup().observeAllOperationalRecords().collectAsState(initial = emptyList())
-    val archived by db.tallyBackup().observeAllBackupRecords().collectAsState(initial = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
+    val searchActive = query.isNotBlank()
+    val accountsFlow = remember(db, searchActive) { if (searchActive) db.accounts().observeAll() else flowOf(emptyList<AccountEntity>()) }
+    val transactionsFlow = remember(db, searchActive) { if (searchActive) db.transactions().observeAll() else flowOf(emptyList<TransactionEntity>()) }
+    val messagesFlow = remember(db, searchActive) { if (searchActive) db.smsInbox().observeAll() else flowOf(emptyList<SmsInboxEntity>()) }
+    val operationalFlow = remember(db, searchActive) { if (searchActive) db.tallyBackup().observeAllOperationalRecords() else flowOf(emptyList<TallyOperationalRecordEntity>()) }
+    val archivedFlow = remember(db, searchActive) { if (searchActive) db.tallyBackup().observeAllBackupRecords() else flowOf(emptyList<TallyBackupRecordEntity>()) }
+    val accounts by accountsFlow.collectAsState(initial = emptyList())
+    val transactions by transactionsFlow.collectAsState(initial = emptyList())
+    val messages by messagesFlow.collectAsState(initial = emptyList())
+    val operational by operationalFlow.collectAsState(initial = emptyList())
+    val archived by archivedFlow.collectAsState(initial = emptyList())
 
     val searchIndex = remember(accounts, transactions, messages, operational, archived, query.isNotBlank()) {
         if (query.isBlank()) emptyList() else buildList {
