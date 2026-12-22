@@ -87,6 +87,49 @@ private data class TransferInfo(
     val pairedTransaction: TransactionEntity? = null
 )
 
+private data class LegacyTransferKey(val amount: Long, val title: String, val timestamp: Long, val negative: Boolean)
+private data class TransferIndexes(val pairs: Map<String, TransactionEntity>, val infos: Map<String, TransferInfo>)
+
+private fun buildTransferIndexes(all: List<TransactionEntity>): TransferIndexes {
+    val transfers = all.filter { it.isTransfer() }
+    val groups = transfers.associate { it.id to transactionMeta(it).optString("transferGroupId") }
+    val pairs = mutableMapOf<String, TransactionEntity>()
+    val grouped = transfers.filter { !groups[it.id].isNullOrBlank() }.groupBy { groups[it.id].orEmpty() }
+    grouped.values.forEach { rows ->
+        rows.forEach { item ->
+            val matches = rows.filter { it.id != item.id && ((it.amountMinor < 0) != (item.amountMinor < 0)) }
+            if (matches.size == 1) pairs[item.id] = matches.single()
+        }
+    }
+    val legacy = transfers.filter { groups[it.id].isNullOrBlank() }.groupBy {
+        LegacyTransferKey(abs(it.amountMinor), it.title, it.occurredAtEpochMillis, it.amountMinor < 0)
+    }
+    legacy.forEach { (key, rows) ->
+        val opposite = LegacyTransferKey(key.amount, key.title, key.timestamp, !key.negative)
+        val matches = legacy[opposite].orEmpty()
+        rows.forEach { item ->
+            val candidates = matches.filter { it.id != item.id }
+            if (candidates.size == 1) pairs[item.id] = candidates.single()
+        }
+    }
+    val infos = transfers.mapNotNull { item ->
+        val pair = pairs[item.id]
+        val info = if (pair != null) {
+            val source = if (item.amountMinor < 0) item else pair
+            val destination = if (item.amountMinor > 0) item else pair
+            TransferInfo(source.accountId, destination.accountId, abs(source.amountMinor), abs(destination.amountMinor), pair)
+        } else {
+            val meta = transactionMeta(item)
+            val destinationId = meta.optString("destinationAccountId").ifBlank { meta.optString("to") }
+            if (destinationId.isBlank()) null else {
+                val destinationAmount = meta.optString("toAmount").toLongOrNull() ?: meta.optLong("toAmount", abs(item.amountMinor))
+                TransferInfo(item.accountId, destinationId, abs(item.amountMinor), abs(destinationAmount))
+            }
+        }
+        info?.let { item.id to it }
+    }.toMap()
+    return TransferIndexes(pairs, infos)
+}
 private fun transferInfo(item: TransactionEntity, all: List<TransactionEntity>): TransferInfo? {
     if (!item.isTransfer()) return null
     val pair = findTransferPair(item, all)
@@ -135,6 +178,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
     val selectedRange = selectedPeriod?.let { homeDateRange(it, periodAnchor, rangeStart, rangeEnd) }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val counterpartyNames = remember(counterparties) { counterparties.associate { it.id to it.name } }
+    val transferIndexes = remember(transactions) { buildTransferIndexes(transactions) }
     val categories = remember(transactions) {
         transactions.map { transactionMeta(it).optString("category") }.filter { it.isNotBlank() }.distinct().sorted()
     }
@@ -142,7 +186,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
         fromAccountFilter, toAccountFilter, minAmountFilter, maxAmountFilter, query, selectedRange) {
         val filtered = transactions.filter { tx ->
             val meta = transactionMeta(tx)
-            val transfer = transferInfo(tx, transactions)
+            val transfer = transferIndexes.infos[tx.id]
             val matchesPeriod = selectedRange == null ||
                 (tx.occurredAtEpochMillis >= selectedRange.start && tx.occurredAtEpochMillis < selectedRange.end)
             val matchesType = when (typeFilter) {
@@ -180,7 +224,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
             else if (tx.id in emitted) false
             else {
                 emitted += tx.id
-                findTransferPair(tx, transactions)?.let { emitted += it.id }
+                transferIndexes.pairs[tx.id]?.let { emitted += it.id }
                 true
             }
         }
