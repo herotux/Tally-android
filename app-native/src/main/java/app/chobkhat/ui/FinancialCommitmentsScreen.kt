@@ -424,7 +424,7 @@ private fun InstallmentPlanCard(rows: List<FinancialCommitmentEntity>, onClick: 
             Text(formatAmount(remaining) + " " + if (first.currencyCode == "IRR") "ریال" else if (first.currencyCode == "IRT") "تومان" else first.currencyCode,
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             LinearProgressIndicator(
-                progress = { if (rows.isEmpty()) 0f else paid.size.toFloat() / rows.size.toFloat() },
+                progress = if (rows.isEmpty()) 0f else (paid.size.toFloat() / rows.size.toFloat()).coerceIn(0f, 1f),
                 modifier = Modifier.fillMaxWidth()
             )
             Text("${paid.size} پرداخت‌شده از ${rows.size} قسط",
