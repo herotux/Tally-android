@@ -113,8 +113,8 @@ interface AccountSmsSenderDao {
     @Query("SELECT * FROM account_sms_senders WHERE accountId = :accountId ORDER BY addedAt")
     fun observeForAccount(accountId: String): Flow<List<AccountSmsSenderEntity>>
 
-    @Query("SELECT * FROM account_sms_senders WHERE sender = :sender AND enabled = 1")
-    suspend fun findAccountsForSender(sender: String): List<AccountSmsSenderEntity>
+    @Query("SELECT * FROM account_sms_senders WHERE enabled = 1")
+    suspend fun findEnabledSenders(): List<AccountSmsSenderEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun add(item: AccountSmsSenderEntity)
