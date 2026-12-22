@@ -15,7 +15,7 @@ data class AccountEntity(
     @ColumnInfo(defaultValue = "'{}'") val payloadJson: String = "{}"
 )
 
-@Entity(tableName = "transactions")
+@Entity(tableName = "transactions", indices = [Index(value = ["accountId"]), Index(value = ["occurredAtEpochMillis"])])
 data class TransactionEntity(
     @PrimaryKey val id: String,
     val accountId: String,
@@ -69,7 +69,7 @@ data class TallyBackupRecordEntity(
  * Indexed, typed projection of Tally collections that do not yet have dedicated native screens.
  * The complete source row is retained so no legacy field is discarded.
  */
-@Entity(tableName = "tally_operational_records", primaryKeys = ["collectionName", "recordId"])
+@Entity(tableName = "tally_operational_records", primaryKeys = ["collectionName", "recordId"], indices = [Index(value = ["collectionName", "dateValue"])])
 data class TallyOperationalRecordEntity(
     val collectionName: String,
     val recordId: String,
@@ -152,7 +152,7 @@ data class CounterpartyEntity(
 
 
 /** Planned installments and checks remain outside the account ledger until settlement is confirmed. */
-@Entity(tableName = "financial_commitments", indices = [Index(value = ["dueDate"]), Index(value = ["groupId"])])
+@Entity(tableName = "financial_commitments", indices = [Index(value = ["dueDate"]), Index(value = ["groupId"]), Index(value = ["kind", "dueDate"])])
 data class FinancialCommitmentEntity(
     @PrimaryKey val id: String,
     val kind: String,
