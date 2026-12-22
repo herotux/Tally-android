@@ -404,6 +404,38 @@ private fun FinanceEmpty(label: String) {
     }
 }
 @Composable
+private fun InstallmentPlanCard(rows: List<FinancialCommitmentEntity>, onClick: () -> Unit) {
+    val first = rows.first()
+    val open = rows.filter { it.status == "open" }
+    val paid = rows.filter { it.status == "done" }
+    val remaining = open.sumOf { it.amountMinor }
+    val next = open.minByOrNull { financeDateMillis(it.dueDate) ?: Long.MAX_VALUE }
+    Surface(
+        Modifier.width(238.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(first.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(first.person.ifBlank { "بدون طرف حساب" }, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formatAmount(remaining) + " " + if (first.currencyCode == "IRR") "ریال" else if (first.currencyCode == "IRT") "تومان" else first.currencyCode,
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            LinearProgressIndicator(
+                progress = { if (rows.isEmpty()) 0f else paid.size.toFloat() / rows.size.toFloat() },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text("${paid.size} پرداخت‌شده از ${rows.size} قسط",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(next?.let { "سررسید بعدی: ${financeDateLabel(it.dueDate)}" } ?: "همه اقساط تسویه شده‌اند",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
 private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, onClick: () -> Unit) {
     val late = item.status == "open" && financeIsOverdue(item.dueDate, today)
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp),
