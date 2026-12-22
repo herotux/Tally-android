@@ -281,7 +281,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(filteredLoans, key = { it.id }) { loan ->
                     LoanCard(loan, loanLeft(loan.id), loanEntries.count { it.loanId == loan.id },
-                        (loanBalancesById[loan.id]?.overdueAmountMinor ?: 0L) > 0L) { selectedLoan = loan }
+                        (loanBalancesById[loan.id]?.overdueAmountMinor ?: 0L) > 0L,
+                        (loanBalancesById[loan.id]?.totalPaidMinor ?: 0L) > 0L) { selectedLoan = loan }
                 }
             }
         }
@@ -726,7 +727,7 @@ private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, onCli
     }
 }
 @Composable
-private fun LoanCard(loan: FinancialLoanEntity, remaining: Long, count: Int, overdue: Boolean, onClick: () -> Unit) {
+private fun LoanCard(loan: FinancialLoanEntity, remaining: Long, count: Int, overdue: Boolean, partiallyPaid: Boolean, onClick: () -> Unit) {
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp),
         color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -743,7 +744,8 @@ private fun LoanCard(loan: FinancialLoanEntity, remaining: Long, count: Int, ove
                     loan.status == "writeoff" -> "بخشوده‌شده"
                     loan.status == "cleared" || remaining == 0L -> "تسویه‌شده"
                     overdue -> "معوق"
-                    else -> "مانده"
+                    partiallyPaid -> "نیمه‌پرداخت‌شده"
+                    else -> "باز"
                 }, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -934,6 +936,7 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
                 loan.status == "writeoff" -> "بخشوده‌شده"
                 loan.status == "cleared" || remaining == 0L -> "تسویه‌شده"
                 balance.overdueAmountMinor > 0L -> "معوق"
+                balance.totalPaidMinor > 0L -> "نیمه‌پرداخت‌شده"
                 else -> "باز"
             })
             FinanceDetailLine("مجموع مبلغ تعهدشده", formatAmount(balance.totalOwedMinor))
