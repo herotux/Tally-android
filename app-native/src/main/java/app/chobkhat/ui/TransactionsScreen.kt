@@ -267,7 +267,8 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
 
     if (showFilters) {
         ModalBottomSheet(onDismissRequest = { showFilters = false }) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 26.dp),
+            Column(Modifier.fillMaxWidth().heightIn(max = 650.dp).verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp).padding(bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("فیلتر تراکنش‌ها", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("نوع تراکنش", style = MaterialTheme.typography.titleSmall)
@@ -331,7 +332,9 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
         TransactionDetailSheet(
             item = tx, accountName = accountNames[tx.accountId] ?: "حساب حذف‌شده",
             personName = counterpartyNames[meta.optString("counterpartyId")].orEmpty(),
-            transferPair = pair, linked = linked,
+            transferPair = pair,
+            transferPairAccountName = pair?.let { accountNames[it.accountId] }.orEmpty(),
+            linked = linked,
             onDismiss = { selectedId = null },
             onEdit = {
                 if (!linked && (!tx.isTransfer() || pair != null) && !tx.isAdjustment()) {
@@ -418,7 +421,7 @@ private fun transactionKindLabel(tx: TransactionEntity): String = when {
 @Composable
 private fun TransactionDetailSheet(
     item: TransactionEntity, accountName: String, personName: String,
-    transferPair: TransactionEntity?, linked: Boolean,
+    transferPair: TransactionEntity?, transferPairAccountName: String, linked: Boolean,
     onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -429,7 +432,12 @@ private fun TransactionDetailSheet(
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                 color = if (item.amountMinor >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             DetailLine("نوع", transactionKindLabel(item))
-            DetailLine("حساب", accountName)
+            if (item.isTransfer() && transferPair != null) {
+                val sourceName = if (item.amountMinor < 0) accountName else transferPairAccountName
+                val destinationName = if (item.amountMinor > 0) accountName else transferPairAccountName
+                DetailLine("حساب مبدأ", sourceName)
+                DetailLine("حساب مقصد", destinationName)
+            } else DetailLine("حساب", accountName)
             DetailLine("تاریخ", SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(item.occurredAtEpochMillis)))
             transactionMeta(item).optString("category").takeIf { it.isNotBlank() }?.let { DetailLine("دسته‌بندی", it) }
             if (personName.isNotBlank()) DetailLine("طرف‌حساب", personName)
