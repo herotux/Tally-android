@@ -149,8 +149,12 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                                 runCatching {
                                     db.withTransaction {
                                         if (type == "transfer") {
-                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, -amount, dateMillis, "transfer", JSONObject().put("category", "جابجایی").put("hashtags", parseTransactionHashtags(hashtagsText)).put("description", description.trim()).toString()))
-                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), destination!!.id, title, amount, dateMillis, "transfer", JSONObject().put("category", "جابجایی").toString()))
+                                            val transferGroupId = UUID.randomUUID().toString()
+                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, -amount, dateMillis, "transfer",
+                                                JSONObject().put("transferGroupId", transferGroupId).put("category", "جابجایی")
+                                                    .put("hashtags", parseTransactionHashtags(hashtagsText)).put("description", description.trim()).toString()))
+                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), destination!!.id, title, amount, dateMillis, "transfer",
+                                                JSONObject().put("transferGroupId", transferGroupId).put("category", "جابجایی").toString()))
                                             db.accounts().adjustBalance(source.id, -amount)
                                             db.accounts().adjustBalance(destination.id, amount)
                                         } else {
