@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -43,7 +44,7 @@ private val destinations = listOf(
     MainDestination("تراکنش‌ها", Icons.Outlined.SwapHoriz),
     MainDestination("دارایی", Icons.Outlined.AccountBalanceWallet),
     MainDestination("برنامه", Icons.Outlined.Flag),
-    MainDestination("گزارش‌ها", Icons.Outlined.Analytics)
+    MainDestination("سررسید", Icons.Outlined.Event)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,16 +128,13 @@ fun ChobKhatApp() {
                         onBack = { settingsPage = 0 },
                         onChartSettingsClick = { settingsPage = 2 },
                         onHomeLayoutClick = { settingsPage = 3 },
-                        onInstallmentsClick = { settingsPage = 4 },
-                        onChecksClick = { settingsPage = 5 },
-                        onDebtsReceivablesClick = { settingsPage = 6 },
                         onRestoreFinished = { message ->
                             scope.launch { snackbarHostState.showSnackbar(message) }
                         },
                         modifier = Modifier.fillMaxSize()
                     )
                     settingsPage in 4..6 -> FinancialCommitmentsScreen(
-                        onBack = { settingsPage = 1 },
+                        onBack = { settingsPage = 0 },
                         section = settingsPage - 4,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -174,9 +172,6 @@ fun ChobKhatApp() {
                             },
                             onSettingsClick = { settingsPage = 1 },
                             onSearchClick = { showGlobalSearch = true },
-                            onInstallmentsClick = { settingsPage = 4 },
-                            onChecksClick = { settingsPage = 5 },
-                            onDebtsReceivablesClick = { settingsPage = 6 }
                         )
                         FloatingActionButton(
                             onClick = { showTransactionForm = true },
@@ -185,6 +180,12 @@ fun ChobKhatApp() {
                             Icon(Icons.Outlined.Add, contentDescription = "ثبت تراکنش جدید")
                         }
                     }
+                    selected == 4 -> DueDatesScreen(
+                        onInstallmentsClick = { settingsPage = 4 },
+                        onChecksClick = { settingsPage = 5 },
+                        onDebtsReceivablesClick = { settingsPage = 6 },
+                        modifier = Modifier.fillMaxSize()
+                    )
                     else -> FeaturePlaceholder(destinations[selected].title, Modifier.fillMaxSize())
                 }
             }
