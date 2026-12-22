@@ -1,0 +1,66 @@
+package app.chobkhat.data.local
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FinancialLoanCalculatorTest {
+    private fun draw(id: String, amount: Long, due: String, date: String = "1405-01-01") =
+        FinancialLoanEntryEntity(id, "loan", "draw", amount, "account", date, dueDate = due)
+
+    private fun payment(id: String, amount: Long, date: String = "1405-02-01") =
+        FinancialLoanEntryEntity(id, "loan", "payment", amount, "account", date)
+
+    @Test
+    fun allocatesPaymentToOldestDueDrawFirst() {
+        val result = FinancialLoanCalculator.calculate(
+            listOf(
+                draw("later", 700, "1405-03-01"),
+                draw("earlier", 300, "1405-02-01"),
+                payment("pay", 350)
+            ),
+            "1405-02-15"
+        )
+
+        assertEquals(650L, result.remainingMinor)
+        assertEquals(300L, result.draws.first { it.draw.id == "earlier" }.paidMinor)
+        assertEquals(50L, result.draws.first { it.draw.id == "later" }.paidMinor)
+        assertEquals("1405-03-01", result.nextDueDate)
+        assertEquals(0L, result.overdueAmountMinor)
+    }
+
+    @Test
+    fun includesDrawFeesAndExtraInAmountOwed() {
+        val draw = draw("draw", 1_000, "1405-02-01").copy(feeMinor = 50, extraMinor = 100)
+        val result = FinancialLoanCalculator.calculate(listOf(draw, payment("pay", 1_050)), "1405-02-10")
+
+        assertEquals(1_150L, result.totalOwedMinor)
+        assertEquals(1_050L, result.totalPaidMinor)
+        assertEquals(100L, result.remainingMinor)
+        assertEquals(100L, result.overdueAmountMinor)
+    }
+
+    @Test
+    fun paymentAddOnsDoNotReduceDebtTwice() {
+        val result = FinancialLoanCalculator.calculate(
+            listOf(draw("draw", 1_000, "1405-02-01"),
+                payment("pay", 400).copy(feeMinor = 20, extraMinor = 30)),
+            "1405-02-10"
+        )
+
+        assertEquals(600L, result.remainingMinor)
+        assertEquals(400L, result.totalPaidMinor)
+    }
+
+    @Test
+    fun fullyPaidOldestDrawMovesNextDueToNextOutstandingDraw() {
+        val result = FinancialLoanCalculator.calculate(
+            listOf(draw("first", 200, "1405-01-10"), draw("second", 500, "1405-02-10"),
+                payment("pay", 200, "1405-02-01")),
+            "1405-02-05"
+        )
+
+        assertEquals("1405-02-10", result.nextDueDate)
+        assertEquals(0L, result.overdueAmountMinor)
+        assertEquals(500L, result.nextDueAmountMinor)
+    }
+}
