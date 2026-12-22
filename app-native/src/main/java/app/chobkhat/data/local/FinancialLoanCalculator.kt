@@ -33,8 +33,9 @@ object FinancialLoanCalculator {
     ): FinancialLoanBalance {
         val draws = entries.asSequence()
             .filter { it.entryKind == "draw" }
-            .sortedWith(compareBy<FinancialLoanEntryEntity> { it.dueDate.ifBlank { "9999-99-99" } }
-                .thenBy { it.dateValue }.thenBy { it.createdAt }.thenBy { it.id })
+            .sortedWith(compareBy<FinancialLoanEntryEntity> {
+                it.dueDate.ifBlank { financeNextMonth(it.dateValue, 1) }
+            }.thenBy { it.dateValue }.thenBy { it.createdAt }.thenBy { it.id })
             .toList()
 
         val payments = entries.asSequence()
