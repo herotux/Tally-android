@@ -171,9 +171,6 @@ fun HomeScreen(
     highlightedCategory: String? = null,
     onSettingsClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onInstallmentsClick: () -> Unit = {},
-    onChecksClick: () -> Unit = {},
-    onDebtsReceivablesClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showSummarySheet by rememberSaveable { mutableStateOf(false) }
@@ -382,38 +379,9 @@ fun HomeScreen(
             "sms" to {
                     SmsInboxSection()
             },
-            "commitments" to {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionHeading("مدیریت تعهدات مالی", "دسترسی سریع به اقساط، چک‌ها و حساب اشخاص")
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick = onInstallmentsClick, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Outlined.Event, contentDescription = null)
-                                Spacer(Modifier.width(10.dp))
-                                Text("اقساط")
-                            }
-                            FilledTonalButton(onClick = onChecksClick, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null)
-                                Spacer(Modifier.width(10.dp))
-                                Text("چک‌ها")
-                            }
-                            FilledTonalButton(onClick = onDebtsReceivablesClick, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Outlined.CurrencyExchange, contentDescription = null)
-                                Spacer(Modifier.width(10.dp))
-                                Text("بدهی و طلب")
-                            }
-                        }
-                    }
-                }
-            }
         )
         val prefs = context.getSharedPreferences("chobkhat_preferences", android.content.Context.MODE_PRIVATE)
-        val savedOrder = (prefs.getString("home_section_order", null) ?: "balance,chart,monthly,weekly,accounts,recent,sms,commitments")
+        val savedOrder = (prefs.getString("home_section_order", null) ?: "balance,chart,monthly,weekly,accounts,recent,sms")
             .split(",").map { it.trim() }.filter { it in homeSections }.distinct()
         val sectionOrder = savedOrder + homeSections.keys.filter { it !in savedOrder }
         val visibleSections = remember(prefs) {
