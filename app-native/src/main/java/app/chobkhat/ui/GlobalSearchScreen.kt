@@ -31,8 +31,8 @@ fun GlobalSearchScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val archived by db.tallyBackup().observeAllBackupRecords().collectAsState(initial = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
 
-    val searchIndex = remember(accounts, transactions, messages, operational, archived) {
-        buildList {
+    val searchIndex = remember(accounts, transactions, messages, operational, archived, query.isNotBlank()) {
+        if (query.isBlank()) emptyList() else buildList {
             accounts.forEach { add(SearchHit(it.name, "حساب • ${it.currencyCode}", "حساب‌ها", "${it.name} ${it.currencyCode} ${it.balanceMinor} ${formatAmount(it.balanceMinor)} ${it.payloadJson}")) }
             transactions.forEach { add(SearchHit(it.title.ifBlank { "تراکنش" }, "تراکنش • ${it.kind}", "تراکنش‌ها", "${it.title} ${it.kind} ${it.amountMinor} ${formatAmount(it.amountMinor)} ${it.categoryLabel()} ${it.occurredAtEpochMillis} ${it.payloadJson}")) }
             messages.forEach { add(SearchHit(it.sender, it.body.take(110), "پیامک‌ها", "${it.sender} ${it.body}")) }
