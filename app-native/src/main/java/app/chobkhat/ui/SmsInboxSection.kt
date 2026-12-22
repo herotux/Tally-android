@@ -37,19 +37,23 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val messages by db.smsInbox().observeUnreviewed().collectAsState(initial = emptyList())
     var hasPermission by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> hasPermission = granted }
+    var hasReadPermission by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        hasPermission = grants[Manifest.permission.RECEIVE_SMS] == true || context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+        hasReadPermission = grants[Manifest.permission.READ_SMS] == true || context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+    }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("پیامک‌های تراکنشی بررسی‌نشده", style = MaterialTheme.typography.titleLarge)
             if (messages.isNotEmpty()) Text(messages.size.toString(), color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge)
         }
-        if (!hasPermission) {
+        if (!hasPermission || !hasReadPermission) {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("برای نمایش پیامک‌های تراکنشی جدید، اجازه دریافت پیامک لازم است.",
+                    Text("برای دریافت پیامک‌های بانکی و انتخاب فرستنده از پیامک‌های قبلی، اجازه دریافت و خواندن پیامک لازم است.",
                         style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = { permissionLauncher.launch(Manifest.permission.RECEIVE_SMS) }) {
+                    Button(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)) }) {
                         Text("فعال‌کردن دسترسی پیامک")
                     }
                 }
