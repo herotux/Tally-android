@@ -373,7 +373,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         "سررسید باید معتبر و هم‌زمان یا بعد از تاریخ ثبت باشد."
                     }
                     require(amount > 0L && fee >= 0L && extra >= 0L) { "مبلغ و هزینه‌ها معتبر نیستند." }
-                    val existing = db.financialLoans().findOpenMatching(loanKind, person, account.currencyCode)
+                    val existing = if (counterpartyId != null) {
+                        db.financialLoans().findOpenMatchingCounterparty(loanKind, counterpartyId, account.currencyCode)
+                    } else {
+                        db.financialLoans().findOpenMatching(loanKind, person, account.currencyCode)
+                    }
                     val id = existing?.id ?: UUID.randomUUID().toString()
                     val entryId = UUID.randomUUID().toString()
                     val signed = if (loanKind == "lend") -(amount + fee) else (amount - fee)
