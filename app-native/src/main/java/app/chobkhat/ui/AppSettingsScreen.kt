@@ -88,6 +88,7 @@ fun AppSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        SettingsSectionHeading("بازخورد لمسی", "تنظیم واکنش لمسی هنگام کار با نمودارها")
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -133,6 +134,7 @@ fun AppSettingsScreen(
         SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
             "بازیابی پشتیبان تالی", "جایگزینی اطلاعات فعلی با اطلاعات موجود در فایل پشتیبان",
             onClick = { picker.launch(arrayOf("application/json", "text/plain", "*/*")) })
+        restoreError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 
     val details = preview
@@ -165,6 +167,7 @@ fun AppSettingsScreen(
     }
 }
 
+@Composable
 private fun SettingsSectionHeading(title: String, description: String) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -172,10 +175,10 @@ private fun SettingsSectionHeading(title: String, description: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-
+@Composable
 private fun SettingsEntry(icon: @Composable () -> Unit, title: String, description: String,
-    onClick: () -> Unit = {}) {
-    Surface(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+    enabled: Boolean = true, onClick: () -> Unit = {}) {
+    Surface(modifier = Modifier.fillMaxWidth().then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically,
@@ -187,8 +190,8 @@ private fun SettingsEntry(icon: @Composable () -> Unit, title: String, descripti
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (!enabled) Text("به‌زودی", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
-        SettingsSectionHeading("بازخورد لمسی", "تنظیم واکنش لمسی هنگام کار با نمودارها")
