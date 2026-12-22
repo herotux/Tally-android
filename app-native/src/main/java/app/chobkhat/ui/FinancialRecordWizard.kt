@@ -165,7 +165,7 @@ internal fun FinancialRecordWizardSheet(
                             OutlinedTextField(title, { title = it; error = "" }, modifier = Modifier.fillMaxWidth(),
                                 label = { Text("عنوان") }, singleLine = true)
                         }
-                        OutlinedTextField(person, { person = it; error = "" }, modifier = Modifier.fillMaxWidth(),
+                        OutlinedTextField(person, { person = it; counterpartyId = null; error = "" }, modifier = Modifier.fillMaxWidth(),
                             label = { Text("طرف حساب (اختیاری)".takeIf { !isLoan } ?: "طرف حساب") }, singleLine = true)
                         if (isLoan && database != null) {
                             CounterpartyPicker(
