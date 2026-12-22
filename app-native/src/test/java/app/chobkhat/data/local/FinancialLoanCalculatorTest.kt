@@ -65,7 +65,7 @@ class FinancialLoanCalculatorTest {
     }
 
     @Test
-    fun paymentBeforeDrawIsNotAllocatedToFutureDebt() {
+    fun paymentBeforeDrawIsCarriedForwardToTheLaterDraw() {
         val result = FinancialLoanCalculator.calculate(
             listOf(
                 draw("draw", 500, "1405-03-01", date = "1405-03-01"),
@@ -74,9 +74,41 @@ class FinancialLoanCalculatorTest {
             "1405-03-10"
         )
 
-        assertEquals(500L, result.remainingMinor)
-        assertEquals(0L, result.totalPaidMinor)
-        assertEquals(200L, result.unappliedPaymentMinor)
+        assertEquals(300L, result.remainingMinor)
+        assertEquals(200L, result.totalPaidMinor)
+        assertEquals(0L, result.unappliedPaymentMinor)
+    }
+
+    @Test
+    fun explicitDueDrawsAreAllocatedBeforeUndatedDraws() {
+        val result = FinancialLoanCalculator.calculate(
+            listOf(
+                draw("undated", 500, "", date = "1405-01-01"),
+                draw("dated", 300, "1405-03-01", date = "1405-02-01"),
+                payment("pay", 350, date = "1405-03-02")
+            ),
+            "1405-03-10"
+        )
+
+        assertEquals(0L, result.draws.first { it.draw.id == "dated" }.remainingMinor)
+        assertEquals(450L, result.draws.first { it.draw.id == "undated" }.remainingMinor)
+    }
+
+    @Test
+    fun undatedOutstandingDrawsUseMonthlyReminderNotOverdueStatus() {
+        val result = FinancialLoanCalculator.calculate(
+            listOf(
+                draw("first", 200, "", date = "1405-01-01"),
+                draw("second", 400, "", date = "1405-02-01"),
+                payment("pay", 200, date = "1405-02-02")
+            ),
+            "1405-05-10"
+        )
+
+        assertEquals(null, result.nextDueDate)
+        assertEquals(0L, result.overdueAmountMinor)
+        assertEquals("1405-03-01", result.monthlyReminderDate)
+        assertEquals(400L, result.monthlyReminderAmountMinor)
     }
 
     @Test
