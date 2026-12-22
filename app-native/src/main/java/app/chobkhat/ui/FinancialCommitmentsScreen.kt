@@ -280,7 +280,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         }
     }
 
-    if (showEditor) CommitmentEditor(editCommitment, if (tab == 0) "installment" else "check",
+    if (showEditor) CommitmentWizardSheet(editCommitment, if (tab == 0) "installment" else "check",
         onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, amountMode, frequencyDays, checkNo, bank, note ->
         scope.launch {
             runCatching {
@@ -354,7 +354,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         }
     }
 
-    if (showLoanEditor) LoanCreateDialog(loanKind, accounts, onDismiss = { showLoanEditor = false }) { person, amount, account, due, note ->
+    if (showLoanEditor) LoanWizardSheet(loanKind, accounts, onDismiss = { showLoanEditor = false }) { person, amount, account, due, note ->
         scope.launch {
             runCatching {
                 db.withTransaction {
