@@ -74,6 +74,30 @@ private fun findTransferPair(item: TransactionEntity, all: List<TransactionEntit
     return matches.singleOrNull()
 }
 
+private data class TransferInfo(
+    val sourceAccountId: String,
+    val destinationAccountId: String,
+    val sourceAmount: Long,
+    val destinationAmount: Long,
+    val pairedTransaction: TransactionEntity? = null
+)
+
+private fun transferInfo(item: TransactionEntity, all: List<TransactionEntity>): TransferInfo? {
+    if (!item.isTransfer()) return null
+    val pair = findTransferPair(item, all)
+    if (pair != null) {
+        val source = if (item.amountMinor < 0) item else pair
+        val destination = if (item.amountMinor > 0) item else pair
+        return TransferInfo(source.accountId, destination.accountId, abs(source.amountMinor), abs(destination.amountMinor), pair)
+    }
+    val meta = transactionMeta(item)
+    val destinationId = meta.optString("destinationAccountId").ifBlank { meta.optString("to") }
+    if (destinationId.isBlank()) return null
+    val destinationAmount = meta.optString("toAmount").toLongOrNull()
+        ?: meta.optLong("toAmount", abs(item.amountMinor))
+    return TransferInfo(item.accountId, destinationId, abs(item.amountMinor), abs(destinationAmount))
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionsScreen(modifier: Modifier = Modifier) {
@@ -113,9 +137,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
         fromAccountFilter, toAccountFilter, minAmountFilter, maxAmountFilter, query, selectedRange) {
         val filtered = transactions.filter { tx ->
             val meta = transactionMeta(tx)
-            val pair = findTransferPair(tx, transactions)
-            val source = if (tx.amountMinor < 0) tx else pair?.takeIf { it.amountMinor < 0 }
-            val destination = if (tx.amountMinor > 0) tx else pair?.takeIf { it.amountMinor > 0 }
+            val transfer = transferInfo(tx, transactions)
             val matchesPeriod = selectedRange == null ||
                 (tx.occurredAtEpochMillis >= selectedRange.start && tx.occurredAtEpochMillis < selectedRange.end)
             val matchesType = when (typeFilter) {
@@ -131,16 +153,19 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
             val amount = abs(tx.amountMinor)
             val minAmount = minAmountFilter.toLongOrNull()
             val maxAmount = maxAmountFilter.toLongOrNull()
-            val accountMatches = accountFilter.isBlank() || tx.accountId == accountFilter || pair?.accountId == accountFilter
+            val accountMatches = accountFilter.isBlank() || tx.accountId == accountFilter ||
+                transfer?.sourceAccountId == accountFilter || transfer?.destinationAccountId == accountFilter
             val haystack = listOf(tx.title, tx.kind, category, tx.amountMinor.toString(),
                 formatAmount(amount), accountNames[tx.accountId].orEmpty(),
+                transfer?.let { accountNames[it.sourceAccountId].orEmpty() }.orEmpty(),
+                transfer?.let { accountNames[it.destinationAccountId].orEmpty() }.orEmpty(),
                 counterpartyNames[person].orEmpty(), meta.optString("description"),
                 meta.optString("hashtags")).joinToString(" ")
             matchesPeriod && matchesType && accountMatches &&
                 (categoryFilter.isBlank() || category == categoryFilter) &&
                 (personFilter.isBlank() || person == personFilter) &&
-                (fromAccountFilter.isBlank() || source?.accountId == fromAccountFilter) &&
-                (toAccountFilter.isBlank() || destination?.accountId == toAccountFilter) &&
+                (fromAccountFilter.isBlank() || transfer?.sourceAccountId == fromAccountFilter) &&
+                (toAccountFilter.isBlank() || transfer?.destinationAccountId == toAccountFilter) &&
                 (minAmount == null || amount >= minAmount) && (maxAmount == null || amount <= maxAmount) &&
                 (query.isBlank() || haystack.contains(query.trim(), ignoreCase = true))
         }.sortedByDescending { it.occurredAtEpochMillis }
@@ -228,6 +253,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                     val meta = remember(tx.payloadJson) { transactionMeta(tx) }
                     val counterparty = counterpartyNames[meta.optString("counterpartyId")]
                     val pair = remember(tx.id, transactions) { findTransferPair(tx, transactions) }
+                    val transfer = remember(tx.id, transactions) { transferInfo(tx, transactions) }
                     val color = when {
                         tx.isIncome() -> MaterialTheme.colorScheme.primary
                         tx.isExpense() -> MaterialTheme.colorScheme.error
@@ -257,9 +283,12 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                 if (!counterparty.isNullOrBlank()) Text("طرف‌حساب: $counterparty",
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    listOf(accountNames[tx.accountId] ?: "حساب حذف‌شده",
+                                    listOf(
+                                        if (transfer != null) "از ${accountNames[transfer.sourceAccountId] ?: "حساب حذف‌شده"} به ${accountNames[transfer.destinationAccountId] ?: "حساب حذف‌شده"}"
+                                        else accountNames[tx.accountId] ?: "حساب حذف‌شده",
                                         meta.optString("category").takeIf { it.isNotBlank() } ?: transactionKindLabel(tx),
-                                        persianDate.format(Date(tx.occurredAtEpochMillis))).joinToString("  •  "),
+                                        persianDate.format(Date(tx.occurredAtEpochMillis))
+                                    ).joinToString("  •  "),
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
@@ -274,7 +303,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                     color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                 Text(transactionKindLabel(tx), style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (tx.isTransfer() && pair == null) Text("ناقص", color = MaterialTheme.colorScheme.error,
+                                if (tx.isTransfer() && transfer == null) Text("ناقص", color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.labelSmall)
                             }
                         }
@@ -354,32 +383,39 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
 
     val selected = transactions.firstOrNull { it.id == selectedId }
     selected?.let { tx ->
-        val pair = findTransferPair(tx, transactions)
+        val transfer = transferInfo(tx, transactions)
         val meta = transactionMeta(tx)
         val linked = meta.has("loanId") || meta.has("commitmentId") || tx.isLoan()
         TransactionDetailSheet(
             item = tx, accountName = accountNames[tx.accountId] ?: "حساب حذف‌شده",
             personName = counterpartyNames[meta.optString("counterpartyId")].orEmpty(),
-            transferPair = pair,
-            transferPairAccountName = pair?.let { accountNames[it.accountId] }.orEmpty(),
+            transferInfo = transfer,
+            sourceAccountName = transfer?.let { accountNames[it.sourceAccountId] }.orEmpty(),
+            destinationAccountName = transfer?.let { accountNames[it.destinationAccountId] }.orEmpty(),
             linked = linked,
             onDismiss = { selectedId = null },
             onEdit = {
-                if (!linked && (!tx.isTransfer() || pair != null) && !tx.isAdjustment()) {
+                if (!linked && (!tx.isTransfer() || transfer != null) && !tx.isAdjustment()) {
                     editingId = tx.id; selectedId = null
                 } else notice = "این نوع تراکنش باید از صفحه مربوط به خودش ویرایش شود."
             },
             onDelete = {
-                if (linked || (tx.isTransfer() && pair == null)) {
+                if (linked || (tx.isTransfer() && transfer == null)) {
                     notice = "برای جلوگیری از به‌هم‌خوردن مانده حساب، این تراکنش از اینجا حذف نمی‌شود."
                 } else scope.launch {
                     runCatching {
                         db.withTransaction {
                             db.transactions().delete(tx.id)
-                            db.accounts().adjustBalance(tx.accountId, -tx.amountMinor)
-                            if (pair != null) {
+                            if (transfer?.pairedTransaction != null) {
+                                db.accounts().adjustBalance(tx.accountId, -transactionBalanceDelta(tx))
+                                val pair = transfer.pairedTransaction
                                 db.transactions().delete(pair.id)
-                                db.accounts().adjustBalance(pair.accountId, -pair.amountMinor)
+                                db.accounts().adjustBalance(pair.accountId, -transactionBalanceDelta(pair))
+                            } else if (transfer != null) {
+                                db.accounts().adjustBalance(transfer.sourceAccountId, transfer.sourceAmount)
+                                db.accounts().adjustBalance(transfer.destinationAccountId, -transfer.destinationAmount)
+                            } else {
+                                db.accounts().adjustBalance(tx.accountId, -transactionBalanceDelta(tx))
                             }
                         }
                     }.onFailure { notice = it.message ?: "حذف تراکنش انجام نشد." }
@@ -391,9 +427,9 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
 
     val editing = transactions.firstOrNull { it.id == editingId }
     editing?.let { tx ->
-        val pair = findTransferPair(tx, transactions)
+        val transfer = transferInfo(tx, transactions)
         TransactionEditSheet(
-            item = tx, transferPair = pair, accounts = accounts.filter { !it.archived },
+            item = tx, transferInfo = transfer, accounts = accounts.filter { !it.archived },
             counterparties = counterparties, onDismiss = { editingId = null },
             onSave = { title, amount, accountId, destinationId, dateMillis, category, description, personId ->
                 scope.launch {
@@ -457,7 +493,7 @@ private fun transactionKindLabel(tx: TransactionEntity): String = when {
 @Composable
 private fun TransactionDetailSheet(
     item: TransactionEntity, accountName: String, personName: String,
-    transferPair: TransactionEntity?, transferPairAccountName: String, linked: Boolean,
+    transferInfo: TransferInfo?, sourceAccountName: String, destinationAccountName: String, linked: Boolean,
     onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -474,11 +510,9 @@ private fun TransactionDetailSheet(
                 color = if (item.isTransfer()) MaterialTheme.colorScheme.tertiary
                     else if (item.amountMinor >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             DetailLine("نوع", transactionKindLabel(item))
-            if (item.isTransfer() && transferPair != null) {
-                val sourceName = if (item.amountMinor < 0) accountName else transferPairAccountName
-                val destinationName = if (item.amountMinor > 0) accountName else transferPairAccountName
-                DetailLine("حساب مبدأ", sourceName)
-                DetailLine("حساب مقصد", destinationName)
+            if (item.isTransfer() && transferInfo != null) {
+                DetailLine("حساب مبدأ", sourceAccountName)
+                DetailLine("حساب مقصد", destinationAccountName)
             } else DetailLine("حساب", accountName)
             DetailLine("تاریخ", SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(item.occurredAtEpochMillis)))
             transactionMeta(item).optString("category").takeIf { it.isNotBlank() }?.let { DetailLine("دسته‌بندی", it) }
@@ -488,10 +522,10 @@ private fun TransactionDetailSheet(
             if (linked) Text("این تراکنش به پرونده مالی متصل است؛ تغییرات آن باید از صفحه همان پرونده انجام شود.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onDelete, enabled = !linked && (!item.isTransfer() || transferPair != null), modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = onDelete, enabled = !linked && (!item.isTransfer() || transferInfo != null), modifier = Modifier.weight(1f)) {
                     Icon(Icons.Outlined.Delete, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("حذف")
                 }
-                Button(onClick = onEdit, enabled = !linked && !item.isAdjustment() && (!item.isTransfer() || transferPair != null), modifier = Modifier.weight(1f)) {
+                Button(onClick = onEdit, enabled = !linked && !item.isAdjustment() && (!item.isTransfer() || transferInfo != null), modifier = Modifier.weight(1f)) {
                     Icon(Icons.Outlined.Edit, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("ویرایش")
                 }
             }
@@ -510,19 +544,17 @@ private fun DetailLine(label: String, value: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TransactionEditSheet(
-    item: TransactionEntity, transferPair: TransactionEntity?, accounts: List<AccountEntity>,
+    item: TransactionEntity, transferInfo: TransferInfo?, accounts: List<AccountEntity>,
     counterparties: List<CounterpartyEntity>, onDismiss: () -> Unit,
     onSave: (String, Long, String, String?, Long, String, String, String?) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
     val isTransfer = item.isTransfer()
-    val sourceOld = if (isTransfer && transferPair != null) listOf(item, transferPair).first { it.amountMinor < 0 } else item
-    val destinationOld = if (isTransfer && transferPair != null) listOf(item, transferPair).first { it.amountMinor > 0 } else null
     var title by remember(item.id) { mutableStateOf(item.title) }
     var amount by remember(item.id) { mutableStateOf(abs(item.amountMinor).toString()) }
-    var accountId by remember(item.id, transferPair?.id) { mutableStateOf(sourceOld.accountId) }
-    var destinationId by remember(item.id, transferPair?.id) { mutableStateOf(destinationOld?.accountId.orEmpty()) }
+    var accountId by remember(item.id, transferInfo?.destinationAccountId) { mutableStateOf(transferInfo?.sourceAccountId ?: item.accountId) }
+    var destinationId by remember(item.id, transferInfo?.destinationAccountId) { mutableStateOf(transferInfo?.destinationAccountId.orEmpty()) }
     var dateMillis by remember(item.id) { mutableLongStateOf(item.occurredAtEpochMillis) }
     var category by remember(item.id) { mutableStateOf(transactionMeta(item).optString("category")) }
     var description by remember(item.id) { mutableStateOf(transactionMeta(item).optString("description")) }
