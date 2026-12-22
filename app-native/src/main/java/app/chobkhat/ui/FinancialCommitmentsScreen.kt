@@ -616,6 +616,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         val liveEntries = db.financialLoanEntries().getForLoan(current.id)
                         val liveBalance = FinancialLoanCalculator.calculate(liveEntries, financeTodayDate())
                         val liveRemaining = liveBalance.remainingMinor
+                        require(liveBalance.unappliedPaymentMinor == 0L) {
+                            "ابتدا پرداخت‌های تخصیص‌نیافته این پرونده را اصلاح کن."
+                        }
                         require(current.status == "open" && amount in 1..liveRemaining) {
                             "مبلغ پرداخت نمی‌تواند از مانده واقعی پرونده بیشتر باشد."
                         }
@@ -627,9 +630,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         }
                         require(account.currencyCode == current.currencyCode)
                         val txnId = UUID.randomUUID().toString()
-                        val signed = if (current.kind == "lend") amount + extra - fee else -(amount + fee)
+                        val appliedFee = if (current.kind == "borrow") fee else 0L
+                        val appliedExtra = if (current.kind == "lend") extra else 0L
+                        val signed = if (current.kind == "lend") amount + appliedExtra else -(amount + appliedFee)
                         db.financialLoanEntries().upsert(FinancialLoanEntryEntity(txnId, current.id, "payment",
-                            amount, account.id, date, feeMinor = fee, extraMinor = extra, note = note))
+                            amount, account.id, date, feeMinor = appliedFee, extraMinor = appliedExtra, note = note))
                         db.transactions().upsert(TransactionEntity(txnId, account.id,
                             (if (current.kind == "lend") "دریافت از " else "بازپرداخت به ") + current.person,
                             signed, financeDateMillis(date) ?: System.currentTimeMillis(), if (signed > 0) "income" else "expense",
@@ -1091,7 +1096,9 @@ private fun LoanEntryEditDialog(
                     OutlinedTextField(due, { due = it.take(10); error = "" },
                         label = { Text("سررسید اختیاری شمسی") }, singleLine = true)
                 }
-                AmountField(value = fee, onValueChange = { fee = it }, label = "کارمزد انتقال", currency = loan.currencyCode)
+                if (entry.entryKind == "draw" || loan.kind == "borrow") {
+                    AmountField(value = fee, onValueChange = { fee = it }, label = "کارمزد انتقال", currency = loan.currencyCode)
+                }
                 if (loan.kind == "lend") {
                     AmountField(value = extra, onValueChange = { extra = it },
                         label = if (entry.entryKind == "draw") "مبلغ اضافه توافقی" else "مبلغ اضافه دریافتی",
@@ -1118,7 +1125,8 @@ private fun LoanEntryEditDialog(
                     matching.none { it.id == accountId } -> error = "حساب را انتخاب کن."
                     else -> onSave(entry.copy(amountMinor = n, dateValue = normalizedDate,
                         dueDate = if (entry.entryKind == "draw") normalizedDue else "",
-                        feeMinor = f, extraMinor = if (loan.kind == "lend") x else 0L,
+                        feeMinor = if (entry.entryKind == "payment" && loan.kind == "lend") 0L else f,
+                        extraMinor = if (loan.kind == "lend") x else 0L,
                         accountId = accountId, note = note.trim()))
                 }
             }) { Text("ذخیره تغییرات") }
@@ -1201,7 +1209,9 @@ private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, suggestedAmo
                 DropdownMenu(expanded, { expanded = false }) { matching.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { accountId = a.id; expanded = false }) } }
             }
             OutlinedTextField(date, { date = it.take(10) }, label = { Text("تاریخ پرداخت شمسی") }, singleLine = true)
-            AmountField(value = fee, onValueChange = { fee = it }, label = "کارمزد انتقال", currency = loan.currencyCode)
+            if (loan.kind == "borrow") {
+                AmountField(value = fee, onValueChange = { fee = it }, label = "کارمزد انتقال", currency = loan.currencyCode)
+            }
             if (loan.kind == "lend") AmountField(value = extra, onValueChange = { extra = it }, label = "مبلغ اضافه دریافتی", currency = loan.currencyCode)
             OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
         } },
