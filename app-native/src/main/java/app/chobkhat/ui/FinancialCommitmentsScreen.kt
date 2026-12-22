@@ -441,7 +441,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             })
     }
     editLoan?.let { loan ->
-        LoanEditSheet(loan, onDismiss = { editLoan = null }) { person, note ->
+        LoanEditSheet(loan, db, onDismiss = { editLoan = null }) { person, note, counterpartyId ->
             scope.launch {
                 runCatching {
                     db.withTransaction {
@@ -449,7 +449,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         db.financialLoans().upsert(current.copy(
                             person = person,
                             note = note,
-                            payloadJson = JSONObject(current.payloadJson).put("person", person).put("note", note).toString()
+                            payloadJson = JSONObject(current.payloadJson).put("person", person).put("note", note)
+                                .put("counterpartyId", counterpartyId ?: JSONObject.NULL).toString()
                         ))
                         db.financialLoanEntries().getForLoan(loan.id).forEach { entry ->
                             val transaction = db.transactions().get(entry.id) ?: return@forEach
@@ -1030,20 +1031,28 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LoanEditSheet(loan: FinancialLoanEntity, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+private fun LoanEditSheet(loan: FinancialLoanEntity, database: ChobKhatDatabase, onDismiss: () -> Unit,
+    onSave: (String, String, String?) -> Unit) {
     var person by remember(loan.id) { mutableStateOf(loan.person) }
+    var counterpartyId by remember(loan.id) {
+        mutableStateOf(JSONObject(loan.payloadJson).optString("counterpartyId").takeIf { it.isNotBlank() })
+    }
     var note by remember(loan.id) { mutableStateOf(loan.note) }
     var error by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("ویرایش پرونده", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            OutlinedTextField(person, { person = it }, modifier = Modifier.fillMaxWidth(), label = { Text("طرف‌حساب") }, singleLine = true)
+            OutlinedTextField(person, { person = it; counterpartyId = null }, modifier = Modifier.fillMaxWidth(), label = { Text("طرف‌حساب") }, singleLine = true)
+            CounterpartyPicker(database, counterpartyId, onSelected = { selected ->
+                counterpartyId = selected?.id
+                if (selected != null) person = selected.name
+            })
             OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, minLines = 2)
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             Button(onClick = {
                 if (person.isBlank()) error = "نام طرف‌حساب را وارد کن."
-                else onSave(person.trim(), note.trim())
+                else onSave(person.trim(), note.trim(), counterpartyId)
             }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره تغییرات") }
         }
     }
