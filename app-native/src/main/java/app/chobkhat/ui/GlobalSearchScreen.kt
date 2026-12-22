@@ -31,21 +31,24 @@ fun GlobalSearchScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val archived by db.tallyBackup().observeAllBackupRecords().collectAsState(initial = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
 
-    val hits = remember(accounts, transactions, messages, operational, archived, query) {
-        if (query.isBlank()) emptyList() else {
-            val q = query.trim()
-            buildList {
-                accounts.forEach { add(SearchHit(it.name, "حساب • ${it.currencyCode}", "حساب‌ها", "${it.name} ${it.currencyCode} ${it.balanceMinor} ${formatAmount(it.balanceMinor)} ${it.payloadJson}")) }
-                transactions.forEach { add(SearchHit(it.title.ifBlank { "تراکنش" }, "تراکنش • ${it.kind}", "تراکنش‌ها", "${it.title} ${it.kind} ${it.amountMinor} ${formatAmount(it.amountMinor)} ${it.categoryLabel()} ${it.occurredAtEpochMillis} ${it.payloadJson}")) }
-                messages.forEach { add(SearchHit(it.sender, it.body.take(110), "پیامک‌ها", "${it.sender} ${it.body}")) }
-                operational.forEach {
-                    add(SearchHit(it.title.ifBlank { it.recordId }, "${it.collectionName} • ${it.status} • ${it.dateValue}", "اطلاعات پشتیبان", "${it.title} ${it.kind} ${it.status} ${it.person} ${it.groupId} ${it.accountId} ${it.currency} ${it.dateValue} ${it.amount ?: ""} ${it.payloadJson}"))
-                }
-                archived.forEach {
-                    add(SearchHit(it.recordId, it.collectionName, "اطلاعات بایگانی‌شده", "${it.collectionName} ${it.recordId} ${it.payloadJson}"))
-                }
-            }.filter { normalizeSearchText(it.haystack).contains(normalizeSearchText(q)) }.distinctBy { "${it.section}:${it.title}:${it.detail}" }.take(150)
-        }
+    val searchIndex = remember(accounts, transactions, messages, operational, archived) {
+        buildList {
+            accounts.forEach { add(SearchHit(it.name, "حساب • ${it.currencyCode}", "حساب‌ها", "${it.name} ${it.currencyCode} ${it.balanceMinor} ${formatAmount(it.balanceMinor)} ${it.payloadJson}")) }
+            transactions.forEach { add(SearchHit(it.title.ifBlank { "تراکنش" }, "تراکنش • ${it.kind}", "تراکنش‌ها", "${it.title} ${it.kind} ${it.amountMinor} ${formatAmount(it.amountMinor)} ${it.categoryLabel()} ${it.occurredAtEpochMillis} ${it.payloadJson}")) }
+            messages.forEach { add(SearchHit(it.sender, it.body.take(110), "پیامک‌ها", "${it.sender} ${it.body}")) }
+            operational.forEach {
+                add(SearchHit(it.title.ifBlank { it.recordId }, "${it.collectionName} • ${it.status} • ${it.dateValue}", "اطلاعات پشتیبان", "${it.title} ${it.kind} ${it.status} ${it.person} ${it.groupId} ${it.accountId} ${it.currency} ${it.dateValue} ${it.amount ?: ""} ${it.payloadJson}"))
+            }
+            archived.forEach {
+                add(SearchHit(it.recordId, it.collectionName, "اطلاعات بایگانی‌شده", "${it.collectionName} ${it.recordId} ${it.payloadJson}"))
+            }
+        }.map { it.copy(haystack = normalizeSearchText(it.haystack)) }
+            .distinctBy { "${it.section}:${it.title}:${it.detail}" }
+    }
+    val normalizedQuery = remember(query) { normalizeSearchText(query.trim()) }
+    val hits = remember(searchIndex, normalizedQuery) {
+        if (normalizedQuery.isBlank()) emptyList()
+        else searchIndex.asSequence().filter { it.haystack.contains(normalizedQuery) }.take(150).toList()
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
