@@ -32,6 +32,7 @@ import androidx.room.withTransaction
 import app.chobkhat.core.format.formatAmount
 import app.chobkhat.data.local.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flowOf
 import org.json.JSONObject
 import java.util.Date
 import java.util.UUID
@@ -50,11 +51,30 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     val context = LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
     val scope = rememberCoroutineScope()
-    val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
-    val commitments by db.financialCommitments().observeAll().collectAsState(initial = emptyList())
-    val loans by db.financialLoans().observeAll().collectAsState(initial = emptyList())
-    val loanEntries by db.financialLoanEntries().observeAll().collectAsState(initial = emptyList())
     val tab = section.coerceIn(0, 2)
+    val accounts by db.accounts().observeActive().collectAsState(initial = emptyList())
+    val commitmentsFlow = remember(db, tab) {
+        if (tab < 2) db.financialCommitments().observeByKind(if (tab == 0) "installment" else "check")
+        else flowOf(emptyList<FinancialCommitmentEntity>())
+    }
+    val loansFlow = remember(db, tab) {
+        if (tab == 2) db.financialLoans().observeAll() else flowOf(emptyList<FinancialLoanEntity>())
+    }
+    val loanEntriesFlow = remember(db, tab) {
+        if (tab == 2) db.financialLoanEntries().observeAll() else flowOf(emptyList<FinancialLoanEntryEntity>())
+    }
+    val commitments by commitmentsFlow.collectAsState(initial = emptyList())
+    val loans by loansFlow.collectAsState(initial = emptyList())
+    val loanEntries by loanEntriesFlow.collectAsState(initial = emptyList())
+    val loanEntriesByLoan = remember(loanEntries) { loanEntries.groupBy { it.loanId } }
+    val loanOutstandingById = remember(loanEntries) {
+        loanEntriesByLoan.mapValues { (_, rows) ->
+            val total = rows.asSequence().filter { it.entryKind == "draw" }
+                .sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
+            val paid = rows.asSequence().filter { it.entryKind != "draw" }.sumOf { it.amountMinor }
+            (total - paid).coerceAtLeast(0L)
+        }
+    }
     var showEditor by remember { mutableStateOf(false) }
     var editCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var selectedCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
@@ -80,12 +100,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     val selectedRange = selectedPeriod?.let { homeDateRange(it, periodAnchor, rangeStart, rangeEnd) }
     val today = remember { financeTodayDate() }
 
-    fun loanTotal(id: String): Long {
-        val rows = loanEntries.filter { it.loanId == id }
-        return rows.filter { it.entryKind == "draw" }.sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
-    }
-    fun loanPaid(id: String): Long = loanEntries.filter { it.loanId == id && it.entryKind != "draw" }.sumOf { it.amountMinor }
-    fun loanLeft(id: String): Long = (loanTotal(id) - loanPaid(id)).coerceAtLeast(0)
+    fun loanLeft(id: String): Long = loanOutstandingById[id] ?: 0L
 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -97,33 +112,41 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         }
         if (tab < 2) {
             val kind = if (tab == 0) "installment" else "check"
-            val allRows = commitments.filter { it.kind == kind }
-            val filteredRows = allRows.filter { row ->
-                val directionOk = directionFilter == "all" || row.direction == directionFilter
-                val statusOk = when (statusFilter) {
-                    "open" -> row.status == "open" && !financeIsOverdue(row.dueDate, today)
-                    "overdue" -> row.status == "open" && financeIsOverdue(row.dueDate, today)
-                    "done" -> row.status == "done"
-                    "returned" -> row.status == "returned"
-                    else -> true
+            val allRows = commitments
+            val normalizedPersonQuery = personQuery.trim()
+            val filteredRows = remember(allRows, directionFilter, statusFilter, normalizedPersonQuery, today) {
+                allRows.asSequence().filter { row ->
+                    val directionOk = directionFilter == "all" || row.direction == directionFilter
+                    val statusOk = when (statusFilter) {
+                        "open" -> row.status == "open" && !financeIsOverdue(row.dueDate, today)
+                        "overdue" -> row.status == "open" && financeIsOverdue(row.dueDate, today)
+                        "done" -> row.status == "done"
+                        "returned" -> row.status == "returned"
+                        else -> true
+                    }
+                    directionOk && statusOk && (normalizedPersonQuery.isBlank() ||
+                        row.person.contains(normalizedPersonQuery, true) || row.title.contains(normalizedPersonQuery, true) ||
+                        row.bankName.contains(normalizedPersonQuery, true) || row.checkNumber.contains(normalizedPersonQuery, true))
+                }.sortedBy { financeDateMillis(it.dueDate) ?: Long.MAX_VALUE }.toList()
+            }
+            val dueRows = remember(filteredRows, selectedRange, today) {
+                filteredRows.filter { row ->
+                    val date = financeDateMillis(row.dueDate)
+                    date != null && (selectedRange == null || (date >= selectedRange.start && date < selectedRange.end)) &&
+                        !(row.status == "open" && financeIsOverdue(row.dueDate, today))
                 }
-                directionOk && statusOk && (personQuery.isBlank() ||
-                    row.person.contains(personQuery.trim(), true) || row.title.contains(personQuery.trim(), true) ||
-                    row.bankName.contains(personQuery.trim(), true) || row.checkNumber.contains(personQuery.trim(), true))
-            }.sortedBy { financeDateMillis(it.dueDate) ?: Long.MAX_VALUE }
-            val dueRows = filteredRows.filter { row ->
-                val date = financeDateMillis(row.dueDate)
-                date != null && (selectedRange == null || (date >= selectedRange.start && date < selectedRange.end)) &&
-                    !(row.status == "open" && financeIsOverdue(row.dueDate, today))
             }
-            val overdueRows = filteredRows.filter { it.status == "open" && financeIsOverdue(it.dueDate, today) }
-            val planRows = allRows.filter { row ->
-                (directionFilter == "all" || row.direction == directionFilter) &&
-                    (personQuery.isBlank() || row.person.contains(personQuery.trim(), true) || row.title.contains(personQuery.trim(), true))
+            val overdueRows = remember(filteredRows, today) {
+                filteredRows.filter { it.status == "open" && financeIsOverdue(it.dueDate, today) }
             }
-            val plans = if (tab == 0) planRows.groupBy { it.groupId.ifBlank { it.id } }.values
-                .sortedBy { group -> group.mapNotNull { financeDateMillis(it.dueDate) }.minOrNull() ?: Long.MAX_VALUE }
-                else emptyList()
+            val plans = remember(allRows, directionFilter, normalizedPersonQuery, tab) {
+                if (tab != 0) emptyList()
+                else allRows.asSequence().filter { row ->
+                    (directionFilter == "all" || row.direction == directionFilter) &&
+                        (normalizedPersonQuery.isBlank() || row.person.contains(normalizedPersonQuery, true) || row.title.contains(normalizedPersonQuery, true))
+                }.groupBy { it.groupId.ifBlank { it.id } }.values
+                    .sortedBy { group -> group.minOfOrNull { financeDateMillis(it.dueDate) ?: Long.MAX_VALUE } ?: Long.MAX_VALUE }
+            }
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(Modifier.weight(1f).clickable { showPeriodDialog = true },
@@ -194,20 +217,23 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 }
             }
         } else {
-            val filteredLoans = loans.filter { loan ->
-                val activityDates = loanEntries.filter { it.loanId == loan.id }.mapNotNull {
-                    financeDateMillis(it.dueDate.ifBlank { it.dateValue })
+            val normalizedLoanQuery = loanQuery.trim()
+            val filteredLoans = remember(loans, loanEntriesByLoan, selectedRange, loanKindFilter, loanStatusFilter, normalizedLoanQuery) {
+                loans.filter { loan ->
+                    val activityDates = loanEntriesByLoan[loan.id].orEmpty().asSequence().mapNotNull {
+                        financeDateMillis(it.dueDate.ifBlank { it.dateValue })
+                    }
+                    val periodMatches = selectedRange == null ||
+                        activityDates.any { it >= selectedRange.start && it < selectedRange.end } ||
+                        (financeDateMillis(loan.dateValue)?.let { it >= selectedRange.start && it < selectedRange.end } == true)
+                    (loanKindFilter == "all" || loan.kind == loanKindFilter) &&
+                        (loanStatusFilter == "all" || loan.status == loanStatusFilter) &&
+                        (normalizedLoanQuery.isBlank() || loan.person.contains(normalizedLoanQuery, true) || loan.note.contains(normalizedLoanQuery, true)) &&
+                        periodMatches
                 }
-                val periodMatches = selectedRange == null ||
-                    activityDates.any { it >= selectedRange.start && it < selectedRange.end } ||
-                    (financeDateMillis(loan.dateValue)?.let { it >= selectedRange.start && it < selectedRange.end } == true)
-                (loanKindFilter == "all" || loan.kind == loanKindFilter) &&
-                    (loanStatusFilter == "all" || loan.status == loanStatusFilter) &&
-                    (loanQuery.isBlank() || loan.person.contains(loanQuery.trim(), true) || loan.note.contains(loanQuery.trim(), true)) &&
-                    periodMatches
             }
-            val lend = filteredLoans.filter { it.kind == "lend" && loanLeft(it.id) > 0 }
-            val borrow = filteredLoans.filter { it.kind == "borrow" && loanLeft(it.id) > 0 }
+            val lend = remember(filteredLoans, loanOutstandingById) { filteredLoans.filter { it.kind == "lend" && loanLeft(it.id) > 0 } }
+            val borrow = remember(filteredLoans, loanOutstandingById) { filteredLoans.filter { it.kind == "borrow" && loanLeft(it.id) > 0 } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FinanceSummary("طلب‌ها", currencyTotals(lend.map { it.currencyCode to loanLeft(it.id) }), Modifier.weight(1f), MaterialTheme.colorScheme.primary)
                 FinanceSummary("بدهی‌ها", currencyTotals(borrow.map { it.currencyCode to loanLeft(it.id) }), Modifier.weight(1f), MaterialTheme.colorScheme.error)
@@ -351,7 +377,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     }
 
     selectedLoan?.let { loan ->
-        LoanActions(loan, loanEntries.filter { it.loanId == loan.id }, loanLeft(loan.id),
+        LoanActions(loan, loanEntriesByLoan[loan.id].orEmpty(), loanLeft(loan.id),
             onDismiss = { selectedLoan = null },
             onPayment = { paymentLoan = loan; selectedLoan = null },
             onAddDraw = { drawLoan = loan; selectedLoan = null },
