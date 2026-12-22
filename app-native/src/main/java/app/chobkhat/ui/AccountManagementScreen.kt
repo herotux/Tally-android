@@ -85,7 +85,6 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.flowOf
 
 private val accountEmojiOptions = listOf(
     "💳", "🏦", "💵", "💰", "👛", "🪙", "💎", "📈", "🎯", "🚗", "🏠", "✈️", "🛍️", "🎁", "📦",
@@ -299,10 +298,12 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var financialAmount by remember { mutableStateOf("") }
     var financialCounterpartyId by remember { mutableStateOf<String?>(null) }
     val selectedAccountId = selectedAccount?.id.orEmpty()
-    val hasTransactionsFlow = remember(db, editingAccountId) {
-        editingAccountId?.let { db.transactions().observeHasTransactionsForAccount(it) } ?: flowOf(false)
+    val hasTransactionsForEditingAccount by produceState(initialValue = false, editingAccountId, db) {
+        value = editingAccountId != null
+        if (editingAccountId != null) {
+            db.transactions().observeHasTransactionsForAccount(editingAccountId).collect { value = it }
+        }
     }
-    val hasTransactionsForEditingAccount by hasTransactionsFlow.collectAsState(initial = true)
     val accountDetailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedSenders by db.accountSmsSenders().observeForAccount(selectedAccountId).collectAsState(initial = emptyList())
 
