@@ -67,13 +67,13 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     val loans by loansFlow.collectAsState(initial = emptyList())
     val loanEntries by loanEntriesFlow.collectAsState(initial = emptyList())
     val loanEntriesByLoan = remember(loanEntries) { loanEntries.groupBy { it.loanId } }
-    val loanOutstandingById = remember(loanEntries) {
+    val loanBalancesById = remember(loanEntries) {
         loanEntriesByLoan.mapValues { (_, rows) ->
-            val total = rows.asSequence().filter { it.entryKind == "draw" }
-                .sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
-            val paid = rows.asSequence().filter { it.entryKind != "draw" }.sumOf { it.amountMinor }
-            (total - paid).coerceAtLeast(0L)
+            FinancialLoanCalculator.calculate(rows, financeTodayDate())
         }
+    }
+    val loanOutstandingById = remember(loanBalancesById) {
+        loanBalancesById.mapValues { it.value.remainingMinor }
     }
     var showEditor by remember { mutableStateOf(false) }
     var editCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
@@ -466,10 +466,16 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     db.withTransaction {
                         val current = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
                         val liveEntries = db.financialLoanEntries().getForLoan(current.id)
-                        val liveTotal = liveEntries.filter { it.entryKind == "draw" }.sumOf { it.amountMinor + it.feeMinor + it.extraMinor }
-                        val livePaid = liveEntries.filter { it.entryKind != "draw" }.sumOf { it.amountMinor }
-                        val liveRemaining = (liveTotal - livePaid).coerceAtLeast(0L)
-                        require(current.status == "open" && amount in 1..liveRemaining)
+                        val liveBalance = FinancialLoanCalculator.calculate(liveEntries, financeTodayDate())
+                        val liveRemaining = liveBalance.remainingMinor
+                        require(current.status == "open" && amount in 1..liveRemaining) {
+                            "مبلغ پرداخت نمی‌تواند از مانده واقعی پرونده بیشتر باشد."
+                        }
+                        val firstDrawDate = liveEntries.filter { it.entryKind == "draw" }
+                            .minOfOrNull { it.dateValue }
+                        require(firstDrawDate == null || date >= firstDrawDate) {
+                            "تاریخ پرداخت نمی‌تواند پیش از نخستین مبلغ پرونده باشد."
+                        }
                         require(account.currencyCode == current.currencyCode)
                         val txnId = UUID.randomUUID().toString()
                         val signed = if (current.kind == "lend") amount else -amount
@@ -480,7 +486,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             signed, System.currentTimeMillis(), if (signed > 0) "income" else "expense",
                             JSONObject().put("loanId", current.id).put("entryKind", "payment").put("date", date).toString()))
                         db.accounts().adjustBalance(account.id, signed)
-                        if (livePaid + amount >= liveTotal) db.financialLoans().setStatus(current.id, "cleared")
+                        if (amount == liveRemaining) db.financialLoans().setStatus(current.id, "cleared")
                     }
                 }.onSuccess { paymentLoan = null }.onFailure { notice = it.message ?: "ثبت پرداخت ناموفق بود." }
             }
