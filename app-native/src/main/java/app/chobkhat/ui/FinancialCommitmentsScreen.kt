@@ -858,7 +858,8 @@ private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEnti
     var amount by remember { mutableStateOf("") }
     val matching = accounts.filter { it.currencyCode == loan.currencyCode }
     var accountId by remember { mutableStateOf(matching.firstOrNull()?.id.orEmpty()) }
-    var due by remember { mutableStateOf(financeTodayDate()) }
+    var date by remember { mutableStateOf(financeTodayDate()) }
+    var due by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var fee by remember { mutableStateOf("0") }
     var extra by remember { mutableStateOf("0") }
