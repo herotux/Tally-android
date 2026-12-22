@@ -99,17 +99,12 @@ fun CreateExpenseScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("مبلغ هزینه", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
+            AmountField(
                 value = amountText,
-                onValueChange = { value ->
-                    amountText = value.filter { it.isDigit() || it in "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩," }
-                    errorMessage = null
-                },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("مبلغ را وارد کن") },
-                suffix = { Text(selectedAccount?.currencyCode?.let { if (it == "IRR") "ریال" else it } ?: "ریال") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true
+                onValueChange = { amountText = it; errorMessage = null },
+                label = "مبلغ را وارد کن",
+                currency = selectedAccount?.currencyCode?.let { if (it == "IRR") "ریال" else if (it == "IRT") "تومان" else it } ?: "ریال",
+                modifier = Modifier.fillMaxWidth()
             )
             Text(
                 "مبلغ را به واحد پول حساب وارد کن.",
