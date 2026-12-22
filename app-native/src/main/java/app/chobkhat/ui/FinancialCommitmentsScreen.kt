@@ -230,7 +230,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     (loanKindFilter == "all" || loan.kind == loanKindFilter) &&
                         (loanStatusFilter == "all" ||
                             (loanStatusFilter == "overdue" && (loanBalancesById[loan.id]?.overdueAmountMinor ?: 0L) > 0L) ||
-                            (loanStatusFilter != "overdue" && loan.status == loanStatusFilter)) &&
+                            (loanStatusFilter == "open" && loan.status == "open" &&
+                                (loanBalancesById[loan.id]?.overdueAmountMinor ?: 0L) == 0L) ||
+                            (loanStatusFilter != "overdue" && loanStatusFilter != "open" && loan.status == loanStatusFilter)) &&
                         (normalizedLoanQuery.isBlank() || loan.person.contains(normalizedLoanQuery, true) || loan.note.contains(normalizedLoanQuery, true)) &&
                         periodMatches
                 }
