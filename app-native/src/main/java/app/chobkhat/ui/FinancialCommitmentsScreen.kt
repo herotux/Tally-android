@@ -466,6 +466,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
 
 private fun financeInstallmentDate(start: String, index: Int, intervalDays: Int): String {
     if (index <= 0) return start
+    if (intervalDays == 0) return financeNextMonth(start, index)
     val millis = financeDateMillis(start) ?: return start
     val calendar = Calendar.getInstance(ULocale("en_US@calendar=persian"))
     calendar.timeInMillis = millis
@@ -586,7 +587,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
     var due by remember(initial) { mutableStateOf(initial?.dueDate ?: financeTodayDate()) }
     var count by remember(initial) { mutableStateOf((initial?.parts ?: 12).toString()) }
     var amountMode by remember(initial) { mutableStateOf("total") }
-    var frequencyDays by remember(initial) { mutableIntStateOf(30) }
+    var frequencyDays by remember(initial) { mutableIntStateOf(0) }
     var checkNo by remember(initial) { mutableStateOf(initial?.checkNumber.orEmpty()) }
     var bank by remember(initial) { mutableStateOf(initial?.bankName.orEmpty()) }
     var note by remember(initial) { mutableStateOf(initial?.note.orEmpty()) }
@@ -610,7 +611,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(frequencyDays == 7, { frequencyDays = 7 }, label = { Text("هفتگی") })
                     FilterChip(frequencyDays == 14, { frequencyDays = 14 }, label = { Text("دو هفته") })
-                    FilterChip(frequencyDays == 30, { frequencyDays = 30 }, label = { Text("ماهانه") })
+                    FilterChip(frequencyDays == 0, { frequencyDays = 0 }, label = { Text("ماهانه") })
                 }
                 val parsedAmount = amount.financeLatinDigits().toLongOrNull() ?: 0L
                 val parsedCount = count.financeLatinDigits().toIntOrNull() ?: 0
