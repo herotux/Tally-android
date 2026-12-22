@@ -40,13 +40,25 @@ import java.util.UUID
 import kotlin.math.abs
 
 private enum class TransactionFilter(val label: String) {
-    ALL("همه"), INCOME("دریافت"), EXPENSE("پرداخت"), TRANSFER("جابجایی"), ADJUSTMENT("اصلاح موجودی")
+    ALL("همه"), INCOME("دریافت"), EXPENSE("پرداخت"), TRANSFER("جابجایی"), ADJUSTMENT("اصلاح موجودی"), LOAN("قرض و طلب")
 }
 
 private fun TransactionEntity.isTransfer(): Boolean = kind.equals("transfer", true) || kind.contains("جابجایی")
 private fun TransactionEntity.isAdjustment(): Boolean = kind.equals("balance_adjustment", true) || kind.equals("adjust", true)
-private fun TransactionEntity.isIncome(): Boolean = amountMinor > 0 && !isTransfer() && !isAdjustment()
-private fun TransactionEntity.isExpense(): Boolean = amountMinor < 0 && !isTransfer() && !isAdjustment()
+private fun TransactionEntity.isLoan(): Boolean = kind.equals("loan", true) || payloadJson.contains("\\"loanId\\"")
+private fun TransactionEntity.isIncome(): Boolean {
+    val value = kind.lowercase()
+    return value == "income" || value.contains("درآمد") || value.contains("دریافت")
+}
+private fun TransactionEntity.isExpense(): Boolean {
+    val value = kind.lowercase()
+    return value == "expense" || value.contains("هزینه") || value.contains("پرداخت")
+}
+private fun transactionBalanceDelta(item: TransactionEntity): Long = when {
+    item.isExpense() -> -abs(item.amountMinor)
+    item.isIncome() -> abs(item.amountMinor)
+    else -> item.amountMinor
+}
 
 private fun transactionMeta(item: TransactionEntity): JSONObject =
     runCatching { JSONObject(item.payloadJson) }.getOrDefault(JSONObject())
@@ -112,6 +124,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                 TransactionFilter.EXPENSE -> tx.isExpense()
                 TransactionFilter.TRANSFER -> tx.isTransfer()
                 TransactionFilter.ADJUSTMENT -> tx.isAdjustment()
+                TransactionFilter.LOAN -> tx.isLoan()
             }
             val category = meta.optString("category")
             val person = meta.optString("counterpartyId")
@@ -252,8 +265,12 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(if (tx.isTransfer()) formatAmount(abs(tx.amountMinor))
-                                    else (if (tx.amountMinor > 0) "+ " else "− ") + formatAmount(abs(tx.amountMinor)),
+                                Text(when {
+                                    tx.isTransfer() -> formatAmount(abs(tx.amountMinor))
+                                    tx.isIncome() -> "+ " + formatAmount(abs(tx.amountMinor))
+                                    tx.isExpense() -> "− " + formatAmount(abs(tx.amountMinor))
+                                    else -> (if (tx.amountMinor > 0) "+ " else "− ") + formatAmount(abs(tx.amountMinor))
+                                },
                                     color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                 Text(transactionKindLabel(tx), style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -339,7 +356,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
     selected?.let { tx ->
         val pair = findTransferPair(tx, transactions)
         val meta = transactionMeta(tx)
-        val linked = meta.has("loanId") || meta.has("commitmentId")
+        val linked = meta.has("loanId") || meta.has("commitmentId") || tx.isLoan()
         TransactionDetailSheet(
             item = tx, accountName = accountNames[tx.accountId] ?: "حساب حذف‌شده",
             personName = counterpartyNames[meta.optString("counterpartyId")].orEmpty(),
@@ -401,11 +418,16 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                 db.accounts().adjustBalance(accountId, -amount)
                                 db.accounts().adjustBalance(targetTo, amount)
                             } else {
-                                val signed = if (current.amountMinor >= 0) amount else -amount
+                                val signed = if (current.amountMinor < 0) -amount else amount
+                                val newDelta = when {
+                                    current.isExpense() -> -amount
+                                    current.isIncome() -> amount
+                                    else -> signed
+                                }
                                 val meta = transactionMeta(current).put("category", category).put("description", description)
                                     .put("counterpartyId", personId.orEmpty())
-                                db.accounts().adjustBalance(current.accountId, -current.amountMinor)
-                                db.accounts().adjustBalance(accountId, signed)
+                                db.accounts().adjustBalance(current.accountId, -transactionBalanceDelta(current))
+                                db.accounts().adjustBalance(accountId, newDelta)
                                 db.transactions().upsert(current.copy(accountId = accountId, title = title, amountMinor = signed,
                                     occurredAtEpochMillis = dateMillis, payloadJson = meta.toString()))
                             }
@@ -424,6 +446,9 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
 private fun transactionKindLabel(tx: TransactionEntity): String = when {
     tx.isTransfer() -> "جابجایی"
     tx.isAdjustment() -> "اصلاح موجودی"
+    tx.isLoan() -> "قرض و طلب"
+    tx.isIncome() -> "دریافت"
+    tx.isExpense() -> "پرداخت"
     tx.amountMinor >= 0 -> "دریافت"
     else -> "پرداخت"
 }
@@ -439,8 +464,12 @@ private fun TransactionDetailSheet(
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(item.title.ifBlank { transactionKindLabel(item) }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(if (item.isTransfer()) formatAmount(abs(item.amountMinor))
-                else (if (item.amountMinor >= 0) "+ " else "− ") + formatAmount(abs(item.amountMinor)),
+            Text(when {
+                item.isTransfer() -> formatAmount(abs(item.amountMinor))
+                item.isIncome() -> "+ " + formatAmount(abs(item.amountMinor))
+                item.isExpense() -> "− " + formatAmount(abs(item.amountMinor))
+                else -> (if (item.amountMinor >= 0) "+ " else "− ") + formatAmount(abs(item.amountMinor))
+            },
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                 color = if (item.isTransfer()) MaterialTheme.colorScheme.tertiary
                     else if (item.amountMinor >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
