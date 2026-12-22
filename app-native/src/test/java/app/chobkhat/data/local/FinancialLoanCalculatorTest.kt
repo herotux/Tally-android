@@ -122,4 +122,21 @@ class FinancialLoanCalculatorTest {
         assertEquals(150L, result.unappliedPaymentMinor)
     }
 
+    @Test
+    fun dueAmountAggregatesOutstandingDrawsThroughCurrentDueDate() {
+        val result = FinancialLoanCalculator.calculate(
+            listOf(
+                draw("first", 200, "1405-02-01"),
+                draw("second", 300, "1405-02-01"),
+                draw("later", 500, "1405-03-01"),
+                payment("pay", 250, "1405-02-10")
+            ),
+            "1405-02-10"
+        )
+
+        assertEquals("1405-02-01", result.nextDueDate)
+        assertEquals(250L, result.nextDueAmountMinor)
+        assertEquals(250L, result.overdueAmountMinor)
+    }
+
 }
