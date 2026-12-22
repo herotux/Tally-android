@@ -23,7 +23,11 @@ data class FinancialLoanBalance(
 )
 
 object FinancialLoanCalculator {
-    fun calculate(entries: List<FinancialLoanEntryEntity>, today: String): FinancialLoanBalance {
+    fun calculate(
+        entries: List<FinancialLoanEntryEntity>,
+        today: String,
+        monthlyReminderFor: (String) -> String = { financeNextMonth(it, 1) }
+    ): FinancialLoanBalance {
         val draws = entries.asSequence()
             .filter { it.entryKind == "draw" }
             .sortedWith(compareBy<FinancialLoanEntryEntity> { it.dateValue }
@@ -101,7 +105,7 @@ object FinancialLoanCalculator {
             .sortedWith(compareBy<FinancialLoanDrawBalance> { it.draw.dateValue }
                 .thenBy { it.draw.createdAt })
         val reminderDate = if (next == null) undatedOutstanding.firstOrNull()?.draw?.dateValue
-            ?.let { financeNextMonth(it, 1) } else null
+            ?.let(monthlyReminderFor) else null
         val reminderAmount = if (reminderDate != null) undatedOutstanding.fold(0L) { acc, item ->
             safeAdd(acc, item.remainingMinor)
         } else 0L
