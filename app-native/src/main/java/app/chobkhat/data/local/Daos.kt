@@ -311,6 +311,9 @@ interface CounterpartyDao {
 
 @Dao
 interface FinancialCommitmentDao {
+    @Query("SELECT * FROM financial_commitments WHERE kind = :kind ORDER BY dueDate, createdAt")
+    fun observeByKind(kind: String): Flow<List<FinancialCommitmentEntity>>
+
     @Query("SELECT * FROM financial_commitments ORDER BY dueDate, createdAt")
     fun observeAll(): Flow<List<FinancialCommitmentEntity>>
 
