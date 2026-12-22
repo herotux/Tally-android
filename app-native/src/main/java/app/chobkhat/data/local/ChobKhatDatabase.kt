@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
         CounterpartyEntity::class,
         FinancialCommitmentEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 abstract class ChobKhatDatabase : RoomDatabase() {
