@@ -124,6 +124,7 @@ fun AppSettingsScreen(
             }
         }
         SettingsSectionHeading("شخصی‌سازی برنامه", "تنظیم صفحه خانه و نمودار")
+        SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
             "چیدمان صفحه خانه", "انتخاب بخش‌های نمایشی و جابه‌جایی ترتیب کارت‌ها", onClick = onHomeLayoutClick)
         SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
             "تنظیمات نمودار", "انتخاب شیوه نمایش مبلغ در مرکز نمودار خانه", onClick = onChartSettingsClick)
@@ -190,3 +191,4 @@ private fun SettingsEntry(icon: @Composable () -> Unit, title: String, descripti
         }
     }
 }
+        SettingsSectionHeading("بازخورد لمسی", "تنظیم واکنش لمسی هنگام کار با نمودارها")
