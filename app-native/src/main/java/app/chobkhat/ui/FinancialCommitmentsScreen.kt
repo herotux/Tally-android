@@ -468,7 +468,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     }
 
     paymentLoan?.let { loan ->
-        LoanPayment(loan, loanLeft(loan.id), accounts, onDismiss = { paymentLoan = null }) { amount, account, date, note, fee, extra ->
+        val balance = loanBalancesById[loan.id]
+        val remaining = loanLeft(loan.id)
+        val suggested = balance?.overdueAmountMinor?.takeIf { it > 0L }?.coerceAtMost(remaining) ?: remaining
+        LoanPayment(loan, remaining, suggested, accounts, onDismiss = { paymentLoan = null }) { amount, account, date, note, fee, extra ->
             scope.launch {
                 runCatching {
                     db.withTransaction {
@@ -932,9 +935,9 @@ private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEnti
 }
 
 @Composable
-private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, accounts: List<AccountEntity>, onDismiss: () -> Unit,
+private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, suggestedAmount: Long, accounts: List<AccountEntity>, onDismiss: () -> Unit,
     onSave: (Long, AccountEntity, String, String, Long, Long) -> Unit) {
-    var amount by remember { mutableStateOf(remaining.toString()) }
+    var amount by remember(loan.id, suggestedAmount) { mutableStateOf(suggestedAmount.toString()) }
     var accountId by remember { mutableStateOf(accounts.firstOrNull { it.currencyCode == loan.currencyCode }?.id.orEmpty()) }
     var date by remember { mutableStateOf(financeTodayDate()) }
     var note by remember { mutableStateOf("") }
