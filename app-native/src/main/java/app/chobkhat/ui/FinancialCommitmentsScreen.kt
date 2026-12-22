@@ -1071,7 +1071,7 @@ private fun LoanEntryEditDialog(
                         label = { Text("سررسید اختیاری شمسی") }, singleLine = true)
                 }
                 if (entry.entryKind == "draw" || loan.kind == "borrow") {
-                    AmountField(value = fee, onValueChange = { fee = it }, label = if (loan.kind == "borrow") "هزینه اضافه روی بدهی" else "کارمزد انتقال", currency = loan.currencyCode)
+                    AmountField(value = fee, onValueChange = { fee = it }, label = if (entry.entryKind == "draw" && loan.kind == "borrow") "هزینه اضافه روی بدهی" else "کارمزد انتقال", currency = loan.currencyCode)
                 }
                 if (loan.kind == "lend") {
                     AmountField(value = extra, onValueChange = { extra = it },
@@ -1146,7 +1146,7 @@ private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEnti
             }
             OutlinedTextField(date, { date = it.take(10) }, label = { Text("تاریخ ثبت مبلغ شمسی") }, singleLine = true)
             OutlinedTextField(due, { due = it.take(10) }, label = { Text("سررسید اختیاری شمسی") }, singleLine = true)
-            AmountField(value = fee, onValueChange = { fee = it }, label = "کارمزد انتقال", currency = loan.currencyCode)
+            AmountField(value = fee, onValueChange = { fee = it }, label = if (loan.kind == "borrow") "هزینه اضافه روی بدهی" else "کارمزد انتقال", currency = loan.currencyCode)
             if (loan.kind == "lend") AmountField(value = extra, onValueChange = { extra = it }, label = "مبلغ اضافه مورد توافق", currency = loan.currencyCode)
             OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
         } },
