@@ -22,6 +22,23 @@ data class FinancialLoanBalance(
     val monthlyReminderAmountMinor: Long
 )
 
+/**
+ * Cash impact of a loan ledger entry. A borrow draw's charges are owed on top,
+ * not deducted from the cash received; only its repayment transfer charge is
+ * an additional cash outflow. A lending draw's transfer charge is paid up front.
+ */
+fun financialLoanAccountImpact(
+    kind: String,
+    entryKind: String,
+    amountMinor: Long,
+    feeMinor: Long = 0L,
+    extraMinor: Long = 0L
+): Long = when (entryKind) {
+    "draw" -> if (kind == "lend") -(amountMinor + feeMinor) else amountMinor
+    "payment" -> if (kind == "lend") amountMinor + extraMinor else -(amountMinor + feeMinor)
+    else -> 0L
+}
+
 object FinancialLoanCalculator {
     fun calculate(
         entries: List<FinancialLoanEntryEntity>,
