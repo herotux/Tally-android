@@ -147,13 +147,26 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val counterpartyNames = remember(counterparties) { counterparties.associate { it.id to it.name } }
     val transferIndexes = remember(transactions) { buildTransferIndexes(transactions) }
-    val categories = remember(transactions) {
-        transactions.map { transactionMeta(it).optString("category") }.filter { it.isNotBlank() }.distinct().sorted()
+    val metadataById = remember(transactions) { transactions.associate { it.id to transactionMeta(it) } }
+    val searchHaystackById = remember(transactions, accountNames, counterpartyNames, transferIndexes, metadataById) {
+        transactions.associate { tx ->
+            val meta = metadataById[tx.id] ?: JSONObject()
+            val transfer = transferIndexes.infos[tx.id]
+            val person = meta.optString("counterpartyId")
+            tx.id to listOf(tx.title, tx.kind, meta.optString("category"), tx.amountMinor.toString(),
+                formatAmount(abs(tx.amountMinor)), accountNames[tx.accountId].orEmpty(),
+                transfer?.let { accountNames[it.sourceAccountId].orEmpty() }.orEmpty(),
+                transfer?.let { accountNames[it.destinationAccountId].orEmpty() }.orEmpty(),
+                counterpartyNames[person].orEmpty(), meta.optString("description"), meta.optString("hashtags")).joinToString(" ")
+        }
+    }
+    val categories = remember(metadataById) {
+        metadataById.values.map { it.optString("category") }.filter { it.isNotBlank() }.distinct().sorted()
     }
     val visible = remember(transactions, accountNames, counterpartyNames, typeFilter, accountFilter, categoryFilter, personFilter,
         fromAccountFilter, toAccountFilter, minAmountFilter, maxAmountFilter, query, selectedRange) {
         val filtered = transactions.filter { tx ->
-            val meta = transactionMeta(tx)
+            val meta = metadataById[tx.id] ?: JSONObject()
             val transfer = transferIndexes.infos[tx.id]
             val matchesPeriod = selectedRange == null ||
                 (tx.occurredAtEpochMillis >= selectedRange.start && tx.occurredAtEpochMillis < selectedRange.end)
@@ -172,12 +185,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
             val maxAmount = maxAmountFilter.toLongOrNull()
             val accountMatches = accountFilter.isBlank() || tx.accountId == accountFilter ||
                 transfer?.sourceAccountId == accountFilter || transfer?.destinationAccountId == accountFilter
-            val haystack = listOf(tx.title, tx.kind, category, tx.amountMinor.toString(),
-                formatAmount(amount), accountNames[tx.accountId].orEmpty(),
-                transfer?.let { accountNames[it.sourceAccountId].orEmpty() }.orEmpty(),
-                transfer?.let { accountNames[it.destinationAccountId].orEmpty() }.orEmpty(),
-                counterpartyNames[person].orEmpty(), meta.optString("description"),
-                meta.optString("hashtags")).joinToString(" ")
+            val haystack = searchHaystackById[tx.id].orEmpty()
             matchesPeriod && matchesType && accountMatches &&
                 (categoryFilter.isBlank() || category == categoryFilter) &&
                 (personFilter.isBlank() || person == personFilter) &&
