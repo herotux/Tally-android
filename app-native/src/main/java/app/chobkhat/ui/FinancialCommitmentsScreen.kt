@@ -472,79 +472,87 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         }
     }
     editingLoanEntry?.let { (loan, entry) ->
-        LoanEntryEditDialog(entry, loan, accounts, onDismiss = { editingLoanEntry = null }, onSave = { updated ->
+        val deleteEntry: () -> Unit = {
             scope.launch {
                 runCatching {
                     db.withTransaction {
                         val currentLoan = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
                         val current = db.financialLoanEntries().getForLoan(loan.id).firstOrNull { it.id == entry.id }
                             ?: error("گردش پیدا نشد.")
-                        require(updated.amountMinor > 0L && updated.feeMinor >= 0L && updated.extraMinor >= 0L)
-                        require(updated.accountId.isNotBlank())
-                        require(financeDateMillis(updated.dateValue) != null) { "تاریخ واردشده معتبر نیست." }
-                        if (current.entryKind == "draw") {
-                            require(updated.dueDate.isBlank() || updated.dueDate >= updated.dateValue) {
-                                "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
-                            }
+                        val signed = if (current.entryKind == "draw") {
+                            if (currentLoan.kind == "lend") -(current.amountMinor + current.feeMinor)
+                            else current.amountMinor - current.feeMinor
+                        } else {
+                            if (currentLoan.kind == "lend") current.amountMinor + current.extraMinor - current.feeMinor
+                            else -(current.amountMinor + current.feeMinor)
                         }
-                        fun signed(row: FinancialLoanEntryEntity): Long =
-                            if (row.entryKind == "draw") {
-                                if (currentLoan.kind == "lend") -(row.amountMinor + row.feeMinor)
-                                else row.amountMinor - row.feeMinor
-                            } else {
-                                if (currentLoan.kind == "lend") row.amountMinor + row.extraMinor - row.feeMinor
-                                else -(row.amountMinor + row.feeMinor)
-                            }
-                        val oldSigned = signed(current)
-                        val newSigned = signed(updated)
-                        db.accounts().adjustBalance(current.accountId, -oldSigned)
-                        db.accounts().adjustBalance(updated.accountId, newSigned)
-                        db.financialLoanEntries().upsert(updated)
-                        val txn = db.transactions().get(current.id)
-                        if (txn != null) {
-                            db.transactions().upsert(txn.copy(
-                                accountId = updated.accountId,
-                                amountMinor = newSigned,
-                                occurredAtEpochMillis = financeDateMillis(updated.dateValue) ?: txn.occurredAtEpochMillis,
-                                kind = if (newSigned >= 0L) "income" else "expense",
-                                payloadJson = JSONObject(txn.payloadJson)
-                                    .put("date", updated.dateValue).put("fee", updated.feeMinor)
-                                    .put("extra", updated.extraMinor).toString()
-                            ))
-                        }
-                        val newBalance = FinancialLoanCalculator.calculate(
-                            db.financialLoanEntries().getForLoan(loan.id), financeTodayDate()
-                        )
-                        db.financialLoans().setStatus(loan.id, if (newBalance.remainingMinor == 0L) "cleared" else "open")
+                        db.accounts().adjustBalance(current.accountId, -signed)
+                        db.transactions().delete(current.id)
+                        db.financialLoanEntries().delete(current.id)
+                        val remainingEntries = db.financialLoanEntries().getForLoan(loan.id)
+                        val balance = FinancialLoanCalculator.calculate(remainingEntries, financeTodayDate())
+                        db.financialLoans().setStatus(loan.id, if (balance.remainingMinor == 0L) "cleared" else "open")
                     }
                 }.onSuccess { editingLoanEntry = null }
-                    .onFailure { notice = it.message ?: "ویرایش گردش ناموفق بود." }
+                    .onFailure { notice = it.message ?: "حذف گردش ناموفق بود." }
             }
-        }, onDelete = {
-        scope.launch {
-            runCatching {
-                db.withTransaction {
-                    val currentLoan = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
-                    val current = db.financialLoanEntries().getForLoan(loan.id).firstOrNull { it.id == entry.id }
-                        ?: error("گردش پیدا نشد.")
-                    val signed = if (current.entryKind == "draw") {
-                        if (currentLoan.kind == "lend") -(current.amountMinor + current.feeMinor)
-                        else current.amountMinor - current.feeMinor
-                    } else {
-                        if (currentLoan.kind == "lend") current.amountMinor + current.extraMinor - current.feeMinor
-                        else -(current.amountMinor + current.feeMinor)
-                    }
-                    db.accounts().adjustBalance(current.accountId, -signed)
-                    db.transactions().delete(current.id)
-                    db.financialLoanEntries().delete(current.id)
-                    val remainingEntries = db.financialLoanEntries().getForLoan(loan.id)
-                    val balance = FinancialLoanCalculator.calculate(remainingEntries, financeTodayDate())
-                    db.financialLoans().setStatus(loan.id, if (balance.remainingMinor == 0L) "cleared" else "open")
-                }
-            }.onSuccess { editingLoanEntry = null }
-                .onFailure { notice = it.message ?: "حذف گردش ناموفق بود." }
         }
-    })
+        LoanEntryEditDialog(
+            entry = entry,
+            loan = loan,
+            accounts = accounts,
+            onDismiss = { editingLoanEntry = null },
+            onSave = { updated ->
+                scope.launch {
+                    runCatching {
+                        db.withTransaction {
+                            val currentLoan = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
+                            val current = db.financialLoanEntries().getForLoan(loan.id).firstOrNull { it.id == entry.id }
+                                ?: error("گردش پیدا نشد.")
+                            require(updated.amountMinor > 0L && updated.feeMinor >= 0L && updated.extraMinor >= 0L)
+                            require(updated.accountId.isNotBlank())
+                            require(financeDateMillis(updated.dateValue) != null) { "تاریخ واردشده معتبر نیست." }
+                            if (current.entryKind == "draw") {
+                                require(updated.dueDate.isBlank() || updated.dueDate >= updated.dateValue) {
+                                    "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
+                                }
+                            }
+                            fun signed(row: FinancialLoanEntryEntity): Long =
+                                if (row.entryKind == "draw") {
+                                    if (currentLoan.kind == "lend") -(row.amountMinor + row.feeMinor)
+                                    else row.amountMinor - row.feeMinor
+                                } else {
+                                    if (currentLoan.kind == "lend") row.amountMinor + row.extraMinor - row.feeMinor
+                                    else -(row.amountMinor + row.feeMinor)
+                                }
+                            val oldSigned = signed(current)
+                            val newSigned = signed(updated)
+                            db.accounts().adjustBalance(current.accountId, -oldSigned)
+                            db.accounts().adjustBalance(updated.accountId, newSigned)
+                            db.financialLoanEntries().upsert(updated)
+                            val txn = db.transactions().get(current.id)
+                            if (txn != null) {
+                                db.transactions().upsert(txn.copy(
+                                    accountId = updated.accountId,
+                                    amountMinor = newSigned,
+                                    occurredAtEpochMillis = financeDateMillis(updated.dateValue) ?: txn.occurredAtEpochMillis,
+                                    kind = if (newSigned >= 0L) "income" else "expense",
+                                    payloadJson = JSONObject(txn.payloadJson)
+                                        .put("date", updated.dateValue).put("fee", updated.feeMinor)
+                                        .put("extra", updated.extraMinor).toString()
+                                ))
+                            }
+                            val newBalance = FinancialLoanCalculator.calculate(
+                                db.financialLoanEntries().getForLoan(loan.id), financeTodayDate()
+                            )
+                            db.financialLoans().setStatus(loan.id, if (newBalance.remainingMinor == 0L) "cleared" else "open")
+                        }
+                    }.onSuccess { editingLoanEntry = null }
+                        .onFailure { notice = it.message ?: "ویرایش گردش ناموفق بود." }
+                }
+            },
+            onDelete = deleteEntry
+        )
     }
 
     drawLoan?.let { loan ->
