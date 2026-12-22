@@ -51,7 +51,7 @@ internal fun FinancialRecordWizardSheet(
     accounts: List<AccountEntity> = emptyList(),
     onDismiss: () -> Unit,
     onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String) -> Unit)? = null,
-    onLoanSave: ((String, Long, AccountEntity, String, String, Long, Long) -> Unit)? = null
+    onLoanSave: ((String, Long, AccountEntity, String, String, String, Long, Long) -> Unit)? = null
 ) {
     val isLoan = type == FinancialWizardType.LEND || type == FinancialWizardType.BORROW
     val kind = when (type) {
@@ -73,7 +73,8 @@ internal fun FinancialRecordWizardSheet(
     var person by remember(initial?.id) { mutableStateOf(initial?.person.orEmpty()) }
     var amount by remember(initial?.id) { mutableStateOf(initial?.amountMinor?.toString().orEmpty()) }
     var currency by remember(initial?.id) { mutableStateOf(initial?.currencyCode ?: accounts.firstOrNull()?.currencyCode ?: "IRR") }
-    var due by remember(initial?.id) { mutableStateOf(initial?.dueDate ?: app.chobkhat.core.date.financeTodayDate()) }
+    var due by remember(initial?.id) { mutableStateOf(initial?.dueDate ?: "") }
+    var recordDate by remember(initial?.id) { mutableStateOf(app.chobkhat.core.date.financeTodayDate()) }
     var count by remember(initial?.id) { mutableStateOf((initial?.parts?.takeIf { it > 0 } ?: 12).toString()) }
     var amountMode by remember(initial?.id) { mutableStateOf("total") }
     var frequencyDays by remember(initial?.id) { mutableIntStateOf(0) }
@@ -106,7 +107,9 @@ internal fun FinancialRecordWizardSheet(
             1 -> when {
                 parsedAmount == null || parsedAmount <= 0L -> "مبلغ معتبر وارد کن."
                 currency.isBlank() -> "واحد پول را مشخص کن."
-                !validDate -> "تاریخ را به شکل سال-ماه-روز شمسی وارد کن."
+                isLoan && !Regex("\\d{4,}-\\d{2}-\\d{2}").matches(recordDate.financeLatinDigits()) -> "تاریخ ثبت را به شکل سال-ماه-روز شمسی وارد کن."
+                isLoan && due.isNotBlank() && !validDate -> "سررسید را به شکل سال-ماه-روز شمسی وارد کن."
+                !isLoan && !validDate -> "تاریخ را به شکل سال-ماه-روز شمسی وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && parsedCount !in 1..360 -> "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && amountMode == "total" && parsedAmount < parsedCount.toLong() -> "مبلغ کل باید حداقل به اندازه تعداد اقساط باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && amountMode == "each" && installmentTotal == null -> "مبلغ کل برنامه بیش از حد مجاز است."
@@ -168,9 +171,16 @@ internal fun FinancialRecordWizardSheet(
                             OutlinedTextField(currency, { currency = it.uppercase().take(8); error = "" },
                                 modifier = Modifier.fillMaxWidth(), label = { Text("واحد پول") }, singleLine = true)
                         }
-                        OutlinedTextField(due, { due = it.take(10); error = "" }, modifier = Modifier.fillMaxWidth(),
-                            label = { Text(if (isLoan) "سررسید (شمسی)" else "تاریخ سررسید (شمسی)") },
-                            supportingText = { Text("به شکل سال-ماه-روز") }, singleLine = true)
+                        if (isLoan) {
+                            OutlinedTextField(recordDate, { recordDate = it.take(10); error = "" }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("تاریخ ثبت (شمسی)") }, supportingText = { Text("به شکل سال-ماه-روز") }, singleLine = true)
+                            OutlinedTextField(due, { due = it.take(10); error = "" }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("سررسید اختیاری (شمسی)") }, supportingText = { Text("در صورت نداشتن سررسید خالی بگذار") }, singleLine = true)
+                        } else {
+                            OutlinedTextField(due, { due = it.take(10); error = "" }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("تاریخ سررسید (شمسی)") },
+                                supportingText = { Text("به شکل سال-ماه-روز") }, singleLine = true)
+                        }
                         if (isLoan) {
                             Box {
                                 OutlinedButton(onClick = { accountMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -232,7 +242,10 @@ internal fun FinancialRecordWizardSheet(
                                 })
                                 WizardDetailLine("طرف حساب", person.ifBlank { "ثبت نشده" })
                                 WizardDetailLine("مبلغ", "${formatAmount(parsedAmount ?: 0L)} ${if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency}")
-                                WizardDetailLine("سررسید", due)
+                                if (isLoan) {
+                                    WizardDetailLine("تاریخ ثبت", recordDate)
+                                    WizardDetailLine("سررسید", due.ifBlank { "بدون سررسید مشخص" })
+                                } else WizardDetailLine("سررسید", due)
                                 if (isLoan) {
                                     WizardDetailLine("حساب", account?.name ?: "انتخاب نشده")
                                     WizardDetailLine("کارمزد انتقال", formatAmount(transferFee.financeLatinDigits().toLongOrNull() ?: 0L))
@@ -272,7 +285,7 @@ internal fun FinancialRecordWizardSheet(
                             val fee = transferFee.financeLatinDigits().toLongOrNull() ?: 0L
                             val extra = extraAmount.financeLatinDigits().toLongOrNull() ?: 0L
                             if (fee < 0L || extra < 0L) return@Button
-                            onLoanSave?.invoke(person.trim(), n, selected, due.financeLatinDigits(), note.trim(), fee, extra)
+                            onLoanSave?.invoke(person.trim(), n, selected, recordDate.financeLatinDigits(), due.financeLatinDigits(), note.trim(), fee, extra)
                         } else {
                             val parts = if (type == FinancialWizardType.INSTALLMENT && initial == null) parsedCount else (initial?.parts ?: 1)
                             onCommitmentSave?.invoke(title.trim(), direction, person.trim(), n, currency, due.financeLatinDigits(),
@@ -315,7 +328,7 @@ internal fun LoanWizardSheet(
     kind: String,
     accounts: List<AccountEntity>,
     onDismiss: () -> Unit,
-    onSave: (String, Long, AccountEntity, String, String, Long, Long) -> Unit
+    onSave: (String, Long, AccountEntity, String, String, String, Long, Long) -> Unit
 ) {
     FinancialRecordWizardSheet(
         type = if (kind == "lend") FinancialWizardType.LEND else FinancialWizardType.BORROW,
