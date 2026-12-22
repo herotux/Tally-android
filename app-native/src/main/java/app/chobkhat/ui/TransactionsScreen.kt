@@ -508,6 +508,7 @@ private fun TransactionDetailSheet(
     transferInfo: TransferInfo?, sourceAccountName: String, destinationAccountName: String, linked: Boolean,
     onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit
 ) {
+    var confirmDelete by remember(item.id) { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -519,8 +520,13 @@ private fun TransactionDetailSheet(
                 else -> (if (item.amountMinor >= 0) "+ " else "− ") + formatAmount(abs(item.amountMinor))
             },
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                color = if (item.isTransfer()) MaterialTheme.colorScheme.tertiary
-                    else if (item.amountMinor >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                color = when {
+                    item.isTransfer() -> MaterialTheme.colorScheme.tertiary
+                    item.isExpense() -> MaterialTheme.colorScheme.error
+                    item.isIncome() -> MaterialTheme.colorScheme.primary
+                    item.isAdjustment() -> MaterialTheme.colorScheme.secondary
+                    else -> MaterialTheme.colorScheme.onSurface
+                })
             DetailLine("نوع", transactionKindLabel(item))
             if (item.isTransfer() && transferInfo != null) {
                 DetailLine("حساب مبدأ", sourceAccountName)
@@ -536,7 +542,7 @@ private fun TransactionDetailSheet(
             if (linked) Text("این تراکنش به پرونده مالی متصل است؛ تغییرات آن باید از صفحه همان پرونده انجام شود.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onDelete, enabled = !linked && (!item.isTransfer() || transferInfo != null), modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { confirmDelete = true }, enabled = !linked && (!item.isTransfer() || transferInfo != null), modifier = Modifier.weight(1f)) {
                     Icon(Icons.Outlined.Delete, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("حذف")
                 }
                 Button(onClick = onEdit, enabled = !linked && !item.isAdjustment() && (!item.isTransfer() || transferInfo != null), modifier = Modifier.weight(1f)) {
@@ -545,6 +551,13 @@ private fun TransactionDetailSheet(
             }
         }
     }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("حذف تراکنش؟") },
+        text = { Text("این تراکنش از سوابق حذف می‌شود و موجودی حساب‌ها به‌صورت خودکار اصلاح خواهد شد.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("حذف") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("انصراف") } }
+    )
 }
 
 @Composable
@@ -594,7 +607,7 @@ private fun TransactionEditSheet(
                 Text(dateLabel + "  ·  تغییر تاریخ", Modifier.padding(14.dp))
             }
             if (!isTransfer) {
-                if (category.isNotBlank()) OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(), label = { Text("دسته‌بندی") }, singleLine = true)
+                OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(), label = { Text("دسته‌بندی") }, singleLine = true)
                 OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, singleLine = true)
                 CounterpartyPicker(database = db, selectedId = personId, onSelected = { personId = it?.id }, label = "طرف‌حساب")
             }
