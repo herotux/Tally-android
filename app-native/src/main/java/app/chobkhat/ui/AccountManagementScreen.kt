@@ -998,8 +998,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val detailBankLogo = meta?.optString("bankLogoId").orEmpty()
                             .ifBlank { meta?.optString("bankId").orEmpty() }
-                        if (meta?.optString("accountType") == "bank" && detailBankLogo.isNotBlank()) {
-                            BankLogo(detailBankLogo, Modifier.size(56.dp))
+                        if (detailBankLogo.isNotBlank() && detailBankLogo != "null") {
+                            BankLogo(detailBankLogo, Modifier.size(64.dp))
                         } else if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.headlineMedium)
                         else Icon(when (meta?.optString("chobkhatIcon")) {
                             "bank" -> Icons.Outlined.AccountBalance
