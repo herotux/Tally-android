@@ -63,22 +63,6 @@ private fun transactionBalanceDelta(item: TransactionEntity): Long = when {
 private fun transactionMeta(item: TransactionEntity): JSONObject =
     runCatching { JSONObject(item.payloadJson) }.getOrDefault(JSONObject())
 
-private fun findTransferPair(item: TransactionEntity, all: List<TransactionEntity>): TransactionEntity? {
-    if (!item.isTransfer()) return null
-    val group = transactionMeta(item).optString("transferGroupId")
-    val matches = all.filter { other ->
-        if (other.id == item.id || !other.isTransfer()) return@filter false
-        if (group.isNotBlank()) {
-            transactionMeta(other).optString("transferGroupId") == group &&
-                ((other.amountMinor < 0) != (item.amountMinor < 0))
-        } else {
-            other.amountMinor == -item.amountMinor &&
-                other.title == item.title && other.occurredAtEpochMillis == item.occurredAtEpochMillis
-        }
-    }
-    return matches.singleOrNull()
-}
-
 private data class TransferInfo(
     val sourceAccountId: String,
     val destinationAccountId: String,
@@ -130,22 +114,6 @@ private fun buildTransferIndexes(all: List<TransactionEntity>): TransferIndexes 
     }.toMap()
     return TransferIndexes(pairs, infos)
 }
-private fun transferInfo(item: TransactionEntity, all: List<TransactionEntity>): TransferInfo? {
-    if (!item.isTransfer()) return null
-    val pair = findTransferPair(item, all)
-    if (pair != null) {
-        val source = if (item.amountMinor < 0) item else pair
-        val destination = if (item.amountMinor > 0) item else pair
-        return TransferInfo(source.accountId, destination.accountId, abs(source.amountMinor), abs(destination.amountMinor), pair)
-    }
-    val meta = transactionMeta(item)
-    val destinationId = meta.optString("destinationAccountId").ifBlank { meta.optString("to") }
-    if (destinationId.isBlank()) return null
-    val destinationAmount = meta.optString("toAmount").toLongOrNull()
-        ?: meta.optLong("toAmount", abs(item.amountMinor))
-    return TransferInfo(item.accountId, destinationId, abs(item.amountMinor), abs(destinationAmount))
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionsScreen(modifier: Modifier = Modifier) {
