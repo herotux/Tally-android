@@ -88,10 +88,13 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                         }
                     }
                 }
-                OutlinedTextField(value = amountText, onValueChange = { amountText = it.filter { c -> c.isDigit() || c in "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩," }; error = null },
-                    modifier = Modifier.fillMaxWidth(), placeholder = { Text("مبلغ") },
-                    suffix = { Text(source?.currencyCode?.let { if (it == "IRR") "ریال" else it } ?: "ریال") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, shape = RoundedCornerShape(16.dp))
+                AmountField(
+                    value = amountText,
+                    onValueChange = { amountText = it; error = null },
+                    label = "مبلغ",
+                    currency = source?.currencyCode?.let { if (it == "IRR") "ریال" else if (it == "IRT") "تومان" else it } ?: "ریال",
+                    modifier = Modifier.fillMaxWidth()
+                )
                 AccountPicker("حساب " + if (type == "income") "دریافت" else "مبدأ", source?.name ?: "انتخاب حساب", accounts.map { it.name }) { name ->
                     sourceId = accounts.firstOrNull { it.name == name }?.id
                     if (destinationId == sourceId) destinationId = accounts.firstOrNull { it.id != sourceId }?.id
