@@ -6,7 +6,8 @@ import android.icu.util.ULocale
 import java.util.Date
 import java.util.Locale
 
-private val persianLocale = ULocale("fa_IR@calendar=persian")
+private val persianIsoLocale = ULocale("fa_IR@calendar=persian;numbers=latn")
+private val persianDisplayLocale = ULocale("fa_IR@calendar=persian")
 private val gregorianLocale = ULocale("en_US@calendar=gregorian")
 
 fun String.financeLatinDigits(): String = map { ch ->
@@ -33,18 +34,18 @@ fun normalizeFinanceDate(raw: String?): String {
         val calendar = if (year >= 1600) {
             Calendar.getInstance(gregorianLocale)
         } else {
-            Calendar.getInstance(persianLocale)
+            Calendar.getInstance(persianIsoLocale)
         }
         calendar.isLenient = false
         calendar.clear()
         calendar.set(year, month - 1, day, 12, 0, 0)
         val millis = calendar.timeInMillis
-        SimpleDateFormat("yyyy-MM-dd", persianLocale).format(Date(millis))
+        SimpleDateFormat("yyyy-MM-dd", persianIsoLocale).format(Date(millis))
     }.getOrDefault("")
 }
 
 fun financeTodayDate(): String =
-    SimpleDateFormat("yyyy-MM-dd", persianLocale).format(Date())
+    SimpleDateFormat("yyyy-MM-dd", persianIsoLocale).format(Date())
 
 fun financeDateMillis(raw: String): Long? {
     val normalized = normalizeFinanceDate(raw)
@@ -52,7 +53,7 @@ fun financeDateMillis(raw: String): Long? {
     val parts = normalized.split("-").mapNotNull { it.toIntOrNull() }
     if (parts.size != 3) return null
     return runCatching {
-        Calendar.getInstance(persianLocale).apply {
+        Calendar.getInstance(persianIsoLocale).apply {
             isLenient = false
             clear()
             set(parts[0], parts[1] - 1, parts[2], 12, 0, 0)
@@ -62,17 +63,17 @@ fun financeDateMillis(raw: String): Long? {
 
 fun financeDateLabel(raw: String): String {
     val millis = financeDateMillis(raw) ?: return raw
-    return SimpleDateFormat("d MMMM yyyy", persianLocale).format(Date(millis))
+    return SimpleDateFormat("d MMMM yyyy", persianDisplayLocale).format(Date(millis))
 }
 
 fun financeNextMonth(raw: String, offset: Int): String {
     val normalized = normalizeFinanceDate(raw)
     val millis = financeDateMillis(normalized) ?: return ""
-    val calendar = Calendar.getInstance(persianLocale).apply {
+    val calendar = Calendar.getInstance(persianIsoLocale).apply {
         timeInMillis = millis
         add(Calendar.MONTH, offset)
     }
-    return SimpleDateFormat("yyyy-MM-dd", persianLocale).format(calendar.time)
+    return SimpleDateFormat("yyyy-MM-dd", persianIsoLocale).format(calendar.time)
 }
 
 fun financeIsOverdue(rawDueDate: String, rawToday: String = financeTodayDate()): Boolean {
