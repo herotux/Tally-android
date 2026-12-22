@@ -236,6 +236,9 @@ private fun compatibleBankIds(first: String, second: String): Boolean {
 @Composable
 fun AccountManagementScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val bankLogoImageLoader = remember(context) {
+        ImageLoader.Builder(context.applicationContext).components { add(SvgDecoder.Factory()) }.build()
+    }
     val db = remember(context) { DatabaseProvider.get(context) }
     val scope = rememberCoroutineScope()
     val accounts by db.accounts().observeAll().collectAsState(initial = emptyList())
@@ -477,7 +480,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                     val bankBadge = meta?.optString("bankLogoId").orEmpty()
                                         .ifBlank { meta?.optString("bankId").orEmpty() }
                                     if (bankBadge.isNotBlank()) {
-                                        BankLogo(bankBadge, Modifier.size(46.dp))
+                                        BankLogo(bankBadge, bankLogoImageLoader, Modifier.size(46.dp))
                                     } else if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) {
                                         Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.headlineMedium)
                                     } else {
@@ -741,7 +744,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                 bankIdFromCard(bankCardNumber) ?: bankIdFromSheba(bankSheba).orEmpty()
                             }
                             if (accountType == "bank" && previewBankId.isNotBlank()) {
-                                BankLogo(previewBankId, Modifier.size(54.dp))
+                                BankLogo(previewBankId, bankLogoImageLoader, Modifier.size(54.dp))
                             } else if (accountEmoji.isNotBlank()) {
                                 Text(accountEmoji, style = MaterialTheme.typography.headlineLarge)
                             } else {
@@ -871,7 +874,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                         verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (key.isBlank()) {
                                             Icon(Icons.Outlined.AccountBalance, contentDescription = null, modifier = Modifier.size(34.dp))
-                                        } else BankLogo(key, Modifier.size(34.dp))
+                                        } else BankLogo(key, bankLogoImageLoader, Modifier.size(34.dp))
                                         Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                     }
                                 }
@@ -1009,7 +1012,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         val detailBankLogo = meta?.optString("bankLogoId").orEmpty()
                             .ifBlank { meta?.optString("bankId").orEmpty() }
                         if (detailBankLogo.isNotBlank() && detailBankLogo != "null") {
-                            BankLogo(detailBankLogo, Modifier.size(64.dp))
+                            BankLogo(detailBankLogo, bankLogoImageLoader, Modifier.size(64.dp))
                         } else if (meta?.optString("chobkhatEmoji").orEmpty().isNotBlank()) Text(meta?.optString("chobkhatEmoji").orEmpty(), style = MaterialTheme.typography.headlineMedium)
                         else Icon(when (meta?.optString("chobkhatIcon")) {
                             "bank" -> Icons.Outlined.AccountBalance
@@ -1452,7 +1455,7 @@ private fun copyAccountValue(context: android.content.Context, label: String, va
 }
 
 @Composable
-private fun BankLogo(bankId: String, modifier: Modifier = Modifier) {
+private fun BankLogo(bankId: String, loader: ImageLoader, modifier: Modifier = Modifier) {
     val file = when (bankId) {
         "khavarmianeh" -> "khavar-mianeh"
         else -> bankId
@@ -1471,9 +1474,6 @@ private fun BankLogo(bankId: String, modifier: Modifier = Modifier) {
         return
     }
     val context = LocalContext.current
-    val loader = remember(context) {
-        ImageLoader.Builder(context).components { add(SvgDecoder.Factory()) }.build()
-    }
     AsyncImage(
         model = ImageRequest.Builder(context).data("file:///android_asset/banks/$file.svg").crossfade(true).build(),
         imageLoader = loader,
