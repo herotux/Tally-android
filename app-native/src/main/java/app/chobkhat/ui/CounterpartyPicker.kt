@@ -40,6 +40,9 @@ fun CounterpartyPicker(
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     val selected = people.firstOrNull { it.id == selectedId }
+    val filteredPeople = remember(people, query) {
+        people.filter { query.isBlank() || it.name.contains(query, true) || it.phone.contains(query, true) }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -72,9 +75,7 @@ fun CounterpartyPicker(
                         label = { Text("جست‌وجوی نام یا شماره تماس") }
                     )
                     LazyColumn(modifier = Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(people.filter {
-                            query.isBlank() || it.name.contains(query, true) || it.phone.contains(query, true)
-                        }, key = { it.id }) { person ->
+                        items(filteredPeople, key = { it.id }) { person ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     onSelected(person); pickerOpen = false
@@ -89,7 +90,7 @@ fun CounterpartyPicker(
                             }
                         }
                     }
-                    if (people.isEmpty() || people.none { query.isBlank() || it.name.contains(query, true) || it.phone.contains(query, true) }) {
+                    if (filteredPeople.isEmpty()) {
                         Text("موردی پیدا نشد.", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
