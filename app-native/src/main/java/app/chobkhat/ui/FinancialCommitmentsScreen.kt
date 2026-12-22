@@ -462,7 +462,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     }
 
     paymentLoan?.let { loan ->
-        LoanPayment(loan, loanLeft(loan.id), accounts, onDismiss = { paymentLoan = null }) { amount, account, date, note ->
+        LoanPayment(loan, loanLeft(loan.id), accounts, onDismiss = { paymentLoan = null }) { amount, account, date, note, fee, extra ->
             scope.launch {
                 runCatching {
                     db.withTransaction {
@@ -480,9 +480,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         }
                         require(account.currencyCode == current.currencyCode)
                         val txnId = UUID.randomUUID().toString()
-                        val signed = if (current.kind == "lend") amount else -amount
+                        val signed = if (current.kind == "lend") amount + extra - fee else -(amount + fee)
                         db.financialLoanEntries().upsert(FinancialLoanEntryEntity(txnId, current.id, "payment",
-                            amount, account.id, date, note = note))
+                            amount, account.id, date, feeMinor = fee, extraMinor = extra, note = note))
                         db.transactions().upsert(TransactionEntity(txnId, account.id,
                             (if (current.kind == "lend") "دریافت از " else "بازپرداخت به ") + current.person,
                             signed, System.currentTimeMillis(), if (signed > 0) "income" else "expense",
@@ -884,11 +884,13 @@ private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEnti
 
 @Composable
 private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, accounts: List<AccountEntity>, onDismiss: () -> Unit,
-    onSave: (Long, AccountEntity, String, String) -> Unit) {
+    onSave: (Long, AccountEntity, String, String, Long, Long) -> Unit) {
     var amount by remember { mutableStateOf(remaining.toString()) }
     var accountId by remember { mutableStateOf(accounts.firstOrNull { it.currencyCode == loan.currencyCode }?.id.orEmpty()) }
     var date by remember { mutableStateOf(financeTodayDate()) }
     var note by remember { mutableStateOf("") }
+    var fee by remember { mutableStateOf("0") }
+    var extra by remember { mutableStateOf("0") }
     var expanded by remember { mutableStateOf(false) }
     val matching = accounts.filter { it.currencyCode == loan.currencyCode }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (loan.kind == "lend") "دریافت از طرف حساب" else "بازپرداخت بدهی") },
@@ -900,9 +902,19 @@ private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, accounts: Li
                 DropdownMenu(expanded, { expanded = false }) { matching.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { accountId = a.id; expanded = false }) } }
             }
             OutlinedTextField(date, { date = it.take(10) }, label = { Text("تاریخ پرداخت شمسی") }, singleLine = true)
+            AmountField(value = fee, onValueChange = { fee = it }, label = "کارمزد انتقال", currency = loan.currencyCode)
+            if (loan.kind == "lend") AmountField(value = extra, onValueChange = { extra = it }, label = "مبلغ اضافه دریافتی", currency = loan.currencyCode)
             OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
         } },
-        confirmButton = { TextButton(enabled = (amount.financeLatinDigits().toLongOrNull()?.let { it in 1..remaining } == true) && matching.any { it.id == accountId },
-            onClick = { val a = matching.firstOrNull { it.id == accountId }; val n = amount.financeLatinDigits().toLongOrNull(); if (a != null && n != null) onSave(n, a, date.financeLatinDigits(), note) }) { Text("ثبت پرداخت") } },
+        confirmButton = { TextButton(enabled = (amount.financeLatinDigits().toLongOrNull()?.let { it in 1..remaining } == true) &&
+            (fee.financeLatinDigits().toLongOrNull()?.let { it >= 0L } == true) &&
+            (extra.financeLatinDigits().toLongOrNull()?.let { it >= 0L } == true) && matching.any { it.id == accountId },
+            onClick = {
+                val a = matching.firstOrNull { it.id == accountId }
+                val n = amount.financeLatinDigits().toLongOrNull()
+                val f = fee.financeLatinDigits().toLongOrNull() ?: 0L
+                val x = extra.financeLatinDigits().toLongOrNull() ?: 0L
+                if (a != null && n != null) onSave(n, a, date.financeLatinDigits(), note, f, x)
+            }) { Text("ثبت پرداخت") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
