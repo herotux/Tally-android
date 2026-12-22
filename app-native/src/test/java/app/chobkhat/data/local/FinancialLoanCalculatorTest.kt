@@ -139,4 +139,25 @@ class FinancialLoanCalculatorTest {
         assertEquals(250L, result.overdueAmountMinor)
     }
 
+
+    @Test
+    fun lendingDrawTransferChargeReducesCashAndIsOwed() {
+        assertEquals(-1_050L, financialLoanAccountImpact("lend", "draw", 1_000L, 50L, 100L))
+    }
+
+    @Test
+    fun borrowingDrawChargesAreOwedOnTopButDoNotReduceCashReceived() {
+        assertEquals(1_000L, financialLoanAccountImpact("borrow", "draw", 1_000L, 50L))
+    }
+
+    @Test
+    fun lendingPaymentExtraIsAdditionalCashReceived() {
+        assertEquals(430L, financialLoanAccountImpact("lend", "payment", 400L, 0L, 30L))
+    }
+
+    @Test
+    fun borrowingPaymentTransferChargeIsAdditionalCashOutflow() {
+        assertEquals(-420L, financialLoanAccountImpact("borrow", "payment", 400L, 20L))
+    }
+
 }
