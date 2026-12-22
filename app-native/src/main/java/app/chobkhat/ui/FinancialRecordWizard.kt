@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chobkhat.core.format.formatAmount
+import app.chobkhat.core.date.financeLatinDigits
 import app.chobkhat.data.local.AccountEntity
 
 internal enum class FinancialWizardType { INSTALLMENT, CHECK, LEND, BORROW }
@@ -216,7 +217,7 @@ internal fun FinancialRecordWizardSheet(
                         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("خلاصه اطلاعات", fontWeight = FontWeight.Bold)
-                                if (!isLoan) FinanceDetailLine("عنوان", title)
+                                if (!isLoan) WizardDetailLine("عنوان", title)
                                 FinanceDetailLine("نوع", when (type) {
                                     FinancialWizardType.INSTALLMENT -> if (direction == "pay") "اقساط پرداختنی" else "اقساط دریافتنی"
                                     FinancialWizardType.CHECK -> if (direction == "pay") "چک صادرشده" else "چک دریافتی"
@@ -271,4 +272,42 @@ internal fun FinancialRecordWizardSheet(
             }
         }
     }
+}
+
+@Composable
+private fun WizardDetailLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+internal fun CommitmentWizardSheet(
+    initial: app.chobkhat.data.local.FinancialCommitmentEntity?,
+    kind: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, Long, String, String, Int, String, Int, String, String, String) -> Unit
+) {
+    FinancialRecordWizardSheet(
+        type = if (kind == "installment") FinancialWizardType.INSTALLMENT else FinancialWizardType.CHECK,
+        initial = initial,
+        onDismiss = onDismiss,
+        onCommitmentSave = onSave
+    )
+}
+
+@Composable
+internal fun LoanWizardSheet(
+    kind: String,
+    accounts: List<AccountEntity>,
+    onDismiss: () -> Unit,
+    onSave: (String, Long, AccountEntity, String, String) -> Unit
+) {
+    FinancialRecordWizardSheet(
+        type = if (kind == "lend") FinancialWizardType.LEND else FinancialWizardType.BORROW,
+        accounts = accounts,
+        onDismiss = onDismiss,
+        onLoanSave = onSave
+    )
 }
