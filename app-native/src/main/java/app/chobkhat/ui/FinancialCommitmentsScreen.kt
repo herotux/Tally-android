@@ -394,11 +394,12 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         db.withTransaction {
                             val entries = db.financialLoanEntries().getForLoan(loan.id)
                             entries.forEach { entry ->
-                                val amount = abs(entry.amountMinor)
                                 val signed = if (entry.entryKind == "draw") {
-                                    if (loan.kind == "lend") -amount else amount
+                                    if (loan.kind == "lend") -(entry.amountMinor + entry.feeMinor)
+                                    else entry.amountMinor - entry.feeMinor
                                 } else {
-                                    if (loan.kind == "lend") amount else -amount
+                                    if (loan.kind == "lend") entry.amountMinor + entry.extraMinor - entry.feeMinor
+                                    else -(entry.amountMinor + entry.feeMinor)
                                 }
                                 if (entry.accountId.isNotBlank()) db.accounts().adjustBalance(entry.accountId, -signed)
                                 db.transactions().delete(entry.id)
