@@ -45,7 +45,7 @@ private enum class TransactionFilter(val label: String) {
 
 private fun TransactionEntity.isTransfer(): Boolean = kind.equals("transfer", true) || kind.contains("جابجایی")
 private fun TransactionEntity.isAdjustment(): Boolean = kind.equals("balance_adjustment", true) || kind.equals("adjust", true)
-private fun TransactionEntity.isLoan(): Boolean = kind.equals("loan", true) || payloadJson.contains("\\"loanId\\"")
+private fun TransactionEntity.isLoan(): Boolean = kind.equals("loan", true) || payloadJson.contains("loanId")
 private fun TransactionEntity.isIncome(): Boolean {
     val value = kind.lowercase()
     return value == "income" || value.contains("درآمد") || value.contains("دریافت")
