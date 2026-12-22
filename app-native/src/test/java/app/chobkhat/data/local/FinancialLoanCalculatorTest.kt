@@ -63,4 +63,31 @@ class FinancialLoanCalculatorTest {
         assertEquals(0L, result.overdueAmountMinor)
         assertEquals(500L, result.nextDueAmountMinor)
     }
+
+    @Test
+    fun paymentBeforeDrawIsNotAllocatedToFutureDebt() {
+        val result = FinancialLoanCalculator.calculate(
+            listOf(
+                draw("draw", 500, "1405-03-01", date = "1405-03-01"),
+                payment("early", 200, date = "1405-02-15")
+            ),
+            "1405-03-10"
+        )
+
+        assertEquals(500L, result.remainingMinor)
+        assertEquals(0L, result.totalPaidMinor)
+        assertEquals(200L, result.unappliedPaymentMinor)
+    }
+
+    @Test
+    fun overpaymentIsReportedInsteadOfSilentlyDiscarded() {
+        val result = FinancialLoanCalculator.calculate(
+            listOf(draw("draw", 300, "1405-02-01"), payment("pay", 450)),
+            "1405-02-10"
+        )
+
+        assertEquals(0L, result.remainingMinor)
+        assertEquals(150L, result.unappliedPaymentMinor)
+    }
+
 }
