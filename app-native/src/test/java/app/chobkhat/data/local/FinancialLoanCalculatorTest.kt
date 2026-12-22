@@ -52,6 +52,18 @@ class FinancialLoanCalculatorTest {
     }
 
     @Test
+    fun missingDueDateUsesMonthlyReminderFromDrawDate() {
+        val result = FinancialLoanCalculator.calculate(
+            listOf(draw("draw", 800, "", "1405-01-15")),
+            "1405-02-10"
+        )
+
+        assertEquals("1405-02-15", result.nextDueDate)
+        assertEquals(800L, result.nextDueAmountMinor)
+        assertEquals(0L, result.overdueAmountMinor)
+    }
+
+    @Test
     fun fullyPaidOldestDrawMovesNextDueToNextOutstandingDraw() {
         val result = FinancialLoanCalculator.calculate(
             listOf(draw("first", 200, "1405-01-10"), draw("second", 500, "1405-02-10"),
