@@ -930,7 +930,12 @@ private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEn
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             FinanceDetailLine("نوع پرونده", if (loan.kind == "lend") "طلب" else "بدهی")
             FinanceDetailLine("تاریخ ایجاد", financeDateLabel(loan.dateValue))
-            FinanceDetailLine("وضعیت", when (loan.status) { "writeoff" -> "بخشوده‌شده"; "cleared" -> "تسویه‌شده"; else -> "باز" })
+            FinanceDetailLine("وضعیت", when {
+                loan.status == "writeoff" -> "بخشوده‌شده"
+                loan.status == "cleared" || remaining == 0L -> "تسویه‌شده"
+                balance.overdueAmountMinor > 0L -> "معوق"
+                else -> "باز"
+            })
             FinanceDetailLine("مجموع مبلغ تعهدشده", formatAmount(balance.totalOwedMinor))
             FinanceDetailLine("مجموع پرداخت‌شده", formatAmount(balance.totalPaidMinor))
             FinanceDetailLine("مانده سررسیدگذشته", formatAmount(balance.overdueAmountMinor))
@@ -1094,7 +1099,7 @@ private fun LoanEntryEditDialog(
                     f == null || f < 0L || x == null || x < 0L -> error = "کارمزد و مبلغ اضافه معتبر وارد کن."
                     !Regex("\\d{4,}-\\d{2}-\\d{2}").matches(normalizedDate) -> error = "تاریخ معتبر وارد کن."
                     entry.entryKind == "draw" && normalizedDue.isNotBlank() &&
-                        (!Regex("\\d{4,}-\\d{2}-\\d{2}").matches(normalizedDue) || normalizedDue < normalizedDate) ->
+                        (financeDateMillis(normalizedDue) == null || normalizedDue < normalizedDate) ->
                         error = "سررسید معتبر و هم‌زمان یا بعد از تاریخ ثبت وارد کن."
                     matching.none { it.id == accountId } -> error = "حساب را انتخاب کن."
                     else -> onSave(entry.copy(amountMinor = n, dateValue = normalizedDate,
