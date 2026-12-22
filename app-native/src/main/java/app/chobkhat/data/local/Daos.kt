@@ -88,9 +88,6 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) > 0 FROM transactions WHERE accountId = :accountId OR payloadJson LIKE '%' || :accountId || '%'")
     fun observeHasTransactionsForAccount(accountId: String): Flow<Boolean>
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE accountId = :accountId")
-    fun observeCountForAccount(accountId: String): Flow<Int>
-
     @Query("SELECT accountId, COUNT(*) AS count FROM transactions GROUP BY accountId")
     fun observeAccountTransactionCounts(): Flow<List<AccountTransactionCount>>
 
