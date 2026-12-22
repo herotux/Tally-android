@@ -16,9 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.CurrencyExchange
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material3.AlertDialog
@@ -129,19 +126,16 @@ fun AppSettingsScreen(
             }
         }
         SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
+        SettingsSectionHeading("شخصی‌سازی برنامه", "تنظیم صفحه خانه و نمودار")
+        SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
             "چیدمان صفحه خانه", "انتخاب بخش‌های نمایشی و جابه‌جایی ترتیب کارت‌ها", onClick = onHomeLayoutClick)
         SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
-            "تنظیمات نمودار", "نحوه نمایش مبلغ در مرکز نمودار خانه", onClick = onChartSettingsClick)
-        SettingsEntry({ Icon(Icons.Outlined.Palette, contentDescription = null) },
-            "ظاهر برنامه", "رنگ‌بندی و شیوه نمایش", enabled = false)
-        SettingsEntry({ Icon(Icons.Outlined.Category, contentDescription = null) },
-            "مدیریت دسته‌ها", "ساخت، ویرایش و مرتب‌سازی دسته‌ها", enabled = false)
-        SettingsEntry({ Icon(Icons.Outlined.CurrencyExchange, contentDescription = null) },
-            "واحد پول و نمایش اعداد", "تنظیم واحد پول و شیوه نمایش مبلغ‌ها", enabled = false)
+            "تنظیمات نمودار", "انتخاب شیوه نمایش مبلغ در مرکز نمودار خانه", onClick = onChartSettingsClick)
+
+        SettingsSectionHeading("پشتیبان و اطلاعات", "بازیابی اطلاعات ذخیره‌شده در نسخه تالی")
         SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
-            "بازیابی پشتیبان تالی", "بازیابی حساب‌ها، تراکنش‌ها و سایر اطلاعات فایل پشتیبان تالی",
+            "بازیابی پشتیبان تالی", "جایگزینی اطلاعات فعلی با اطلاعات موجود در فایل پشتیبان",
             onClick = { picker.launch(arrayOf("application/json", "text/plain", "*/*")) })
-        restoreError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 
     val details = preview
@@ -175,6 +169,15 @@ fun AppSettingsScreen(
 }
 
 @Composable
+@Composable
+private fun SettingsSectionHeading(title: String, description: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(description, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 private fun SettingsEntry(icon: @Composable () -> Unit, title: String, description: String,
     enabled: Boolean = true, onClick: () -> Unit = {}) {
     Surface(modifier = Modifier.fillMaxWidth().then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
