@@ -378,29 +378,38 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
         }) { Text("ذخیره") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CommitmentActions(item: FinancialCommitmentEntity, onDismiss: () -> Unit, onSettle: () -> Unit,
     onReturn: () -> Unit, onReopen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(item.title) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(if (item.kind == "check") "چک " + if (item.direction == "pay") "صادرشده" else "دریافتی" else "قسط " + if (item.direction == "pay") "پرداختنی" else "دریافتنی")
-            Text("مبلغ: " + formatAmount(item.amountMinor) + " " + item.currencyCode)
-            Text("سررسید: " + financeDateLabel(item.dueDate))
-            if (item.person.isNotBlank()) Text("طرف حساب: " + item.person)
-            if (item.checkNumber.isNotBlank()) Text("شماره چک: " + item.checkNumber)
-            if (item.bankName.isNotBlank()) Text("بانک: " + item.bankName)
-            if (item.note.isNotBlank()) Text(item.note)
-            Text("وضعیت: " + item.status)
-        } },
-        confirmButton = { Row {
-            if (item.status == "open") TextButton(onClick = onSettle) { Text(if (item.direction == "pay") "پرداخت" else "وصول") }
-            if (item.status == "returned") TextButton(onClick = onReopen) { Text("بازگشایی") }
-            if (item.kind == "check" && item.direction == "receive" && item.status == "open") TextButton(onClick = onReturn) { Text("برگشت چک") }
-        } },
-        dismissButton = { Row {
-            if (item.status == "open") TextButton(onClick = onEdit) { Text("ویرایش") }
-            if (item.status == "open" || item.status == "returned") TextButton(onClick = onDelete) { Text("حذف") }
-        } })
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(formatAmount(item.amountMinor) + " " + if (item.currencyCode == "IRR") "ریال" else if (item.currencyCode == "IRT") "تومان" else item.currencyCode,
+                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            FinanceDetailLine("نوع", if (item.kind == "check") if (item.direction == "pay") "چک صادرشده" else "چک دریافتی" else if (item.direction == "pay") "قسط پرداختنی" else "قسط دریافتنی")
+            FinanceDetailLine("سررسید", financeDateLabel(item.dueDate))
+            if (item.person.isNotBlank()) FinanceDetailLine("طرف حساب", item.person)
+            if (item.checkNumber.isNotBlank()) FinanceDetailLine("شماره چک", item.checkNumber)
+            if (item.bankName.isNotBlank()) FinanceDetailLine("بانک", item.bankName)
+            if (item.note.isNotBlank()) FinanceDetailLine("توضیحات", item.note)
+            FinanceDetailLine("وضعیت", when (item.status) { "done" -> "تسویه‌شده"; "returned" -> "برگشت‌خورده"; "cancelled" -> "لغوشده"; else -> if (financeIsOverdue(item.dueDate)) "سررسید گذشته" else "باز" })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (item.status == "open" && item.kind == "check" && item.direction == "receive") {
+                    OutlinedButton(onClick = onReturn, modifier = Modifier.weight(1f)) { Text("برگشت چک") }
+                }
+                if (item.status == "open") Button(onClick = onSettle, modifier = Modifier.weight(1f)) {
+                    Text(if (item.direction == "pay") "ثبت پرداخت" else "ثبت وصول")
+                }
+                if (item.status == "returned") Button(onClick = onReopen, modifier = Modifier.weight(1f)) { Text("بازگشایی") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (item.status == "open") OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("ویرایش") }
+                if (item.status == "open" || item.status == "returned") OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f)) { Text("حذف") }
+            }
+        }
+    }
 }
 @Composable
 private fun AccountSettlement(item: FinancialCommitmentEntity, accounts: List<AccountEntity>, onDismiss: () -> Unit,
@@ -450,24 +459,52 @@ private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDism
         }) { Text("ثبت") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LoanActions(loan: FinancialLoanEntity, entries: List<FinancialLoanEntryEntity>, remaining: Long,
     onDismiss: () -> Unit, onPayment: () -> Unit, onAddDraw: () -> Unit, onWriteOff: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text((if (loan.kind == "lend") "طلب از " else "بدهی به ") + loan.person) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("مانده: " + formatAmount(remaining), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            entries.sortedBy { it.dateValue }.forEach { e ->
-                Text((if (e.entryKind == "draw") "مبلغ اولیه" else "پرداخت") + " · " + financeDateLabel(e.dateValue) + " · " + formatAmount(e.amountMinor))
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text((if (loan.kind == "lend") "طلب از " else "بدهی به ") + loan.person,
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(formatAmount(remaining) + " " + if (loan.currencyCode == "IRR") "ریال" else if (loan.currencyCode == "IRT") "تومان" else loan.currencyCode,
+                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            FinanceDetailLine("نوع پرونده", if (loan.kind == "lend") "طلب" else "بدهی")
+            FinanceDetailLine("تاریخ ایجاد", financeDateLabel(loan.dateValue))
+            FinanceDetailLine("وضعیت", when (loan.status) { "writeoff" -> "بخشوده‌شده"; "cleared" -> "تسویه‌شده"; else -> "باز" })
+            Text("گردش پرونده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            entries.sortedBy { it.dateValue }.forEach { entry ->
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (entry.entryKind == "draw") "مبلغ اولیه / افزایش" else "پرداخت", fontWeight = FontWeight.Medium)
+                            Text(financeDateLabel(entry.dateValue), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(formatAmount(entry.amountMinor), fontWeight = FontWeight.Bold)
+                    }
+                }
             }
-        } },
-        confirmButton = { Row {
             if (remaining > 0 && loan.status == "open") {
-                TextButton(onClick = onPayment) { Text(if (loan.kind == "lend") "ثبت دریافت" else "بازپرداخت") }
-                TextButton(onClick = onAddDraw) { Text("مبلغ جدید") }
-                TextButton(onClick = onWriteOff) { Text(if (loan.kind == "lend") "صرف‌نظر از طلب" else "بخشودگی بدهی") }
+                Button(onClick = onPayment, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (loan.kind == "lend") "ثبت دریافت" else "بازپرداخت")
+                }
+                OutlinedButton(onClick = onAddDraw, modifier = Modifier.fillMaxWidth()) { Text("افزودن مبلغ") }
+                TextButton(onClick = onWriteOff, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (loan.kind == "lend") "صرف‌نظر از طلب" else "بخشودگی بدهی")
+                }
             }
-            TextButton(onClick = onDismiss) { Text("بستن") }
-        } })
+        }
+    }
+}
+
+@Composable
+private fun FinanceDetailLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    }
 }
 @Composable
 private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEntity>, onDismiss: () -> Unit,
