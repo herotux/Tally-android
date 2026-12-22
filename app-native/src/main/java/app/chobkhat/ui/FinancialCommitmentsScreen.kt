@@ -343,7 +343,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         val txnId = UUID.randomUUID().toString()
                         db.transactions().upsert(TransactionEntity(txnId, account.id,
                             (if (current.kind == "check") "وصول چک: " else "تسویه قسط: ") + current.title,
-                            signed, System.currentTimeMillis(), if (signed > 0) "income" else "expense",
+                            signed, financeDateMillis(date) ?: System.currentTimeMillis(), if (signed > 0) "income" else "expense",
                             JSONObject().put("commitmentId", current.id).toString()))
                         db.accounts().adjustBalance(account.id, signed)
                         db.financialCommitments().upsert(current.copy(status = "done", settlementAccountId = account.id,
@@ -461,7 +461,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             extraMinor = if (current.kind == "lend") extra else 0L, note = note, createdAt = now))
                         db.transactions().upsert(TransactionEntity(entryId, account.id,
                             (if (current.kind == "lend") "قرض بیشتر به " else "دریافت قرض بیشتر از ") + current.person,
-                            signed, now, if (signed > 0) "income" else "expense",
+                            signed, financeDateMillis(date) ?: now, if (signed > 0) "income" else "expense",
                             JSONObject().put("loanId", current.id).put("entryKind", "draw").put("date", date).toString()))
                         db.accounts().adjustBalance(account.id, signed)
                         db.financialLoans().upsert(current.copy(accountId = account.id))
