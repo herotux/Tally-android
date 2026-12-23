@@ -225,11 +225,15 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             val overdueRows = remember(filteredRows, today) {
                 filteredRows.filter { it.status == "open" && financeIsOverdue(it.dueDate, today) }
             }
-            val paidRows = remember(filteredRows) {
-                filteredRows.filter { it.status == "done" }
-                    .sortedWith(compareByDescending<FinancialCommitmentEntity> {
-                        financeDateMillis(it.settledAt.ifBlank { it.dueDate }) ?: Long.MIN_VALUE
-                    }.thenByDescending { it.part })
+            val paidRows = remember(filteredRows, selectedRange) {
+                filteredRows.filter { row ->
+                    if (row.status != "done") return@filter false
+                    val paidDate = financeDateMillis(row.settledAt.ifBlank { row.dueDate })
+                    paidDate != null && (selectedRange == null ||
+                        (paidDate >= selectedRange.start && paidDate < selectedRange.end))
+                }.sortedWith(compareByDescending<FinancialCommitmentEntity> {
+                    financeDateMillis(it.settledAt.ifBlank { it.dueDate }) ?: Long.MIN_VALUE
+                }.thenByDescending { it.part })
             }
             val plans = remember(allRows, directionFilter, normalizedPersonQuery, tab) {
                 if (tab != 0) emptyList()
