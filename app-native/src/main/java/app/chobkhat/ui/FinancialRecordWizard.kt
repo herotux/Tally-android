@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chobkhat.core.format.formatAmount
 import app.chobkhat.core.date.financeLatinDigits
+import app.chobkhat.core.date.financeDateMillis
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.ChobKhatDatabase
 import app.chobkhat.data.local.FinancialInstallmentCalculator
@@ -181,6 +182,7 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.FINAL_BALLOON && parsedBalloon <= 0L -> "مبلغ قسط نهایی را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && customPrincipalParts.size != parsedCount -> "مبلغ تمام اقساط را با ویرگول جدا کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && customDueDates.size != parsedCount -> "تاریخ سررسید تمام اقساط را وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && customDueDates.any { financeDateMillis(it) == null } -> "یکی از تاریخ‌های سررسید معتبر نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && generatedSchedule == null -> "ترکیب مبلغ‌ها و روش محاسبه اقساط معتبر نیست."
                 isLoan && account == null -> "حساب را انتخاب کن."
                 isLoan && account?.currencyCode != currency -> "واحد پول حساب با پرونده هماهنگ نیست."
@@ -307,9 +309,9 @@ internal fun FinancialRecordWizardSheet(
                                     FilterChip(installmentPattern == "equal", { installmentPattern = "equal" }, label = { Text("مساوی") })
                                     FilterChip(installmentPattern == "increasing", { installmentPattern = "increasing" }, label = { Text("افزایشی") })
                                     FilterChip(installmentPattern == "decreasing", { installmentPattern = "decreasing" }, label = { Text("کاهشی") })
-                                    FilterChip(installmentPattern == "custom", { installmentPattern = "custom" }, label = { Text("نامنظم") })
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(installmentPattern == "custom", { installmentPattern = "custom" }, label = { Text("نامنظم") })
                                     FilterChip(installmentPattern == "balloon", { installmentPattern = "balloon" }, label = { Text("قسط نهایی متفاوت") })
                                     FilterChip(installmentPattern == "annuity", { installmentPattern = "annuity" }, label = { Text("سود اقساط مساوی") })
                                 }
