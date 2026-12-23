@@ -1277,7 +1277,7 @@ private fun BatchInstallmentPaymentDialog(
     initialPayment: FinancialCommitmentBatchPaymentEntity? = null,
     initialAllocations: List<FinancialCommitmentPaymentAllocationEntity> = emptyList(),
     onDismiss: () -> Unit,
-    onConfirm: (AccountEntity, Long, String, String, InstallmentPaymentAllocationPolicy) -> Unit
+    onConfirm: (AccountEntity, Long, String, String, InstallmentPaymentAllocationPolicy, List<InstallmentPaymentAllocation>?) -> Unit
 ) {
     val currency = rows.firstOrNull()?.currencyCode ?: "IRR"
     val matchingAccounts = accounts.filter { it.currencyCode == currency }
@@ -1295,11 +1295,29 @@ private fun BatchInstallmentPaymentDialog(
     var date by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment?.dateValue ?: financeTodayDate()) }
     var note by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment?.note.orEmpty()) }
     var policy by remember(rows.firstOrNull()?.groupId) { mutableStateOf(InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST) }
+    var manualMode by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(false) }
+    var manualAmounts by remember(rows.firstOrNull()?.groupId, initialPayment?.id) {
+        mutableStateOf(rows.sortedBy { it.part }.joinToString(",") { row ->
+            initialAllocations.firstOrNull { it.commitmentId == row.id }?.amountMinor?.toString() ?: "0"
+        }.takeIf { initialPayment != null }.orEmpty())
+    }
     var expanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val parsedAmount = amount.financeLatinDigits().toLongOrNull()
-    val preview = parsedAmount?.takeIf { it > 0L }?.let {
-        runCatching { allocateInstallmentPayment(it, targets, policy) }.getOrNull()
+    val manualValues = manualAmounts.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits().toLongOrNull() }
+    val manualAllocationRows = if (manualValues.size == rows.size && manualValues.all { it != null }) {
+        rows.sortedBy { it.part }.zip(manualValues.map { it ?: 0L })
+            .filter { (_, value) -> value > 0L }
+            .map { (row, value) -> InstallmentPaymentAllocation(row.id, value) }
+    } else null
+    val preview = parsedAmount?.takeIf { it > 0L }?.let { amountValue ->
+        runCatching {
+            if (manualMode) {
+                InstallmentPaymentAllocationResult(
+                    validateManualInstallmentAllocations(amountValue, targets, manualAllocationRows.orEmpty()), 0L
+                )
+            } else allocateInstallmentPayment(amountValue, targets, policy)
+        }.getOrNull()
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1321,9 +1339,20 @@ private fun BatchInstallmentPaymentDialog(
                         label = { Text("قدیمی‌ترین سررسید") }
                     )
                     FilterChip(
-                        selected = policy == InstallmentPaymentAllocationPolicy.INSTALLMENT_ORDER,
-                        onClick = { policy = InstallmentPaymentAllocationPolicy.INSTALLMENT_ORDER },
+                        selected = policy == InstallmentPaymentAllocationPolicy.INSTALLMENT_ORDER && !manualMode,
+                        onClick = { manualMode = false; policy = InstallmentPaymentAllocationPolicy.INSTALLMENT_ORDER },
                         label = { Text("ترتیب اقساط") }
+                    )
+                    FilterChip(selected = manualMode, onClick = { manualMode = true }, label = { Text("انتخاب دستی") })
+                }
+                if (manualMode) {
+                    OutlinedTextField(
+                        value = manualAmounts,
+                        onValueChange = { manualAmounts = it; error = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("سهم هر قسط به ترتیب شماره، با ویرگول") },
+                        supportingText = { Text("برای قسط تسویه‌شده عدد صفر بنویس. جمع سهم‌ها باید برابر مبلغ پرداخت باشد.") },
+                        minLines = 2
                     )
                 }
                 if (preview != null) {
@@ -1361,7 +1390,8 @@ private fun BatchInstallmentPaymentDialog(
                     financeDateMillis(date) == null -> error = "تاریخ پرداخت معتبر نیست."
                     account == null -> error = "حساب را انتخاب کن."
                     preview == null || preview.unallocatedMinor != 0L -> error = "تخصیص مبلغ به اقساط کامل نیست."
-                    else -> onConfirm(account, parsed, date.financeLatinDigits(), note.trim(), policy)
+                    else -> onConfirm(account, parsed, date.financeLatinDigits(), note.trim(), policy,
+                        if (manualMode) manualAllocationRows else null)
                 }
             }) { Text(if (initialPayment == null) "ثبت پرداخت" else "ذخیره تغییرات") }
         },
