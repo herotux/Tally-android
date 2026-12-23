@@ -157,6 +157,15 @@ class FinancialInstallmentCalculatorTest {
     }
 
     @Test
+    fun reschedulingDistributesRemainingBalanceWithoutLosingMinorUnits() {
+        assertEquals(listOf(34L, 33L, 33L), distributeRemainingInstallmentBalance(100L, 3))
+        assertEquals(emptyList<Long>(), distributeRemainingInstallmentBalance(0L, 0))
+        assertThrows(IllegalArgumentException::class.java) {
+            distributeRemainingInstallmentBalance(2L, 3)
+        }
+    }
+
+    @Test
     fun customScheduleMustMatchFinancedPrincipal() {
         assertThrows(IllegalArgumentException::class.java) {
             FinancialInstallmentCalculator.calculate(
