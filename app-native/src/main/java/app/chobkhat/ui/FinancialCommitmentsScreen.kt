@@ -761,7 +761,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         val saved = db.financialCommitmentPayments().getForCommitment(item.id).firstOrNull { it.id == payment.id } ?: error("پرداخت پیدا نشد.")
                         require(account.currencyCode == current.currencyCode)
                         require(amount > 0L && amount <= allowedMaximum)
-                        require(financeDateMillis(date) != null)
+                        require(financeDateMillis(date) != null) { "تاریخ پرداخت معتبر نیست." }
+                        require((financeDateMillis(date) ?: Long.MAX_VALUE) <= (financeDateMillis(financeTodayDate()) ?: Long.MIN_VALUE)) {
+                            "تاریخ پرداخت نمی‌تواند در آینده باشد."
+                        }
                         val oldSigned = if (current.direction == "receive") saved.amountMinor else -saved.amountMinor
                         db.accounts().adjustBalance(saved.accountId, -oldSigned)
                         if (saved.transactionId.isNotBlank()) db.transactions().delete(saved.transactionId)
@@ -793,7 +796,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             require(current.status == "open")
                             require(account.currencyCode == current.currencyCode)
                             require(amount > 0L)
-                            require(financeDateMillis(date) != null)
+                            require(financeDateMillis(date) != null) { "تاریخ پرداخت معتبر نیست." }
+                            require((financeDateMillis(date) ?: Long.MAX_VALUE) <= (financeDateMillis(financeTodayDate()) ?: Long.MIN_VALUE)) {
+                                "تاریخ پرداخت نمی‌تواند در آینده باشد."
+                            }
                             val existing = db.financialCommitmentPayments().getForCommitment(item.id)
                             val paidBefore = existing.sumOf { it.amountMinor } +
                                 db.financialCommitmentPaymentAllocations().getForCommitment(item.id).sumOf { it.amountMinor }
