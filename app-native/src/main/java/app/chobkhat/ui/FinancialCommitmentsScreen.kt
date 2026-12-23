@@ -342,8 +342,14 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                 commitmentPayments.any { it.commitmentId == row.id } ||
                                     paymentAllocations.any { it.commitmentId == row.id }
                             }) { "واحد پول برنامه‌ای که پرداخت دارد قابل تغییر نیست." }
-                            val customDueDates = schedule.optString("customDates", "")
+                            val customDueDates = (customDates.ifBlank { schedule.optString("customDates", "") })
                                 .split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() }
+                            if (schedulePattern == "custom") {
+                                val allPlanRows = commitments.filter { it.groupId == old.groupId }
+                                require(customDueDates.size == allPlanRows.size && customDueDates.all { financeDateMillis(it) != null }) {
+                                    "تاریخ تمام اقساط نامنظم باید معتبر باشد."
+                                }
+                            }
                             val updatedRows = openRows.map { row ->
                                 val paidForRow = paidForCommitment(row.id)
                                 val updatedAmount = if (canChangeAmount) amount else row.amountMinor
@@ -356,6 +362,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("title", title).put("direction", direction).put("person", person)
                                     .put("amount", updatedAmount).put("currency", currency).put("due", shiftedDue)
                                     .put("frequencyDays", intervalDays).put("note", note)
+                                if (schedulePattern == "custom") payload.put("customDates", customDueDates.joinToString(","))
                                 if (canChangeAmount) {
                                     payload.put("principalMinor", updatedAmount).put("interestMinor", 0L)
                                 }
