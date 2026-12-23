@@ -10,7 +10,8 @@ enum class InstallmentPattern {
     DECREASING,
     CUSTOM,
     FINAL_BALLOON,
-    ANNUITY
+    ANNUITY,
+    STEPPED
 }
 
 enum class InstallmentInterestMode {
@@ -30,6 +31,11 @@ data class InstallmentScheduleSpec(
     val finalBalloonMinor: Long = 0L,
     val customPrincipalAmounts: List<Long> = emptyList(),
     val customDueDates: List<String> = emptyList(),
+    val steppedRegularMinor: Long = 0L,
+    val steppedFirstMinor: Long = 0L,
+    val steppedAnnualDecreaseMinor: Long = 0L,
+    val steppedInterval: Int = 12,
+    val steppedFinalMinor: Long = 0L,
     /** Interest rate in basis points per installment period; 100 bps = 1%. */
     val interestRateBasisPoints: Int = 0,
     val interestMode: InstallmentInterestMode = InstallmentInterestMode.NONE,
@@ -147,6 +153,14 @@ object FinancialInstallmentCalculator {
                 require(spec.customPrincipalAmounts.fold(0L) { total, amount -> Math.addExact(total, amount) } == financed) { "جمع مبالغ اقساط باید برابر مانده پس از پیش‌پرداخت باشد." }
                 spec.customPrincipalAmounts
             }
+            InstallmentPattern.STEPPED -> calculateSteppedInstallmentAmounts(
+                count = count,
+                regularMinor = spec.steppedRegularMinor,
+                firstSpecialMinor = spec.steppedFirstMinor,
+                annualDecreaseMinor = spec.steppedAnnualDecreaseMinor,
+                interval = spec.steppedInterval,
+                finalMinor = spec.steppedFinalMinor
+            )
             InstallmentPattern.FINAL_BALLOON -> {
                 require(count >= 2) { "قسط نهایی متفاوت به حداقل دو قسط نیاز دارد." }
                 require(spec.finalBalloonMinor in 1L until financed) { "مبلغ قسط نهایی معتبر نیست." }
@@ -187,6 +201,38 @@ object FinancialInstallmentCalculator {
     private fun safeAdd(a: Long, b: Long): Long = Math.addExact(a, b)
 }
 
+
+/**
+ * Builds a stepped schedule: one special installment at the start of each interval,
+ * fixed regular installments between them, and an optional custom final installment.
+ * All values are payment amounts in the selected currency's minor unit.
+ */
+fun calculateSteppedInstallmentAmounts(
+    count: Int,
+    regularMinor: Long,
+    firstSpecialMinor: Long,
+    annualDecreaseMinor: Long,
+    interval: Int = 12,
+    finalMinor: Long = 0L
+): List<Long> {
+    require(count in 1..600) { "تعداد اقساط باید بین ۱ تا ۶۰۰ باشد." }
+    require(regularMinor > 0L && firstSpecialMinor > 0L) { "مبلغ قسط عادی و قسط ویژه باید بیشتر از صفر باشد." }
+    require(annualDecreaseMinor >= 0L) { "میزان کاهش سالانه نمی‌تواند منفی باشد." }
+    require(interval in 1..count) { "فاصله اقساط ویژه معتبر نیست." }
+    require(finalMinor >= 0L) { "مبلغ قسط پایانی معتبر نیست." }
+    val rows = List(count) { index ->
+        when {
+            index == count - 1 && finalMinor > 0L -> finalMinor
+            index % interval == 0 -> Math.subtractExact(
+                firstSpecialMinor,
+                Math.multiplyExact(annualDecreaseMinor, (index / interval).toLong())
+            )
+            else -> regularMinor
+        }
+    }
+    require(rows.all { it > 0L }) { "مبلغ یکی از اقساط پلکانی صفر یا منفی شده است." }
+    return rows
+}
 
 /** Splits a remaining balance exactly; no minor unit is lost. */
 fun distributeRemainingInstallmentBalance(totalMinor: Long, installmentCount: Int): List<Long> {
