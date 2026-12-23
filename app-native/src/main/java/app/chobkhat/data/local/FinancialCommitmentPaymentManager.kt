@@ -23,7 +23,8 @@ suspend fun saveBatchInstallmentPayment(
     note: String,
     policy: InstallmentPaymentAllocationPolicy,
     existingPaymentId: String? = null,
-    manualAllocations: List<InstallmentPaymentAllocation>? = null
+    manualAllocations: List<InstallmentPaymentAllocation>? = null,
+    allowCredit: Boolean = false
 ) {
     db.withTransaction {
         require(amountMinor > 0L) { "مبلغ پرداخت باید بیشتر از صفر باشد." }
@@ -60,14 +61,19 @@ suspend fun saveBatchInstallmentPayment(
             )
         }
         val allocationResult = if (manualAllocations != null) {
+            val validated = validateManualInstallmentAllocations(
+                amountMinor, targets, manualAllocations, allowUnallocated = allowCredit
+            )
             InstallmentPaymentAllocationResult(
-                validateManualInstallmentAllocations(amountMinor, targets, manualAllocations),
-                0L
+                validated,
+                amountMinor - validated.sumOf { it.amountMinor }
             )
         } else {
             allocateInstallmentPayment(amountMinor, targets, policy)
         }
-        require(allocationResult.unallocatedMinor == 0L) { "مبلغ پرداخت از مجموع مانده اقساط بیشتر است." }
+        require(allowCredit || allocationResult.unallocatedMinor == 0L) {
+            "مبلغ پرداخت از مجموع مانده اقساط بیشتر است؛ برای نگهداری مازاد، گزینه اعتبار را فعال کن."
+        }
 
         val paymentId = existingPaymentId ?: UUID.randomUUID().toString()
         val transactionId = UUID.randomUUID().toString()
