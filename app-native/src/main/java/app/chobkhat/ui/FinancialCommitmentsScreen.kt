@@ -539,11 +539,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             payments = commitmentPayments,
             allocations = paymentAllocations,
             onDismiss = { batchPaymentPlan = null }
-        ) { account, amount, date, note, policy, manualAllocations ->
+        ) { account, amount, date, note, policy, manualAllocations, allowCredit ->
             scope.launch {
                 runCatching {
                     saveBatchInstallmentPayment(db, planRows, account, amount, date, note, policy,
-                        manualAllocations = manualAllocations)
+                        manualAllocations = manualAllocations, allowCredit = allowCredit)
                 }.onSuccess { batchPaymentPlan = null }
                     .onFailure { notice = it.message ?: "ثبت پرداخت چندقسطی ناموفق بود." }
             }
@@ -559,11 +559,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             initialPayment = payment,
             initialAllocations = allocationsForPayment,
             onDismiss = { editingBatchPayment = null }
-        ) { account, amount, date, note, policy, manualAllocations ->
+        ) { account, amount, date, note, policy, manualAllocations, allowCredit ->
             scope.launch {
                 runCatching {
                     saveBatchInstallmentPayment(db, planRows, account, amount, date, note, policy, payment.id,
-                        manualAllocations)
+                        manualAllocations, allowCredit)
                 }.onSuccess { editingBatchPayment = null }
                     .onFailure { notice = it.message ?: "ویرایش پرداخت چندقسطی ناموفق بود." }
             }
