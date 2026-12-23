@@ -426,7 +426,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             val adjustDueDate: (String) -> String = { raw ->
                                 financeAdjustInstallmentDueDate(raw, skipFridays, holidayDates)
                             }
-                            val openRows = commitments.filter { it.groupId == old.groupId && it.status == "open" }
+                            val openRows = commitments.filter { it.groupId == old.groupId && it.status == "open" }.sortedBy { it.part }
                             require(openRows.isNotEmpty()) { "قسط بازی برای ویرایش وجود ندارد." }
                             require(currency == old.currencyCode || openRows.none { row ->
                                 commitmentPayments.any { it.commitmentId == row.id } ||
