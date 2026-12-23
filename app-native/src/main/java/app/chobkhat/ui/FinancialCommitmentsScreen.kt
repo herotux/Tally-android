@@ -1415,10 +1415,10 @@ private fun BatchInstallmentPaymentDialog(
     val preview = parsedAmount?.takeIf { it > 0L }?.let { amountValue ->
         runCatching {
             if (manualMode) {
-                InstallmentPaymentAllocationResult(
-                    validateManualInstallmentAllocations(amountValue, targets, manualAllocationRows.orEmpty(), allowUnallocated = allowCredit)
-                        .let { valid -> InstallmentPaymentAllocationResult(valid, amountValue - valid.sumOf { it.amountMinor }) }
+                val valid = validateManualInstallmentAllocations(
+                    amountValue, targets, manualAllocationRows.orEmpty(), allowUnallocated = allowCredit
                 )
+                InstallmentPaymentAllocationResult(valid, amountValue - valid.sumOf { it.amountMinor })
             } else allocateInstallmentPayment(amountValue, targets, policy)
         }.getOrNull()
     }
