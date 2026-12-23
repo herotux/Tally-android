@@ -228,6 +228,23 @@ object DatabaseProvider {
         }
     }
 
+    private val MIGRATION_11_12 = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS financial_commitment_plan_advances (
+                    groupId TEXT NOT NULL PRIMARY KEY,
+                    amountMinor INTEGER NOT NULL,
+                    accountId TEXT NOT NULL,
+                    dateValue TEXT NOT NULL,
+                    transactionId TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitment_plan_advances_accountId ON financial_commitment_plan_advances(accountId)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitment_plan_advances_dateValue ON financial_commitment_plan_advances(dateValue)")
+        }
+    }
+
     @Volatile
     private var instance: ChobKhatDatabase? = null
 
@@ -237,6 +254,6 @@ object DatabaseProvider {
                 context.applicationContext,
                 ChobKhatDatabase::class.java,
                 "chobkhat.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build().also { instance = it }
         }
 }
