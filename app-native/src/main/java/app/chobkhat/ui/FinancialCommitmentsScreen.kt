@@ -161,7 +161,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 allRows.asSequence().filter { row ->
                     val directionOk = directionFilter == "all" || row.direction == directionFilter
                     val paidForRow = paidForCommitment(row.id)
-                    val partialForRow = row.kind == "installment" && paidForRow > 0L && paidForRow < row.amountMinor
+                    val partialForRow = row.kind == "installment" && paidForRow > 0L && paidForRow < totalDueForCommitment(row)
                     val statusOk = when (statusFilter) {
                         "open" -> row.status == "open" && paidForRow == 0L && !overdueForCommitment(row)
                         "partial" -> partialForRow
