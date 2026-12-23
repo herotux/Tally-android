@@ -462,15 +462,17 @@ internal fun FinancialRecordWizardSheet(
                                         label = { Text("تاریخ سررسید هر قسط به ترتیب") },
                                         supportingText = { Text("تاریخ‌های شمسی را به شکل سال-ماه-روز و با ویرگول جدا کن.") }, minLines = 2)
                                 }
-                                Text("روش محاسبه سود", style = MaterialTheme.typography.labelLarge)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(interestMode == "none", { interestMode = "none" }, label = { Text("بدون سود") })
-                                    FilterChip(interestMode == "flat", { interestMode = "flat" }, label = { Text("سود ثابت") })
-                                    FilterChip(interestMode == "reducing", { interestMode = "reducing" }, label = { Text("سود مانده") })
-                                }
-                                if (interestMode != "none") {
-                                    OutlinedTextField(interestPercent, { interestPercent = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
-                                        modifier = Modifier.fillMaxWidth(), label = { Text("نرخ سود هر دوره (درصد)") }, singleLine = true)
+                                if (installmentPattern != "stepped") {
+                                    Text("روش محاسبه سود", style = MaterialTheme.typography.labelLarge)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        FilterChip(interestMode == "none", { interestMode = "none" }, label = { Text("بدون سود") })
+                                        FilterChip(interestMode == "flat", { interestMode = "flat" }, label = { Text("سود ثابت") })
+                                        FilterChip(interestMode == "reducing", { interestMode = "reducing" }, label = { Text("سود مانده") })
+                                    }
+                                    if (interestMode != "none") {
+                                        OutlinedTextField(interestPercent, { interestPercent = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
+                                            modifier = Modifier.fillMaxWidth(), label = { Text("نرخ سود هر دوره (درصد)") }, singleLine = true)
+                                    }
                                 }
                             }
                             generatedSchedule?.let { schedule ->
