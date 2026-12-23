@@ -470,11 +470,17 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             }
                             val finalizedRows = if (canChangeAmount) {
                                 val updatedById = updatedRows.associateBy { it.id }
-                                val newTotal = commitments.filter { it.groupId == old.groupId }
+                                val newScheduledTotal = commitments.filter { it.groupId == old.groupId }
                                     .fold(0L) { total, row -> Math.addExact(total, updatedById[row.id]?.amountMinor ?: row.amountMinor) }
+                                val advanceMinor = db.financialCommitmentPlanAdvances().get(old.groupId)?.amountMinor
+                                    ?: schedule.optLong("downPaymentMinor", 0L)
+                                val newContractAmount = Math.addExact(newScheduledTotal, advanceMinor)
                                 updatedRows.map { row ->
                                     row.copy(payloadJson = JSONObject(row.payloadJson)
-                                        .put("contractAmount", newTotal).put("totalPayable", newTotal).toString())
+                                        .put("contractAmount", newContractAmount)
+                                        .put("totalPayable", newContractAmount)
+                                        .put("downPaymentMinor", advanceMinor)
+                                        .put("financedPrincipalMinor", newScheduledTotal).toString())
                                 }
                             } else updatedRows
                             db.financialCommitments().upsertAll(finalizedRows)
