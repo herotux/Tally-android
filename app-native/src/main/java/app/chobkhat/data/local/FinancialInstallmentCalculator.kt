@@ -10,7 +10,8 @@ enum class InstallmentPattern {
     DECREASING,
     CUSTOM,
     FINAL_BALLOON,
-    ANNUITY
+    ANNUITY,
+    STEPPED
 }
 
 enum class InstallmentInterestMode {
@@ -34,7 +35,11 @@ data class InstallmentScheduleSpec(
     val interestRateBasisPoints: Int = 0,
     val interestMode: InstallmentInterestMode = InstallmentInterestMode.NONE,
     val skipFridays: Boolean = false,
-    val holidayDates: Set<String> = emptySet()
+    val holidayDates: Set<String> = emptySet(),
+    val steppedRegularMinor: Long = 0L,
+    val steppedFirstAnnualMinor: Long = 0L,
+    val steppedAnnualDecreaseMinor: Long = 0L,
+    val steppedFinalMinor: Long = 0L
 )
 
 data class CalculatedInstallment(
@@ -85,7 +90,17 @@ object FinancialInstallmentCalculator {
         var outstanding = financed
         var totalInterest = 0L
 
-        if (spec.interestMode == InstallmentInterestMode.REDUCING_BALANCE &&
+        if (spec.pattern == InstallmentPattern.STEPPED) {
+            val payments = steppedPaymentAmounts(spec)
+            principalParts.forEachIndexed { index, principal ->
+                val payment = payments[index]
+                require(payment >= principal) { "جمع اقساط پلکانی از اصل قرارداد کمتر است." }
+                val interest = payment - principal
+                rows += CalculatedInstallment(index + 1, dueDate(index), principal, interest, payment)
+                outstanding -= principal
+                totalInterest = safeAdd(totalInterest, interest)
+            }
+        } else if (spec.interestMode == InstallmentInterestMode.REDUCING_BALANCE &&
             spec.pattern == InstallmentPattern.ANNUITY && spec.interestRateBasisPoints > 0) {
             val rate = BigDecimal(spec.interestRateBasisPoints).divide(BigDecimal(10_000), 12, RoundingMode.HALF_UP)
             val onePlus = BigDecimal.ONE.add(rate)
@@ -172,10 +187,59 @@ object FinancialInstallmentCalculator {
                     stepped + if (carriesRemainder) 1L else 0L
                 }.also { require(it.all { amount -> amount > 0L } && it.fold(0L) { total, amount -> Math.addExact(total, amount) } == financed) }
             }
+            InstallmentPattern.STEPPED -> allocatePrincipalByPaymentWeights(
+                financed, steppedPaymentAmounts(spec)
+            )
             InstallmentPattern.EQUAL, InstallmentPattern.ANNUITY -> splitEvenly(financed, count)
         }
         require(parts.all { it >= 0L } && parts.fold(0L) { total, amount -> Math.addExact(total, amount) } == financed) { "جمع مبالغ اقساط با مبلغ قرارداد سازگار نیست." }
         return parts
+    }
+
+    private fun steppedPaymentAmounts(spec: InstallmentScheduleSpec): List<Long> {
+        require(spec.steppedRegularMinor > 0L) { "مبلغ قسط عادی باید بیشتر از صفر باشد." }
+        require(spec.steppedFirstAnnualMinor > 0L) { "مبلغ قسط ویژه سال اول باید بیشتر از صفر باشد." }
+        require(spec.steppedAnnualDecreaseMinor >= 0L) { "میزان کاهش سالانه معتبر نیست." }
+        require(spec.steppedFinalMinor >= 0L) { "مبلغ قسط پایانی معتبر نیست." }
+        return List(spec.installmentCount) { index ->
+            when {
+                index == spec.installmentCount - 1 && spec.steppedFinalMinor > 0L -> spec.steppedFinalMinor
+                index % 12 == 0 -> {
+                    val amount = BigDecimal(spec.steppedFirstAnnualMinor)
+                        .subtract(BigDecimal(spec.steppedAnnualDecreaseMinor)
+                            .multiply(BigDecimal(index / 12)))
+                    require(amount > BigDecimal.ZERO) { "مبلغ قسط ویژه در یکی از سال‌ها صفر یا منفی می‌شود." }
+                    amount.longValueExact()
+                }
+                else -> spec.steppedRegularMinor
+            }
+        }.also { payments ->
+            require(payments.all { it > 0L }) { "مبلغ هیچ‌یک از اقساط نباید صفر یا منفی باشد." }
+            val total = payments.fold(0L) { sum, value -> Math.addExact(sum, value) }
+            require(total >= spec.principalMinor - spec.downPaymentMinor) {
+                "جمع اقساط پلکانی نباید از اصل بدهی پس از پیش‌پرداخت کمتر باشد."
+            }
+        }
+    }
+
+    private fun allocatePrincipalByPaymentWeights(principal: Long, payments: List<Long>): List<Long> {
+        val total = payments.fold(java.math.BigInteger.ZERO) { sum, value ->
+            sum.add(java.math.BigInteger.valueOf(value))
+        }
+        val principalBig = java.math.BigInteger.valueOf(principal)
+        val allocations = payments.mapIndexed { index, payment ->
+            val division = principalBig.multiply(java.math.BigInteger.valueOf(payment))
+                .divideAndRemainder(total)
+            Triple(index, division[0].longValueExact(), division[1])
+        }
+        val result = allocations.map { it.second }.toMutableList()
+        var remainder = principal - result.sum()
+        allocations.sortedWith(compareByDescending<Triple<Int, Long, java.math.BigInteger>> { it.third }
+            .thenBy { it.first }).take(remainder.toInt()).forEach { result[it.first]++ }
+        require(result.all { it > 0L } && result.sum() == principal) {
+            "اصل قرارداد برای تعداد اقساط انتخاب‌شده کافی نیست."
+        }
+        return result
     }
 
     private fun splitEvenly(amount: Long, count: Int): List<Long> {
