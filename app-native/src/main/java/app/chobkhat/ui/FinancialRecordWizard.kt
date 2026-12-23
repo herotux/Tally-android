@@ -428,7 +428,7 @@ internal fun FinancialRecordWizardSheet(
                                     FilterChip(installmentPattern == "custom", { installmentPattern = "custom" }, label = { Text("نامنظم") })
                                     FilterChip(installmentPattern == "balloon", { installmentPattern = "balloon" }, label = { Text("قسط نهایی متفاوت") })
                                     FilterChip(installmentPattern == "annuity", { installmentPattern = "annuity" }, label = { Text("سود اقساط مساوی") })
-                                    FilterChip(installmentPattern == "stepped", { installmentPattern = "stepped"; interestMode = "none"; error = "" }, label = { Text("اقساط پلکانی") })
+                                    FilterChip(installmentPattern == "stepped", { installmentPattern = "stepped"; amountMode = "total"; interestMode = "none"; error = "" }, label = { Text("اقساط پلکانی") })
                                 }
                                 if (installmentPattern == "increasing" || installmentPattern == "decreasing") {
                                     AmountField(stepAmount, { stepAmount = it; error = "" },
