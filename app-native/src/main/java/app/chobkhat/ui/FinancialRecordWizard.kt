@@ -100,6 +100,8 @@ internal fun FinancialRecordWizardSheet(
     var steppedAnnualDecrease by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optLong("steppedAnnualDecreaseMinor", 0L).toString()) }
     var steppedInterval by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optInt("steppedInterval", 12).toString()) }
     var steppedFinalAmount by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optLong("steppedFinalMinor", 0L).toString()) }
+    var steppedCalculationMode by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optString("steppedCalculationMode", "annualFee")) }
+    var steppedAnnualFeePercent by remember(initial?.id) { mutableStateOf((JSONObject(initial?.payloadJson ?: "{}").optInt("steppedAnnualFeeRateBasisPoints", 400) / 100).toString()) }
     var customAmounts by remember(initial?.id) { mutableStateOf("") }
     var customDates by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optString("customDates", "")) }
     var interestPercent by remember(initial?.id) { mutableStateOf("0") }
@@ -139,6 +141,7 @@ internal fun FinancialRecordWizardSheet(
     val parsedSteppedAnnualDecrease = steppedAnnualDecrease.financeLatinDigits().toLongOrNull() ?: 0L
     val parsedSteppedInterval = steppedInterval.financeLatinDigits().toIntOrNull() ?: 0
     val parsedSteppedFinal = steppedFinalAmount.financeLatinDigits().toLongOrNull() ?: 0L
+    val parsedSteppedAnnualFeeBps = (steppedAnnualFeePercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
     val parsedInterestBps = if (interestMode == "none") 0 else (interestPercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
     val parsedDownPayment = downPayment.financeLatinDigits().toLongOrNull() ?: 0L
     val advanceAccount = accounts.firstOrNull { it.id == advanceAccountId }
@@ -193,6 +196,7 @@ internal fun FinancialRecordWizardSheet(
                     steppedAnnualDecreaseMinor = parsedSteppedAnnualDecrease,
                     steppedInterval = parsedSteppedInterval,
                     steppedFinalMinor = parsedSteppedFinal,
+                    steppedAnnualFeeRateBasisPoints = if (installmentPattern == "stepped" && steppedCalculationMode == "annualFee") parsedSteppedAnnualFeeBps else 0,
                     customPrincipalAmounts = customPrincipalParts,
                     customDueDates = customDueDates,
                     interestRateBasisPoints = parsedInterestBps,
@@ -237,10 +241,12 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.INCREASING && parsedStep <= 0L -> "مبلغ افزایش هر قسط را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.DECREASING && parsedStep <= 0L -> "مبلغ کاهش هر قسط را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.FINAL_BALLOON && parsedBalloon <= 0L -> "مبلغ قسط نهایی را وارد کن."
-                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedRegular <= 0L -> "مبلغ قسط عادی را وارد کن."
-                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedFirstAnnual <= 0L -> "مبلغ قسط ویژه سال اول را وارد کن."
-                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedAnnualDecrease < 0L -> "میزان کاهش سالانه معتبر نیست."
-                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedInterval !in 1..parsedCount -> "فاصله اقساط ویژه باید بین ۱ و تعداد کل اقساط باشد."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && steppedCalculationMode == "manual" && parsedSteppedRegular <= 0L -> "مبلغ قسط عادی را وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && steppedCalculationMode == "manual" && parsedSteppedFirstAnnual <= 0L -> "مبلغ قسط ویژه سال اول را وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && steppedCalculationMode == "manual" && parsedSteppedAnnualDecrease < 0L -> "میزان کاهش سالانه معتبر نیست."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && steppedCalculationMode == "annualFee" && parsedSteppedAnnualFeeBps !in 1..10_000 -> "نرخ کارمزد سالانه باید بین ۱ تا ۱۰۰ درصد باشد."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedInterval !in 2..parsedCount -> "فاصله اقساط ویژه باید بین ۲ و تعداد کل اقساط باشد."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && steppedCalculationMode == "annualFee" && parsedDownPayment != 0L -> "در محاسبه خودکار کارمزد دوره‌ای، پیش‌پرداخت فعلاً پشتیبانی نمی‌شود."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedFinal < 0L -> "مبلغ قسط پایانی معتبر نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && !customAmountsValid -> "مبلغ تمام اقساط را به ترتیب و با ویرگول وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && !customDatesValid -> "تاریخ سررسید تمام اقساط را وارد کن."
@@ -473,20 +479,31 @@ internal fun FinancialRecordWizardSheet(
                                 }
                                 if (installmentPattern == "stepped") {
                                     val steppedCurrency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency
-                                    AmountField(steppedRegularAmount, { steppedRegularAmount = it; error = "" },
-                                        label = "مبلغ قسط عادی", currency = steppedCurrency)
-                                    AmountField(steppedFirstAnnualAmount, { steppedFirstAnnualAmount = it; error = "" },
-                                        label = "مبلغ قسط ویژه سال اول", currency = steppedCurrency)
-                                    AmountField(steppedAnnualDecrease, { steppedAnnualDecrease = it; error = "" },
-                                        label = "میزان کاهش قسط ویژه در هر دوره", currency = steppedCurrency)
+                                    WizardChoiceGrid(
+                                        label = "روش محاسبه اقساط پلکانی",
+                                        options = listOf("annualFee" to "کارمزد دوره‌ای خودکار", "manual" to "ورود دستی مبالغ"),
+                                        selected = steppedCalculationMode,
+                                        onSelected = { steppedCalculationMode = it; error = "" }
+                                    )
+                                    if (steppedCalculationMode == "annualFee") {
+                                        OutlinedTextField(steppedAnnualFeePercent, { steppedAnnualFeePercent = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
+                                            modifier = Modifier.fillMaxWidth(), label = { Text("نرخ کارمزد سالانه (درصد)") }, singleLine = true)
+                                        OutlinedTextField(steppedInterval, { steppedInterval = it.financeLatinDigits().filter(Char::isDigit); error = "" },
+                                            modifier = Modifier.fillMaxWidth(), label = { Text("فاصله اقساط ویژه (تعداد قسط)") }, singleLine = true)
+                                        Text("قسط‌های ویژه فقط کارمزد همان دوره‌اند؛ قسط‌های عادی اصل وام را به‌صورت مساوی بازپرداخت می‌کنند. مبلغ هر دو نوع قسط خودکار محاسبه می‌شود.",
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    } else {
+                                        AmountField(steppedRegularAmount, { steppedRegularAmount = it; error = "" },
+                                            label = "مبلغ قسط عادی", currency = steppedCurrency)
+                                        AmountField(steppedFirstAnnualAmount, { steppedFirstAnnualAmount = it; error = "" },
+                                            label = "مبلغ قسط ویژه سال اول", currency = steppedCurrency)
+                                        AmountField(steppedAnnualDecrease, { steppedAnnualDecrease = it; error = "" },
+                                            label = "میزان کاهش قسط ویژه در هر دوره", currency = steppedCurrency)
+                                        AmountField(steppedFinalAmount, { steppedFinalAmount = it; error = "" },
+                                            label = "مبلغ قسط پایانی (اختیاری)", currency = steppedCurrency)
+                                    }
                                     OutlinedTextField(steppedInterval, { steppedInterval = it.financeLatinDigits().filter(Char::isDigit); error = "" },
                                         modifier = Modifier.fillMaxWidth(), label = { Text("فاصله اقساط ویژه (تعداد قسط)") }, singleLine = true)
-                                    AmountField(steppedFinalAmount, { steppedFinalAmount = it; error = "" },
-                                        label = "مبلغ قسط پایانی (اختیاری؛ صفر یعنی محاسبه عادی)", currency = steppedCurrency)
-                                    Text("قسط ویژه در شماره‌های ۱ و سپس به فاصله تعیین‌شده محاسبه می‌شود؛ قسط‌های بین آن‌ها مبلغ عادی دارند.",
-                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("اختلاف جمع اقساط با اصل قرارداد به‌عنوان سود یا هزینه افزوده برنامه محاسبه می‌شود.",
-                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (installmentPattern == "custom") {
                                     OutlinedTextField(customAmounts, { customAmounts = it; error = "" }, modifier = Modifier.fillMaxWidth(),
@@ -608,7 +625,9 @@ internal fun FinancialRecordWizardSheet(
                                      .put("steppedFirstAnnualMinor", parsedSteppedFirstAnnual)
                                      .put("steppedAnnualDecreaseMinor", parsedSteppedAnnualDecrease)
                                      .put("steppedInterval", parsedSteppedInterval)
-                                     .put("steppedFinalMinor", parsedSteppedFinal).toString())
+                                     .put("steppedFinalMinor", parsedSteppedFinal)
+                                     .put("steppedCalculationMode", steppedCalculationMode)
+                                     .put("steppedAnnualFeeRateBasisPoints", parsedSteppedAnnualFeeBps).toString())
                         }
                     }
                 }, modifier = Modifier.weight(1f)) {
