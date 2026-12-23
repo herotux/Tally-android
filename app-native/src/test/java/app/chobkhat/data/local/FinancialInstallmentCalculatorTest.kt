@@ -125,6 +125,35 @@ class FinancialInstallmentCalculatorTest {
         assertEquals(true, rows.zipWithNext().all { (a, b) -> b.dueDate > a.dueDate })
     }
 
+
+    @Test
+    fun annualFeeSteppedLoanCalculatesRegularAndSpecialInstallmentsAutomatically() {
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(
+                principalMinor = 1_200_000_000L,
+                installmentCount = 120,
+                firstDueDate = "1405-01-01",
+                intervalDays = 30,
+                pattern = InstallmentPattern.STEPPED,
+                steppedInterval = 12,
+                steppedAnnualFeeRateBasisPoints = 400
+            )
+        ) { first, index, _ -> "$first+${index.toString().padStart(3, '0')}" }
+
+        val rows = result.installments
+        assertEquals(120, rows.size)
+        assertEquals(48_000_000L, rows[0].totalMinor)
+        assertEquals(43_200_000L, rows[12].totalMinor)
+        assertEquals(4_800_000L, rows[108].totalMinor)
+        assertEquals(10_909_091L, rows[1].totalMinor)
+        assertEquals(10_909_090L, rows[2].totalMinor)
+        assertEquals(0L, rows[0].principalMinor)
+        assertEquals(10_909_091L, rows[1].principalMinor)
+        assertEquals(1_200_000_000L, rows.sumOf { it.principalMinor })
+        assertEquals(264_000_000L, result.totalInterestMinor)
+        assertEquals(1_464_000_000L, result.totalPayableMinor)
+    }
+
     @Test
     fun steppedScheduleRejectsSpecialInstallmentThatWouldReachZero() {
         assertThrows(IllegalArgumentException::class.java) {
