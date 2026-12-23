@@ -301,7 +301,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     }
 
     if (showEditor) CommitmentWizardSheet(editCommitment, if (tab == 0) "installment" else "check",
-        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, amountMode, frequencyDays, checkNo, bank, note ->
+        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, amountMode, frequencyDays, checkNo, bank, note, pattern, stepMinor, balloonMinor, customAmounts, interestRateBps, interestMode ->
         scope.launch {
             runCatching {
                 db.withTransaction {
@@ -343,11 +343,42 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     } else {
                         val group = if (tab == 0) UUID.randomUUID().toString() else ""
                         val number = if (tab == 0) count.coerceIn(1, 360) else 1
-                        val baseAmount = if (tab == 0 && amountMode == "total") amount / number else amount
-                        val remainder = if (tab == 0 && amountMode == "total") (amount % number).toInt() else 0
+                        val contractAmount = if (tab == 0 && amountMode == "each") Math.multiplyExact(amount, number.toLong()) else amount
+                        val schedule = if (tab == 0) {
+                            val selectedPattern = when (pattern) {
+                                "increasing" -> InstallmentPattern.INCREASING
+                                "decreasing" -> InstallmentPattern.DECREASING
+                                "custom" -> InstallmentPattern.CUSTOM
+                                "balloon" -> InstallmentPattern.FINAL_BALLOON
+                                "annuity" -> InstallmentPattern.ANNUITY
+                                else -> InstallmentPattern.EQUAL
+                            }
+                            val selectedInterest = when (interestMode) {
+                                "flat" -> InstallmentInterestMode.FLAT_PER_PERIOD
+                                "reducing" -> InstallmentInterestMode.REDUCING_BALANCE
+                                else -> InstallmentInterestMode.NONE
+                            }
+                            FinancialInstallmentCalculator.calculate(
+                                InstallmentScheduleSpec(
+                                    principalMinor = contractAmount,
+                                    installmentCount = number,
+                                    firstDueDate = due,
+                                    intervalDays = frequencyDays,
+                                    pattern = selectedPattern,
+                                    stepMinor = stepMinor,
+                                    finalBalloonMinor = balloonMinor,
+                                    customPrincipalAmounts = customAmounts.split(',', '،', ';', '؛')
+                                        .mapNotNull { it.trim().financeLatinDigits().toLongOrNull() }.filter { it > 0L },
+                                    interestRateBasisPoints = interestRateBps,
+                                    interestMode = selectedInterest
+                                ),
+                                ::financeInstallmentDate
+                            )
+                        } else null
                         val newRows = (0 until number).map { i ->
-                            val dueDate = if (tab == 0) financeInstallmentDate(due, i, frequencyDays) else due
-                            val installmentAmount = baseAmount + if (i < remainder) 1L else 0L
+                            val calculated = schedule?.installments?.get(i)
+                            val dueDate = calculated?.dueDate ?: due
+                            val installmentAmount = calculated?.totalMinor ?: amount
                             require(installmentAmount > 0L) { "مبلغ کل برای این تعداد قسط کافی نیست." }
                             FinancialCommitmentEntity(UUID.randomUUID().toString(), if (tab == 0) "installment" else "check",
                                 direction, title, person, installmentAmount, currency, dueDate,
@@ -355,8 +386,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                 part = if (group.isNotBlank()) i + 1 else 0, parts = if (group.isNotBlank()) number else 0,
                                 note = note, payloadJson = JSONObject().put("kind", if (tab == 0) "installment" else "check")
                                     .put("direction", direction).put("title", title).put("person", person)
-                                    .put("amount", installmentAmount).put("contractAmount", if (amountMode == "total") amount else amount * number)
-                                    .put("amountMode", amountMode).put("frequencyDays", frequencyDays)
+                                    .put("amount", installmentAmount).put("principalMinor", calculated?.principalMinor ?: amount)
+                                    .put("interestMinor", calculated?.interestMinor ?: 0L)
+                                    .put("contractAmount", contractAmount).put("totalPayable", schedule?.totalPayableMinor ?: amount)
+                                    .put("schedulePattern", pattern).put("interestRateBasisPoints", interestRateBps)
+                                    .put("interestMode", interestMode).put("amountMode", amountMode).put("frequencyDays", frequencyDays)
                                     .put("currency", currency).put("due", dueDate)
                                     .put("checkNo", checkNo).put("bank", bank).put("note", note).toString())
                         }
