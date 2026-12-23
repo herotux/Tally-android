@@ -462,7 +462,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             val signed = if (current.direction == "receive") current.amountMinor else -current.amountMinor
                             val txnId = UUID.randomUUID().toString()
                             db.transactions().upsert(TransactionEntity(txnId, account.id,
-                                "وصول چک: " + current.title,
+                                (if (current.direction == "receive") "وصول چک: " else "پرداخت چک: ") + current.title,
                                 signed, financeDateMillis(financeTodayDate()) ?: System.currentTimeMillis(), if (signed > 0) "income" else "expense",
                                 JSONObject().put("commitmentId", current.id).toString()))
                             db.accounts().adjustBalance(account.id, signed)
