@@ -439,6 +439,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                 require(customDueDates.size == allPlanRows.size && customDueDates.all { financeDateMillis(it) != null }) {
                                     "تاریخ تمام اقساط نامنظم باید معتبر باشد."
                                 }
+                                val adjustedDates = customDueDates.map(adjustDueDate)
+                                require(adjustedDates.zipWithNext().all { (first, next) -> next > first }) {
+                                    "پس از اعمال تعطیلات، تاریخ دو قسط تکراری یا نامرتب شده است."
+                                }
                             }
                             val updatedRows = openRows.map { row ->
                                 val paidForRow = paidForCommitment(row.id)
