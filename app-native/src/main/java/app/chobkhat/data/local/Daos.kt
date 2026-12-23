@@ -340,6 +340,30 @@ interface CounterpartyDao {
 
 
 @Dao
+interface FinancialCommitmentPaymentDao {
+    @Query("SELECT * FROM financial_commitment_payments ORDER BY dateValue, createdAt")
+    fun observeAll(): Flow<List<FinancialCommitmentPaymentEntity>>
+
+    @Query("SELECT * FROM financial_commitment_payments WHERE commitmentId = :commitmentId ORDER BY dateValue, createdAt")
+    fun observeForCommitment(commitmentId: String): Flow<List<FinancialCommitmentPaymentEntity>>
+
+    @Query("SELECT * FROM financial_commitment_payments WHERE commitmentId = :commitmentId ORDER BY dateValue, createdAt")
+    suspend fun getForCommitment(commitmentId: String): List<FinancialCommitmentPaymentEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: FinancialCommitmentPaymentEntity)
+
+    @Query("DELETE FROM financial_commitment_payments WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM financial_commitment_payments WHERE commitmentId = :commitmentId")
+    suspend fun deleteForCommitment(commitmentId: String)
+
+    @Query("DELETE FROM financial_commitment_payments")
+    suspend fun deleteAll()
+}
+
+@Dao
 interface FinancialCommitmentDao {
     @Query("SELECT * FROM financial_commitments WHERE kind = :kind ORDER BY dueDate, createdAt")
     fun observeByKind(kind: String): Flow<List<FinancialCommitmentEntity>>
