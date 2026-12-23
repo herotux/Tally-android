@@ -63,7 +63,13 @@ suspend fun rescheduleInstallmentPlan(
         val planGroupId = template.groupId.ifBlank { UUID.randomUUID().toString() }
         val firstDue = openRows.minByOrNull { it.dueDate }?.dueDate ?: template.dueDate
         val intervalDays = JSONObject(template.payloadJson).optInt("frequencyDays", 0).coerceAtLeast(0)
-        val newPlanTotal = Math.addExact(completedRows.fold(0L) { total, row -> Math.addExact(total, row.amountMinor) }, remainingTotal)
+        val scheduledPayable = Math.addExact(completedRows.fold(0L) { total, row -> Math.addExact(total, row.amountMinor) }, remainingTotal)
+        val advanceMinor = db.financialCommitmentPlanAdvances().get(planGroupId)?.amountMinor
+            ?: JSONObject(template.payloadJson).optLong("downPaymentMinor", 0L)
+        val originalContractAmount = JSONObject(template.payloadJson).optLong(
+            "contractAmount", Math.addExact(scheduledPayable, advanceMinor)
+        )
+        val newTotalPayable = Math.addExact(scheduledPayable, advanceMinor)
 
         val updatedOpenRows = (0 until newOpenCount).map { index ->
             val existing = keptRows.getOrNull(index)
@@ -78,8 +84,10 @@ suspend fun rescheduleInstallmentPlan(
                 .put("principalMinor", newAmount)
                 .put("interestMinor", 0L)
                 .put("amount", newAmount)
-                .put("contractAmount", newPlanTotal)
-                .put("totalPayable", newPlanTotal)
+                .put("contractAmount", originalContractAmount)
+                .put("totalPayable", newTotalPayable)
+                .put("downPaymentMinor", advanceMinor)
+                .put("financedPrincipalMinor", scheduledPayable)
                 .put("frequencyDays", intervalDays)
                 .put("due", newDue)
             if (existing != null) {
