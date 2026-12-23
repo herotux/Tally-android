@@ -123,7 +123,7 @@ object FinancialInstallmentCalculator {
             downPaymentMinor = spec.downPaymentMinor,
             financedPrincipalMinor = financed,
             totalInterestMinor = totalInterest,
-            totalPayableMinor = safeAdd(spec.downPaymentMinor, rows.sumOf { it.totalMinor }),
+            totalPayableMinor = safeAdd(spec.downPaymentMinor, rows.fold(0L) { total, row -> safeAdd(total, row.totalMinor) }),
             installments = rows
         )
     }
@@ -135,7 +135,7 @@ object FinancialInstallmentCalculator {
             InstallmentPattern.CUSTOM -> {
                 require(spec.customPrincipalAmounts.size == count) { "برای هر قسط باید یک مبلغ تعیین شود." }
                 require(spec.customPrincipalAmounts.all { it > 0L }) { "مبلغ اقساط باید بیشتر از صفر باشد." }
-                require(spec.customPrincipalAmounts.sum() == financed) { "جمع مبالغ اقساط باید برابر مانده پس از پیش‌پرداخت باشد." }
+                require(spec.customPrincipalAmounts.fold(0L) { total, amount -> Math.addExact(total, amount) } == financed) { "جمع مبالغ اقساط باید برابر مانده پس از پیش‌پرداخت باشد." }
                 spec.customPrincipalAmounts
             }
             InstallmentPattern.FINAL_BALLOON -> {
@@ -147,8 +147,8 @@ object FinancialInstallmentCalculator {
                 require(spec.stepMinor >= 0L) { "گام تغییر اقساط معتبر نیست." }
                 val steps = count.toLong() * (count - 1L) / 2L
                 val adjustment = Math.multiplyExact(spec.stepMinor, steps)
-                val first = if (spec.pattern == InstallmentPattern.INCREASING) financed - adjustment
-                    else financed + adjustment
+                val first = if (spec.pattern == InstallmentPattern.INCREASING) Math.subtractExact(financed, adjustment)
+                    else Math.addExact(financed, adjustment)
                 require(first > 0L) { "گام تغییر انتخاب‌شده با مبلغ کل سازگار نیست." }
                 val base = first / count
                 val remainder = (first % count).toInt()
@@ -161,11 +161,11 @@ object FinancialInstallmentCalculator {
                     val carriesRemainder = if (spec.pattern == InstallmentPattern.INCREASING) index >= count - remainder
                         else index < remainder
                     stepped + if (carriesRemainder) 1L else 0L
-                }.also { require(it.all { amount -> amount > 0L } && it.sum() == financed) }
+                }.also { require(it.all { amount -> amount > 0L } && it.fold(0L) { total, amount -> Math.addExact(total, amount) } == financed) }
             }
             InstallmentPattern.EQUAL, InstallmentPattern.ANNUITY -> splitEvenly(financed, count)
         }
-        require(parts.all { it >= 0L } && parts.sum() == financed) { "جمع مبالغ اقساط با مبلغ قرارداد سازگار نیست." }
+        require(parts.all { it >= 0L } && parts.fold(0L) { total, amount -> Math.addExact(total, amount) } == financed) { "جمع مبالغ اقساط با مبلغ قرارداد سازگار نیست." }
         return parts
     }
 
