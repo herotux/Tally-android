@@ -499,12 +499,14 @@ private fun WizardDetailLine(label: String, value: String) {
 internal fun CommitmentWizardSheet(
     initial: app.chobkhat.data.local.FinancialCommitmentEntity?,
     kind: String,
+    accounts: List<AccountEntity>,
     onDismiss: () -> Unit,
     onSave: (String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String, Long, AccountEntity?) -> Unit
 ) {
     FinancialRecordWizardSheet(
         type = if (kind == "installment") FinancialWizardType.INSTALLMENT else FinancialWizardType.CHECK,
         initial = initial,
+        accounts = accounts,
         onDismiss = onDismiss,
         onCommitmentSave = onSave
     )
