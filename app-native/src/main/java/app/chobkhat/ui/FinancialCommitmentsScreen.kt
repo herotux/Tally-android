@@ -77,8 +77,13 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         if (tab == 0) db.financialCommitmentPaymentAllocations().observeAll()
         else flowOf(emptyList<FinancialCommitmentPaymentAllocationEntity>())
     }
+    val planAdvancesFlow = remember(db, tab) {
+        if (tab == 0) db.financialCommitmentPlanAdvances().observeAll()
+        else flowOf(emptyList<FinancialCommitmentPlanAdvanceEntity>())
+    }
     val batchPayments by batchPaymentsFlow.collectAsState(initial = emptyList())
     val paymentAllocations by paymentAllocationsFlow.collectAsState(initial = emptyList())
+    val planAdvances by planAdvancesFlow.collectAsState(initial = emptyList())
     val loans by loansFlow.collectAsState(initial = emptyList())
     val loanEntries by loanEntriesFlow.collectAsState(initial = emptyList())
     val loanEntriesByLoan = remember(loanEntries) { loanEntries.groupBy { it.loanId } }
@@ -321,8 +326,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         }
     }
 
-    if (showEditor) CommitmentWizardSheet(editCommitment, if (tab == 0) "installment" else "check",
-        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, amountMode, frequencyDays, checkNo, bank, note, pattern, stepMinor, balloonMinor, customAmounts, customDates, interestRateBps, interestMode ->
+    if (showEditor) CommitmentWizardSheet(editCommitment, if (tab == 0) "installment" else "check", accounts,
+        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, amountMode, frequencyDays, checkNo, bank, note, pattern, stepMinor, balloonMinor, customAmounts, customDates, interestRateBps, interestMode, downPaymentMinor, advanceAccount ->
         scope.launch {
             runCatching {
                 db.withTransaction {
@@ -413,6 +418,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             FinancialInstallmentCalculator.calculate(
                                 InstallmentScheduleSpec(
                                     principalMinor = contractAmount,
+                                    downPaymentMinor = downPaymentMinor,
                                     installmentCount = number,
                                     firstDueDate = due,
                                     intervalDays = frequencyDays,
@@ -442,6 +448,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("amount", installmentAmount).put("principalMinor", calculated?.principalMinor ?: amount)
                                     .put("interestMinor", calculated?.interestMinor ?: 0L)
                                     .put("contractAmount", contractAmount).put("totalPayable", schedule?.totalPayableMinor ?: amount)
+                                    .put("downPaymentMinor", downPaymentMinor)
+                                    .put("financedPrincipalMinor", schedule?.financedPrincipalMinor ?: contractAmount)
                                     .put("schedulePattern", pattern).put("interestRateBasisPoints", interestRateBps)
                                     .put("interestMode", interestMode).put("customDates", customDates)
                                     .put("amountMode", amountMode).put("frequencyDays", frequencyDays)
@@ -449,6 +457,27 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("checkNo", checkNo).put("bank", bank).put("note", note).toString())
                         }
                         db.financialCommitments().upsertAll(newRows)
+                        if (tab == 0 && downPaymentMinor > 0L) {
+                            val advance = advanceAccount ?: error("حساب پیش‌پرداخت انتخاب نشده است.")
+                            require(advance.currencyCode == currency) { "واحد پول حساب پیش‌پرداخت با برنامه یکسان نیست." }
+                            val advanceDate = financeTodayDate()
+                            val advanceSigned = if (direction == "receive") downPaymentMinor else -downPaymentMinor
+                            val advanceTransactionId = UUID.randomUUID().toString()
+                            db.transactions().upsert(TransactionEntity(
+                                advanceTransactionId,
+                                advance.id,
+                                "پیش‌پرداخت برنامه اقساط: $title",
+                                advanceSigned,
+                                financeDateMillis(advanceDate) ?: error("تاریخ پیش‌پرداخت معتبر نیست."),
+                                if (advanceSigned > 0L) "income" else "expense",
+                                JSONObject().put("installmentPlanAdvanceGroupId", group)
+                                    .put("date", advanceDate).put("amountMinor", downPaymentMinor).toString()
+                            ))
+                            db.accounts().adjustBalance(advance.id, advanceSigned)
+                            db.financialCommitmentPlanAdvances().upsert(
+                                FinancialCommitmentPlanAdvanceEntity(group, downPaymentMinor, advance.id, advanceDate, advanceTransactionId)
+                            )
+                        }
                     }
                 }
             }.onSuccess { showEditor = false; editCommitment = null }
