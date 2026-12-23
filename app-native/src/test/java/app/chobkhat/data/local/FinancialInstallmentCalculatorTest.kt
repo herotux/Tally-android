@@ -98,6 +98,57 @@ class FinancialInstallmentCalculatorTest {
     }
 
     @Test
+    fun steppedScheduleRepeatsRegularPaymentsAndReducesAnnualSpecialPayments() {
+        val amounts = calculateSteppedInstallmentAmounts(
+            count = 84,
+            regularMinor = 19_481_000L,
+            firstSpecialMinor = 60_000_000L,
+            annualDecreaseMinor = 8_571_640L,
+            interval = 12,
+            finalMinor = 23_382_899L
+        )
+        assertEquals(60_000_000L, amounts[0])
+        assertEquals(19_481_000L, amounts[1])
+        assertEquals(51_428_360L, amounts[12])
+        assertEquals(42_856_720L, amounts[24])
+        assertEquals(34_285_080L, amounts[36])
+        assertEquals(25_713_440L, amounts[48])
+        assertEquals(17_141_800L, amounts[60])
+        assertEquals(8_570_160L, amounts[72])
+        assertEquals(23_382_899L, amounts[83])
+        assertEquals(1_743_934_459L, amounts.sum())
+    }
+
+    @Test
+    fun steppedScheduleRejectsInvalidOrExhaustedSpecialAmounts() {
+        assertThrows(IllegalArgumentException::class.java) {
+            calculateSteppedInstallmentAmounts(24, 100L, 500L, 500L, interval = 12)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            calculateSteppedInstallmentAmounts(12, 100L, 500L, 10L, interval = 0)
+        }
+    }
+
+    @Test
+    fun steppedScheduleCanBeUsedByTheCalculator() {
+        val amounts = calculateSteppedInstallmentAmounts(3, 100L, 500L, 50L, interval = 2)
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(
+                principalMinor = amounts.sum(),
+                installmentCount = 3,
+                firstDueDate = "D",
+                intervalDays = 30,
+                pattern = InstallmentPattern.STEPPED,
+                steppedRegularMinor = 100L,
+                steppedFirstMinor = 500L,
+                steppedAnnualDecreaseMinor = 50L,
+                steppedInterval = 2
+            ), dateForPeriod
+        )
+        assertEquals(amounts, result.installments.map { it.totalMinor })
+    }
+
+    @Test
     fun flatInterestIsAddedToEveryPeriodAndSummed() {
         val result = FinancialInstallmentCalculator.calculate(
             InstallmentScheduleSpec(10_000L, 4, "D", 30, interestRateBasisPoints = 100,
