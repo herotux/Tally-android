@@ -200,6 +200,34 @@ object DatabaseProvider {
         }
     }
 
+    private val MIGRATION_10_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS financial_commitment_batch_payments (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    amountMinor INTEGER NOT NULL,
+                    accountId TEXT NOT NULL,
+                    dateValue TEXT NOT NULL,
+                    note TEXT NOT NULL,
+                    transactionId TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitment_batch_payments_dateValue ON financial_commitment_batch_payments(dateValue)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitment_batch_payments_accountId ON financial_commitment_batch_payments(accountId)")
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS financial_commitment_payment_allocations (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    paymentId TEXT NOT NULL,
+                    commitmentId TEXT NOT NULL,
+                    amountMinor INTEGER NOT NULL
+                )
+            """.trimIndent())
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitment_payment_allocations_paymentId ON financial_commitment_payment_allocations(paymentId)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitment_payment_allocations_commitmentId ON financial_commitment_payment_allocations(commitmentId)")
+        }
+    }
+
     @Volatile
     private var instance: ChobKhatDatabase? = null
 
@@ -209,6 +237,6 @@ object DatabaseProvider {
                 context.applicationContext,
                 ChobKhatDatabase::class.java,
                 "chobkhat.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build().also { instance = it }
         }
 }
