@@ -89,13 +89,13 @@ internal fun FinancialRecordWizardSheet(
     var count by remember(initial?.id) { mutableStateOf((initial?.parts?.takeIf { it > 0 } ?: 12).toString()) }
     var amountMode by remember(initial?.id) { mutableStateOf(if (initial != null && type == FinancialWizardType.INSTALLMENT) "each" else "total") }
     var frequencyDays by remember(initial?.id) { mutableIntStateOf(runCatching { JSONObject(initial?.payloadJson ?: "{}").optInt("frequencyDays", 0) }.getOrDefault(0)) }
-    var installmentPattern by remember(initial?.id) { mutableStateOf("equal") }
+    var installmentPattern by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optString("schedulePattern", "equal")) }
     var stepAmount by remember(initial?.id) { mutableStateOf("0") }
     var balloonAmount by remember(initial?.id) { mutableStateOf("0") }
     var customAmounts by remember(initial?.id) { mutableStateOf("") }
-    var customDates by remember(initial?.id) { mutableStateOf("") }
+    var customDates by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optString("customDates", "")) }
     var interestPercent by remember(initial?.id) { mutableStateOf("0") }
-    var interestMode by remember(initial?.id) { mutableStateOf("none") }
+    var interestMode by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optString("interestMode", "none")) }
     var checkNo by remember(initial?.id) { mutableStateOf(initial?.checkNumber.orEmpty()) }
     var bank by remember(initial?.id) { mutableStateOf(initial?.bankName.orEmpty()) }
     var note by remember(initial?.id) { mutableStateOf(initial?.note.orEmpty()) }
@@ -310,6 +310,11 @@ internal fun FinancialRecordWizardSheet(
                                 FilterChip(selected = frequencyDays == 7, onClick = { frequencyDays = 7 }, label = { Text("هفتگی") })
                                 FilterChip(selected = frequencyDays == 14, onClick = { frequencyDays = 14 }, label = { Text("دو هفته") })
                                 FilterChip(selected = frequencyDays == 0, onClick = { frequencyDays = 0 }, label = { Text("ماهانه") })
+                            }
+                            if (initial != null && installmentPattern == "custom") {
+                                OutlinedTextField(customDates, { customDates = it; error = "" }, modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("تاریخ سررسید اقساط به ترتیب") },
+                                    supportingText = { Text("تاریخ‌های شمسی را به شکل سال-ماه-روز و با ویرگول جدا کن.") }, minLines = 2)
                             }
                             if (initial == null) {
                                 Text("روش قسط‌بندی", style = MaterialTheme.typography.labelLarge)
