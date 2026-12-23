@@ -1141,6 +1141,20 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
             FinanceDetailLine("نوع", if (item.kind == "check") if (item.direction == "pay") "چک صادرشده" else "چک دریافتی" else if (item.direction == "pay") "قسط پرداختنی" else "قسط دریافتنی")
             FinanceDetailLine("سررسید", financeDateLabel(item.dueDate))
             if (item.kind == "installment") {
+                val schedulePayload = JSONObject(item.payloadJson)
+                val schedulePattern = schedulePayload.optString("schedulePattern", "equal")
+                FinanceDetailLine("روش قسط‌بندی", when (schedulePattern) {
+                    "increasing" -> "افزایشی"
+                    "decreasing" -> "کاهشی"
+                    "custom" -> "نامنظم"
+                    "balloon" -> "قسط نهایی متفاوت"
+                    "annuity" -> "اقساط مساوی با سود مانده"
+                    else -> "مساوی"
+                })
+                val principalPart = schedulePayload.optLong("principalMinor", item.amountMinor)
+                val interestPart = schedulePayload.optLong("interestMinor", 0L)
+                FinanceDetailLine("اصل قسط", formatAmount(principalPart))
+                if (interestPart > 0L) FinanceDetailLine("سود قسط", formatAmount(interestPart))
                 FinanceDetailLine("پرداخت‌شده", formatAmount(paidMinor))
                 FinanceDetailLine("مانده قسط", formatAmount((item.amountMinor - paidMinor).coerceAtLeast(0L)))
                 if (payments.isNotEmpty() || batchAllocations.isNotEmpty()) {
