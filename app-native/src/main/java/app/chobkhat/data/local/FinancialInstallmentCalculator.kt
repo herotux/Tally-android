@@ -40,7 +40,9 @@ data class InstallmentScheduleSpec(
     val steppedFirstAnnualMinor: Long = 0L,
     val steppedAnnualDecreaseMinor: Long = 0L,
     val steppedInterval: Int = 12,
-    val steppedFinalMinor: Long = 0L
+    val steppedFinalMinor: Long = 0L,
+    /** Annual fee rate in basis points for the bank-style stepped loan schedule. */
+    val steppedAnnualFeeRateBasisPoints: Int = 0
 )
 
 data class CalculatedInstallment(
@@ -70,6 +72,7 @@ object FinancialInstallmentCalculator {
         require(spec.downPaymentMinor in 0L until spec.principalMinor) { "پیش‌پرداخت باید کمتر از مبلغ قرارداد باشد." }
         require(spec.intervalDays >= 0) { "فاصله اقساط معتبر نیست." }
         require(spec.interestRateBasisPoints >= 0) { "نرخ سود نمی‌تواند منفی باشد." }
+        require(spec.steppedAnnualFeeRateBasisPoints in 0..10_000) { "نرخ کارمزد سالانه باید بین صفر تا ۱۰۰ درصد باشد." }
         require(spec.interestMode != InstallmentInterestMode.NONE || spec.interestRateBasisPoints == 0) {
             "برای روش بدون سود، نرخ سود باید صفر باشد."
         }
@@ -188,16 +191,42 @@ object FinancialInstallmentCalculator {
                     stepped + if (carriesRemainder) 1L else 0L
                 }.also { require(it.all { amount -> amount > 0L } && it.fold(0L) { total, amount -> Math.addExact(total, amount) } == financed) }
             }
-            InstallmentPattern.STEPPED -> allocatePrincipalByPaymentWeights(
-                financed, steppedPaymentAmounts(spec)
-            )
+            InstallmentPattern.STEPPED -> if (spec.steppedAnnualFeeRateBasisPoints > 0) {
+                steppedLoanPrincipalParts(spec, financed)
+            } else {
+                allocatePrincipalByPaymentWeights(financed, steppedPaymentAmounts(spec))
+            }
             InstallmentPattern.EQUAL, InstallmentPattern.ANNUITY -> splitEvenly(financed, count)
         }
         require(parts.all { it >= 0L } && parts.fold(0L) { total, amount -> Math.addExact(total, amount) } == financed) { "جمع مبالغ اقساط با مبلغ قرارداد سازگار نیست." }
         return parts
     }
 
+    private fun steppedLoanPrincipalParts(spec: InstallmentScheduleSpec, financed: Long): List<Long> {
+        require(spec.steppedInterval in 2..spec.installmentCount) { "فاصله اقساط ویژه باید حداقل ۲ و حداکثر برابر تعداد اقساط باشد." }
+        val specialCount = (spec.installmentCount - 1) / spec.steppedInterval + 1
+        val regularCount = spec.installmentCount - specialCount
+        require(regularCount > 0) { "برای این الگو باید حداقل یک قسط عادی وجود داشته باشد." }
+        val regularParts = splitEvenly(financed, regularCount).iterator()
+        return List(spec.installmentCount) { index ->
+            if (index % spec.steppedInterval == 0) 0L else regularParts.next()
+        }
+    }
+
     private fun steppedPaymentAmounts(spec: InstallmentScheduleSpec): List<Long> {
+        if (spec.steppedAnnualFeeRateBasisPoints > 0) {
+            val principalParts = steppedLoanPrincipalParts(spec, spec.principalMinor - spec.downPaymentMinor)
+            var outstanding = spec.principalMinor - spec.downPaymentMinor
+            return principalParts.mapIndexed { index, principal ->
+                val fee = if (index % spec.steppedInterval == 0) {
+                    BigDecimal(outstanding).multiply(BigDecimal(spec.steppedAnnualFeeRateBasisPoints))
+                        .divide(BigDecimal(10_000), 0, RoundingMode.HALF_UP).longValueExact()
+                } else 0L
+                val payment = safeAdd(principal, fee)
+                outstanding -= principal
+                payment
+            }.also { payments -> require(payments.all { it > 0L }) { "مبلغ یکی از اقساط صفر شده است؛ نرخ یا مبلغ قرارداد را بررسی کن." } }
+        }
         require(spec.steppedRegularMinor > 0L) { "مبلغ قسط عادی باید بیشتر از صفر باشد." }
         require(spec.steppedFirstAnnualMinor > 0L) { "مبلغ قسط ویژه سال اول باید بیشتر از صفر باشد." }
         require(spec.steppedAnnualDecreaseMinor >= 0L) { "میزان کاهش سالانه معتبر نیست." }
