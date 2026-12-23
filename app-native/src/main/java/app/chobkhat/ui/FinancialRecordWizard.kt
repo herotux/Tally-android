@@ -57,7 +57,7 @@ internal fun FinancialRecordWizardSheet(
     accounts: List<AccountEntity> = emptyList(),
     database: ChobKhatDatabase? = null,
     onDismiss: () -> Unit,
-    onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String) -> Unit)? = null,
+    onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, Int, String) -> Unit)? = null,
     onLoanSave: ((String, Long, AccountEntity, String, String, String, Long, Long, String?) -> Unit)? = null
 ) {
     val isLoan = type == FinancialWizardType.LEND || type == FinancialWizardType.BORROW
@@ -109,7 +109,7 @@ internal fun FinancialRecordWizardSheet(
     val parsedExtra = extraAmount.financeLatinDigits().toLongOrNull()
     val parsedStep = stepAmount.financeLatinDigits().toLongOrNull() ?: 0L
     val parsedBalloon = balloonAmount.financeLatinDigits().toLongOrNull() ?: 0L
-    val parsedInterestBps = (interestPercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
+    val parsedInterestBps = if (interestMode == "none") 0 else (interestPercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
     val customPrincipalParts = customAmounts.split(',', '،', ';', '؛').mapNotNull { it.trim().financeLatinDigits().toLongOrNull() }.filter { it > 0L }
     val validDate = Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due.financeLatinDigits())
     val installmentTotal = when (amountMode) {
