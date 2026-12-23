@@ -50,10 +50,15 @@ fun calculateInstallmentLateFeeMinor(
 
 
 /** Reads the saved policy from one installment and calculates its fee as of a Jalali date. */
-fun installmentLateFeeForRow(row: FinancialCommitmentEntity, today: String): Long {
+fun installmentLateFeeForRow(
+    row: FinancialCommitmentEntity,
+    today: String,
+    includeSettled: Boolean = false
+): Long {
     val payload = runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject())
+    val effectiveToday = if (row.status == "done" && !includeSettled) row.settledAt.ifBlank { today } else today
     val dueMillis = financeDateMillis(row.dueDate) ?: return 0L
-    val todayMillis = financeDateMillis(today) ?: return 0L
+    val todayMillis = financeDateMillis(effectiveToday) ?: return 0L
     val overdueDays = ((todayMillis - dueMillis) / 86_400_000L).toInt().coerceAtLeast(0)
     val mode = when (payload.optString("lateFeeMode", "none")) {
         "fixed" -> InstallmentLateFeeMode.FIXED_PER_INSTALLMENT
@@ -71,10 +76,14 @@ fun installmentLateFeeForRow(row: FinancialCommitmentEntity, today: String): Lon
     )
 }
 
-fun installmentTotalDueMinor(row: FinancialCommitmentEntity, today: String): Long =
-    Math.addExact(row.amountMinor, installmentLateFeeForRow(row, today))
+fun installmentTotalDueMinor(
+    row: FinancialCommitmentEntity,
+    today: String,
+    includeSettled: Boolean = false
+): Long = Math.addExact(row.amountMinor, installmentLateFeeForRow(row, today, includeSettled))
 
 fun installmentIsOverdue(row: FinancialCommitmentEntity, today: String): Boolean {
+    if (row.status == "done" || row.status == "cancelled" || row.status == "returned") return false
     val dueMillis = financeDateMillis(row.dueDate) ?: return false
     val todayMillis = financeDateMillis(today) ?: return false
     val overdueDays = ((todayMillis - dueMillis) / 86_400_000L).toInt().coerceAtLeast(0)
