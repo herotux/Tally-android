@@ -62,7 +62,8 @@ class FinancialInstallmentCalculatorTest {
         )
         assertEquals(listOf(300L, 300L, 400L), balloon.installments.map { it.principalMinor })
         val custom = FinancialInstallmentCalculator.calculate(
-            InstallmentScheduleSpec(1_000L, 3, "D", 30, InstallmentPattern.CUSTOM, customPrincipalAmounts = listOf(100L, 250L, 650L)), dateForPeriod
+            InstallmentScheduleSpec(1_000L, 3, "D", 30, InstallmentPattern.CUSTOM, customPrincipalAmounts = listOf(100L, 250L, 650L),
+                customDueDates = listOf("1405-01-01", "1405-02-05", "1405-03-20")), dateForPeriod
         )
         assertEquals(listOf(100L, 250L, 650L), custom.installments.map { it.principalMinor })
     }
@@ -100,6 +101,16 @@ class FinancialInstallmentCalculatorTest {
         val totals = result.installments.map { it.totalMinor }
         assertEquals(totals[0], totals[1])
         assertEquals(3, result.installments.size)
+    }
+
+    @Test
+    fun customScheduleUsesUserProvidedDueDatesInOrder() {
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(600L, 2, "ignored", 30, InstallmentPattern.CUSTOM,
+                customPrincipalAmounts = listOf(200L, 400L),
+                customDueDates = listOf("1405-02-10", "1405-04-25")), dateForPeriod
+        )
+        assertEquals(listOf("1405-02-10", "1405-04-25"), result.installments.map { it.dueDate })
     }
 
     @Test
