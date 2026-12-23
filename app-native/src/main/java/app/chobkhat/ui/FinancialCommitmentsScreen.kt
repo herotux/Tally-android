@@ -520,7 +520,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
 
     reschedulePlan?.let { planRows ->
         RescheduleInstallmentPlanDialog(
-            currentCount = planRows.size,
+            currentCount = planRows.count { it.status == "open" || it.status == "done" },
             onDismiss = { reschedulePlan = null }
         ) { newCount ->
             scope.launch {
