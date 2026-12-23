@@ -212,7 +212,7 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && !holidayDatesValid -> "یکی از تاریخ‌های تعطیل واردشده معتبر یا یکتا نیست."
                 type == FinancialWizardType.INSTALLMENT && (parsedGraceDays == null || parsedGraceDays !in 0..3650) -> "مهلت ارفاقی باید بین صفر تا ۳۶۵۰ روز باشد."
                 type == FinancialWizardType.INSTALLMENT && (parsedLateFeeFixed == null || parsedLateFeeFixed < 0L || parsedLateFeeCap == null || parsedLateFeeCap < 0L) -> "مبالغ جریمه دیرکرد معتبر نیستند."
-                type == FinancialWizardType.INSTALLMENT && lateFeeMode == "fixed" && parsedLateFeeFixed <= 0L -> "مبلغ جریمه ثابت باید بیشتر از صفر باشد."
+                type == FinancialWizardType.INSTALLMENT && lateFeeMode == "fixed" && (parsedLateFeeFixed ?: 0L) <= 0L -> "مبلغ جریمه ثابت باید بیشتر از صفر باشد."
                 type == FinancialWizardType.INSTALLMENT && lateFeeMode == "monthly" && parsedLateFeeRateBps <= 0 -> "درصد جریمه ماهانه باید بیشتر از صفر باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && parsedInterestBps < 0 -> "نرخ سود معتبر نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && interestMode != "none" && parsedInterestBps <= 0 -> "برای محاسبه سود، نرخ مثبت وارد کن."
