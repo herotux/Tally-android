@@ -58,7 +58,7 @@ internal fun FinancialRecordWizardSheet(
     accounts: List<AccountEntity> = emptyList(),
     database: ChobKhatDatabase? = null,
     onDismiss: () -> Unit,
-    onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String, Long, AccountEntity?) -> Unit)? = null,
+    onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String, Long, AccountEntity?, String) -> Unit)? = null,
     onLoanSave: ((String, Long, AccountEntity, String, String, String, Long, Long, String?) -> Unit)? = null
 ) {
     val isLoan = type == FinancialWizardType.LEND || type == FinancialWizardType.BORROW
@@ -99,6 +99,11 @@ internal fun FinancialRecordWizardSheet(
     var downPayment by remember(initial?.id) { mutableStateOf("0") }
     var advanceAccountId by remember(type, accounts) { mutableStateOf(accounts.firstOrNull { it.currencyCode == currency }?.id ?: accounts.firstOrNull()?.id.orEmpty()) }
     var advanceAccountMenuExpanded by remember { mutableStateOf(false) }
+    var lateFeeMode by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optString("lateFeeMode", "none")) }
+    var lateFeeGraceDays by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optInt("lateFeeGraceDays", 0).toString()) }
+    var lateFeeFixed by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optLong("lateFeeFixedMinor", 0L).toString()) }
+    var lateFeeRatePercent by remember(initial?.id) { mutableStateOf((JSONObject(initial?.payloadJson ?: "{}").optInt("lateFeeRateBasisPoints", 0) / 100).toString()) }
+    var lateFeeCap by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optLong("lateFeeCapMinor", 0L).toString()) }
     var checkNo by remember(initial?.id) { mutableStateOf(initial?.checkNumber.orEmpty()) }
     var bank by remember(initial?.id) { mutableStateOf(initial?.bankName.orEmpty()) }
     var note by remember(initial?.id) { mutableStateOf(initial?.note.orEmpty()) }
@@ -122,6 +127,10 @@ internal fun FinancialRecordWizardSheet(
     val parsedInterestBps = if (interestMode == "none") 0 else (interestPercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
     val parsedDownPayment = downPayment.financeLatinDigits().toLongOrNull() ?: 0L
     val advanceAccount = accounts.firstOrNull { it.id == advanceAccountId }
+    val parsedGraceDays = lateFeeGraceDays.financeLatinDigits().toIntOrNull()
+    val parsedLateFeeFixed = lateFeeFixed.financeLatinDigits().toLongOrNull()
+    val parsedLateFeeRateBps = (lateFeeRatePercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
+    val parsedLateFeeCap = lateFeeCap.financeLatinDigits().toLongOrNull()
     val customAmountTokens = customAmounts.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }
     val customPrincipalParts = customAmountTokens.mapNotNull { it.toLongOrNull() }.filter { it > 0L }
     val customAmountsValid = customAmountTokens.size == parsedCount && customAmountTokens.all { it.toLongOrNull()?.let { value -> value > 0L } == true }
@@ -192,6 +201,10 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && initial == null && amountMode == "each" && installmentTotal == null -> "مبلغ کل برنامه بیش از حد مجاز است."
                 type == FinancialWizardType.INSTALLMENT && initial == null && (parsedDownPayment < 0L || parsedDownPayment >= (installmentTotal ?: 0L)) -> "پیش‌پرداخت باید کمتر از مبلغ کل قرارداد باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && parsedDownPayment > 0L && (advanceAccount == null || advanceAccount.currencyCode != currency) -> "برای پیش‌پرداخت، حسابی با واحد پول یکسان انتخاب کن."
+                type == FinancialWizardType.INSTALLMENT && (parsedGraceDays == null || parsedGraceDays !in 0..3650) -> "مهلت ارفاقی باید بین صفر تا ۳۶۵۰ روز باشد."
+                type == FinancialWizardType.INSTALLMENT && (parsedLateFeeFixed == null || parsedLateFeeFixed < 0L || parsedLateFeeCap == null || parsedLateFeeCap < 0L) -> "مبالغ جریمه دیرکرد معتبر نیستند."
+                type == FinancialWizardType.INSTALLMENT && lateFeeMode == "fixed" && parsedLateFeeFixed <= 0L -> "مبلغ جریمه ثابت باید بیشتر از صفر باشد."
+                type == FinancialWizardType.INSTALLMENT && lateFeeMode == "monthly" && parsedLateFeeRateBps <= 0 -> "درصد جریمه ماهانه باید بیشتر از صفر باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && parsedInterestBps < 0 -> "نرخ سود معتبر نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && interestMode != "none" && parsedInterestBps <= 0 -> "برای محاسبه سود، نرخ مثبت وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.INCREASING && parsedStep <= 0L -> "مبلغ افزایش هر قسط را وارد کن."
@@ -349,6 +362,27 @@ internal fun FinancialRecordWizardSheet(
                                     label = { Text("تاریخ سررسید اقساط به ترتیب") },
                                     supportingText = { Text("تاریخ‌های شمسی را به شکل سال-ماه-روز و با ویرگول جدا کن.") }, minLines = 2)
                             }
+                            Text("جریمه دیرکرد", style = MaterialTheme.typography.labelLarge)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(lateFeeMode == "none", { lateFeeMode = "none"; error = "" }, label = { Text("بدون جریمه") })
+                                FilterChip(lateFeeMode == "fixed", { lateFeeMode = "fixed"; error = "" }, label = { Text("مبلغ ثابت") })
+                                FilterChip(lateFeeMode == "monthly", { lateFeeMode = "monthly"; error = "" }, label = { Text("درصد ماهانه") })
+                            }
+                            OutlinedTextField(lateFeeGraceDays, { lateFeeGraceDays = it.financeLatinDigits().filter(Char::isDigit).take(4); error = "" },
+                                modifier = Modifier.fillMaxWidth(), label = { Text("مهلت ارفاقی (روز)") }, singleLine = true)
+                            if (lateFeeMode == "fixed") {
+                                AmountField(lateFeeFixed, { lateFeeFixed = it; error = "" }, label = "جریمه ثابت هر قسط معوق",
+                                    currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                            } else if (lateFeeMode == "monthly") {
+                                OutlinedTextField(lateFeeRatePercent, { lateFeeRatePercent = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
+                                    modifier = Modifier.fillMaxWidth(), label = { Text("درصد جریمه برای هر ۳۰ روز دیرکرد") }, singleLine = true)
+                            }
+                            if (lateFeeMode != "none") {
+                                AmountField(lateFeeCap, { lateFeeCap = it; error = "" }, label = "سقف جریمه (صفر = بدون سقف)",
+                                    currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                                Text("جریمه بر مبنای مبلغ اولیه قسط و پس از پایان مهلت ارفاقی محاسبه می‌شود؛ هر ۳۰ روز آغازشده یک دوره است.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             if (initial == null) {
                                 Text("روش قسط‌بندی", style = MaterialTheme.typography.labelLarge)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -476,7 +510,12 @@ internal fun FinancialRecordWizardSheet(
                             onCommitmentSave?.invoke(title.trim(), direction, person.trim(), n, currency, due.financeLatinDigits(),
                                 if (parts == 0) 1 else parts, amountMode, frequencyDays, checkNo.trim(), bank.trim(), note.trim(),
                                 installmentPattern, parsedStep, parsedBalloon, customAmounts, customDates, parsedInterestBps, interestMode,
-                                 parsedDownPayment, advanceAccount)
+                                 parsedDownPayment, advanceAccount,
+                                 JSONObject().put("lateFeeMode", lateFeeMode)
+                                     .put("lateFeeGraceDays", parsedGraceDays ?: 0)
+                                     .put("lateFeeFixedMinor", parsedLateFeeFixed ?: 0L)
+                                     .put("lateFeeRateBasisPoints", parsedLateFeeRateBps)
+                                     .put("lateFeeCapMinor", parsedLateFeeCap ?: 0L).toString())
                         }
                     }
                 }, modifier = Modifier.weight(1f)) {
@@ -501,7 +540,7 @@ internal fun CommitmentWizardSheet(
     kind: String,
     accounts: List<AccountEntity>,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String, Long, AccountEntity?) -> Unit
+    onSave: (String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String, Long, AccountEntity?, String) -> Unit
 ) {
     FinancialRecordWizardSheet(
         type = if (kind == "installment") FinancialWizardType.INSTALLMENT else FinancialWizardType.CHECK,
