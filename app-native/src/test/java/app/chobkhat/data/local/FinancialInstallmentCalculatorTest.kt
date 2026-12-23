@@ -47,6 +47,9 @@ class FinancialInstallmentCalculatorTest {
 
     @Test
     fun steppedScheduleUsesAnnualSpecialInstallmentsAndCustomFinalPayment() {
+        val chronologicalDateForPeriod: (String, Int, Int) -> String = { first, index, _ ->
+            "$first+${index.toString().padStart(3, '0')}"
+        }
         val result = FinancialInstallmentCalculator.calculate(
             InstallmentScheduleSpec(
                 principalMinor = 1_500_000_000L,
@@ -58,7 +61,7 @@ class FinancialInstallmentCalculatorTest {
                 steppedFirstAnnualMinor = 60_000_000L,
                 steppedAnnualDecreaseMinor = 8_571_640L,
                 steppedFinalMinor = 23_382_899L
-            ), dateForPeriod
+            ), chronologicalDateForPeriod
         )
         val rows = result.installments
         assertEquals(84, rows.size)
