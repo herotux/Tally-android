@@ -433,7 +433,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 val allocationsForPayment = paymentAllocations.filter { it.paymentId == paymentId }
                 if (header != null && allocationsForPayment.isNotEmpty()) {
                     val affectedIds = allocationsForPayment.map { it.commitmentId }.toSet()
-                    val planRows = commitments.filter { it.id in affectedIds }
+                    val planRows = commitments.filter { it.groupId == item.groupId }.ifEmpty { listOf(item) }
                     editingBatchPayment = Triple(planRows, header, allocationsForPayment)
                     selectedCommitment = null
                 }
@@ -448,6 +448,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 scope.launch {
                     runCatching {
                         db.withTransaction {
+                            require(db.financialCommitmentPaymentAllocations().getForCommitment(item.id).isEmpty()) {
+                                "ابتدا پرداخت چندقسطی مرتبط را حذف کن."
+                            }
                             db.financialCommitmentPayments().getForCommitment(item.id).forEach { payment ->
                                 val signed = if (item.direction == "receive") payment.amountMinor else -payment.amountMinor
                                 db.accounts().adjustBalance(payment.accountId, -signed)
@@ -472,16 +475,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             db.accounts().adjustBalance(saved.accountId, -signed)
                             if (saved.transactionId.isNotBlank()) db.transactions().delete(saved.transactionId)
                             db.financialCommitmentPayments().delete(saved.id)
-                            val remainingPayments = db.financialCommitmentPayments().getForCommitment(item.id)
-                            val paid = remainingPayments.sumOf { it.amountMinor }
-                            val fullyPaid = paid >= current.amountMinor
-                            val latestPayment = remainingPayments.maxWithOrNull(compareBy<FinancialCommitmentPaymentEntity> { it.dateValue }.thenBy { it.createdAt })
-                            db.financialCommitments().upsert(current.copy(
-                                status = if (fullyPaid) "done" else "open",
-                                settledAt = if (fullyPaid) latestPayment?.dateValue.orEmpty() else "",
-                                settlementAccountId = if (fullyPaid) latestPayment?.accountId.orEmpty() else "",
-                                transactionId = if (fullyPaid) latestPayment?.transactionId.orEmpty() else ""
-                            ))
+                            refreshInstallmentSettlement(db, current.id)
                         }
                     }.onFailure { notice = it.message ?: "حذف پرداخت ناموفق بود." }
                 }
@@ -568,15 +562,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             JSONObject().put("commitmentId", current.id).put("commitmentPaymentId", saved.id).put("date", date).put("edited", true).toString()))
                         db.accounts().adjustBalance(account.id, signed)
                         db.financialCommitmentPayments().upsert(saved.copy(amountMinor = amount, accountId = account.id, dateValue = date, note = note, transactionId = txnId))
-                        val allPayments = db.financialCommitmentPayments().getForCommitment(current.id)
-                        val paid = allPayments.sumOf { it.amountMinor }
-                        val fullyPaid = paid >= current.amountMinor
-                        val latestPayment = allPayments.maxWithOrNull(compareBy<FinancialCommitmentPaymentEntity> { it.dateValue }.thenBy { it.createdAt })
-                        db.financialCommitments().upsert(current.copy(
-                            status = if (fullyPaid) "done" else "open",
-                            settledAt = if (fullyPaid) latestPayment?.dateValue.orEmpty() else "",
-                            settlementAccountId = if (fullyPaid) latestPayment?.accountId.orEmpty() else "",
-                            transactionId = if (fullyPaid) latestPayment?.transactionId.orEmpty() else ""))
+                        refreshInstallmentSettlement(db, current.id)
                     }
                 }.onSuccess { editingCommitmentPayment = null }.onFailure { notice = it.message ?: "ویرایش پرداخت ناموفق بود." }
             }
@@ -613,13 +599,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             db.financialCommitmentPayments().upsert(FinancialCommitmentPaymentEntity(
                                 paymentId, current.id, amount, account.id, date, note, txnId
                             ))
-                            val paidAfter = paidBefore + amount
-                            db.financialCommitments().upsert(current.copy(
-                                status = if (paidAfter >= current.amountMinor) "done" else "open",
-                                settlementAccountId = if (paidAfter >= current.amountMinor) account.id else "",
-                                settledAt = if (paidAfter >= current.amountMinor) date else "",
-                                transactionId = txnId
-                            ))
+                            refreshInstallmentSettlement(db, current.id)
                         }
                     }.onSuccess { settleCommitment = null }.onFailure { notice = it.message ?: "ثبت پرداخت ناموفق بود." }
                 }
