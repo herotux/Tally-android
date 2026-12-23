@@ -17,6 +17,7 @@ suspend fun rescheduleInstallmentPlan(
             .filter { it.status == "open" || it.status == "done" }
             .sortedBy { it.part }
         require(currentRows.isNotEmpty()) { "برنامه اقساط پیدا نشد." }
+        require(newTotalCount != currentRows.size) { "تعداد جدید با تعداد فعلی یکسان است." }
         val completedRows = currentRows.filter { it.status == "done" }
         val openRows = currentRows.filter { it.status == "open" }
         val paidById = openRows.associate { row ->
