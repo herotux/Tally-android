@@ -190,6 +190,13 @@ object DatabaseProvider {
             """.trimIndent())
             db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitment_payments_commitmentId ON financial_commitment_payments(commitmentId)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_commitment_payments_dateValue ON financial_commitment_payments(dateValue)")
+            db.execSQL("""
+                INSERT INTO financial_commitment_payments
+                    (id, commitmentId, amountMinor, accountId, dateValue, note, transactionId, createdAt)
+                SELECT 'legacy-' || id, id, amountMinor, settlementAccountId, settledAt, '', transactionId, createdAt
+                FROM financial_commitments
+                WHERE status = 'done' AND transactionId <> '' AND settlementAccountId <> '' AND settledAt <> ''
+            """.trimIndent())
         }
     }
 
