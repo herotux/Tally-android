@@ -471,6 +471,76 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             })
     }
 
+    batchPaymentPlan?.let { planRows ->
+        BatchInstallmentPaymentDialog(
+            rows = planRows,
+            accounts = accounts,
+            payments = commitmentPayments,
+            allocations = paymentAllocations,
+            onDismiss = { batchPaymentPlan = null }
+        ) { account, amount, date, note, policy ->
+            scope.launch {
+                runCatching {
+                    db.withTransaction {
+                        val currentRows = planRows.mapNotNull { db.financialCommitments().get(it.id) }
+                        require(currentRows.isNotEmpty())
+                        require(currentRows.map { it.direction }.distinct().size == 1) { "جهت اقساط این برنامه یکسان نیست." }
+                        require(currentRows.map { it.currencyCode }.distinct().size == 1)
+                        val current = currentRows.first()
+                        require(account.currencyCode == current.currencyCode)
+                        require(amount > 0L && financeDateMillis(date) != null)
+                        val targets = currentRows.map { row ->
+                            val individualPaid = db.financialCommitmentPayments().getForCommitment(row.id).sumOf { it.amountMinor }
+                            val allocatedPaid = db.financialCommitmentPaymentAllocations().getForCommitment(row.id).sumOf { it.amountMinor }
+                            InstallmentPaymentTarget(
+                                commitmentId = row.id,
+                                part = row.part,
+                                dueDate = row.dueDate,
+                                remainingMinor = (row.amountMinor - individualPaid - allocatedPaid).coerceAtLeast(0L)
+                            )
+                        }
+                        val allocationResult = allocateInstallmentPayment(amount, targets, policy)
+                        require(allocationResult.unallocatedMinor == 0L) { "مبلغ پرداخت از مجموع مانده اقساط بیشتر است." }
+                        val paymentId = UUID.randomUUID().toString()
+                        val transactionId = UUID.randomUUID().toString()
+                        val signed = if (current.direction == "receive") amount else -amount
+                        db.transactions().upsert(TransactionEntity(
+                            transactionId, account.id,
+                            if (current.direction == "receive") "دریافت چند قسط: ${current.title}" else "پرداخت چند قسط: ${current.title}",
+                            signed, financeDateMillis(date) ?: error("تاریخ پرداخت معتبر نیست."),
+                            if (signed > 0L) "income" else "expense",
+                            JSONObject().put("installmentBatchPaymentId", paymentId).put("date", date).toString()
+                        ))
+                        db.accounts().adjustBalance(account.id, signed)
+                        db.financialCommitmentBatchPayments().upsert(FinancialCommitmentBatchPaymentEntity(
+                            paymentId, amount, account.id, date, note, transactionId
+                        ))
+                        db.financialCommitmentPaymentAllocations().upsertAll(
+                            allocationResult.allocations.map { allocation ->
+                                FinancialCommitmentPaymentAllocationEntity(
+                                    UUID.randomUUID().toString(), paymentId, allocation.commitmentId, allocation.amountMinor
+                                )
+                            }
+                        )
+                        allocationResult.allocations.forEach { allocation ->
+                            val row = currentRows.first { it.id == allocation.commitmentId }
+                            val individualPaid = db.financialCommitmentPayments().getForCommitment(row.id).sumOf { it.amountMinor }
+                            val allAllocated = db.financialCommitmentPaymentAllocations().getForCommitment(row.id).sumOf { it.amountMinor }
+                            val fullyPaid = individualPaid + allAllocated >= row.amountMinor
+                            db.financialCommitments().upsert(row.copy(
+                                status = if (fullyPaid) "done" else "open",
+                                settledAt = if (fullyPaid) date else "",
+                                settlementAccountId = if (fullyPaid) account.id else "",
+                                transactionId = if (fullyPaid) transactionId else ""
+                            ))
+                        }
+                    }
+                }.onSuccess { batchPaymentPlan = null }
+                    .onFailure { notice = it.message ?: "ثبت پرداخت چندقسطی ناموفق بود." }
+            }
+        }
+    }
+
     editingCommitmentPayment?.let { (item, payment) ->
         val paidExcludingEdited = commitmentPayments.filter { it.commitmentId == item.id && it.id != payment.id }.sumOf { it.amountMinor } +
             paymentAllocations.filter { it.commitmentId == item.id }.sumOf { it.amountMinor }
