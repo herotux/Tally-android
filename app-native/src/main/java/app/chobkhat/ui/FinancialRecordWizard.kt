@@ -373,7 +373,7 @@ internal fun FinancialRecordWizardSheet(
                                 if (installmentPattern == "custom") {
                                     OutlinedTextField(customAmounts, { customAmounts = it; error = "" }, modifier = Modifier.fillMaxWidth(),
                                         label = { Text("مبالغ اقساط به ترتیب، جداشده با ویرگول") },
-                                        supportingText = { Text("جمع مبالغ باید برابر مبلغ کل باشد.") }, minLines = 2)
+                                        supportingText = { Text("جمع مبالغ باید برابر مبلغ قرارداد پس از کسر پیش‌پرداخت باشد.") }, minLines = 2)
                                     OutlinedTextField(customDates, { customDates = it; error = "" }, modifier = Modifier.fillMaxWidth(),
                                         label = { Text("تاریخ سررسید هر قسط به ترتیب") },
                                         supportingText = { Text("تاریخ‌های شمسی را به شکل سال-ماه-روز و با ویرگول جدا کن.") }, minLines = 2)
@@ -392,7 +392,7 @@ internal fun FinancialRecordWizardSheet(
                             generatedSchedule?.let { schedule ->
                                 if (schedule.downPaymentMinor > 0L) Text("پیش‌پرداخت: ${formatAmount(schedule.downPaymentMinor)} · اصل باقی‌مانده: ${formatAmount(schedule.financedPrincipalMinor)}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("مبلغ کل اقساط: ${formatAmount(schedule.installments.sumOf { it.totalMinor })} · سود: ${formatAmount(schedule.totalInterestMinor)}",
+                                Text("کل پرداخت با پیش‌پرداخت: ${formatAmount(schedule.totalPayableMinor)} · سود: ${formatAmount(schedule.totalInterestMinor)}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 Text("نمونه مبلغ قسط اول: ${formatAmount(schedule.installments.firstOrNull()?.totalMinor ?: 0L)}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
