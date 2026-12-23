@@ -274,22 +274,32 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         (normalizedPersonQuery.isBlank() || row.person.contains(normalizedPersonQuery, true) ||
                             row.title.contains(normalizedPersonQuery, true))
                 }
-                val reportInterest = reportRows.sumOf { JSONObject(it.payloadJson).optLong("interestMinor", 0L).coerceAtLeast(0L) }
+                val reportGroupIds = reportRows.map { it.groupId }.filter { it.isNotBlank() }.toSet()
+                val reportAdvances = planAdvances.filter { it.groupId in reportGroupIds }
+                val reportTotal = currencyTotals(
+                    reportRows.map { it.currencyCode to it.amountMinor } +
+                        reportAdvances.map { advance -> reportRows.firstOrNull { it.groupId == advance.groupId }?.currencyCode.orEmpty() to advance.amountMinor }
+                )
+                val reportPaid = currencyTotals(
+                    reportRows.map { it.currencyCode to paidForCommitment(it.id) } +
+                        reportAdvances.map { advance -> reportRows.firstOrNull { it.groupId == advance.groupId }?.currencyCode.orEmpty() to advance.amountMinor }
+                )
+                val reportRemaining = currencyTotals(reportRows.map { it.currencyCode to
+                    (totalDueForCommitment(it) - paidForCommitment(it.id)).coerceAtLeast(0L) })
+                val reportLate = currencyTotals(reportRows.map { it.currencyCode to lateFeeForCommitment(it) })
+                val reportInterest = currencyTotals(reportRows.map {
+                    it.currencyCode to JSONObject(it.payloadJson).optLong("interestMinor", 0L).coerceAtLeast(0L)
+                })
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FinanceSummary("کل برنامه‌ها", currencyTotals(reportRows.map { it.currencyCode to it.amountMinor }),
-                            Modifier.weight(1f), MaterialTheme.colorScheme.onSurface)
-                        FinanceSummary("پرداخت‌شده", currencyTotals(reportRows.map { it.currencyCode to paidForCommitment(it.id) }),
-                            Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+                        FinanceSummary("کل قراردادها", reportTotal, Modifier.weight(1f), MaterialTheme.colorScheme.onSurface)
+                        FinanceSummary("پرداخت‌شده", reportPaid, Modifier.weight(1f), MaterialTheme.colorScheme.primary)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FinanceSummary("مانده با جریمه", currencyTotals(reportRows.map { it.currencyCode to
-                            (totalDueForCommitment(it) - paidForCommitment(it.id)).coerceAtLeast(0L) }),
-                            Modifier.weight(1f), MaterialTheme.colorScheme.error)
-                        FinanceSummary("جریمه دیرکرد", currencyTotals(reportRows.map { it.currencyCode to lateFeeForCommitment(it) }),
-                            Modifier.weight(1f), MaterialTheme.colorScheme.error)
+                        FinanceSummary("مانده با جریمه", reportRemaining, Modifier.weight(1f), MaterialTheme.colorScheme.error)
+                        FinanceSummary("جریمه دیرکرد", reportLate, Modifier.weight(1f), MaterialTheme.colorScheme.error)
                     }
-                    Text("سود ثبت‌شده در برنامه‌ها: " + formatAmount(reportInterest),
+                    Text("سود ثبت‌شده در برنامه‌ها: $reportInterest",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
