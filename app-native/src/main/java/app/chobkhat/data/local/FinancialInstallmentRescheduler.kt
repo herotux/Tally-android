@@ -85,8 +85,12 @@ suspend fun rescheduleInstallmentPlan(
         )
         val advanceMinor = db.financialCommitmentPlanAdvances().get(planGroupId)?.amountMinor
             ?: JSONObject(template.payloadJson).optLong("downPaymentMinor", 0L)
-        val originalContractAmount = JSONObject(template.payloadJson).optLong(
+        val templatePayload = JSONObject(template.payloadJson)
+        val originalContractAmount = templatePayload.optLong(
             "contractAmount", Math.addExact(scheduledPayable, advanceMinor)
+        )
+        val originalFinancedPrincipal = templatePayload.optLong(
+            "financedPrincipalMinor", (originalContractAmount - advanceMinor).coerceAtLeast(0L)
         )
         val newTotalPayable = Math.addExact(scheduledPayable, advanceMinor)
 
@@ -106,7 +110,7 @@ suspend fun rescheduleInstallmentPlan(
                 .put("contractAmount", originalContractAmount)
                 .put("totalPayable", newTotalPayable)
                 .put("downPaymentMinor", advanceMinor)
-                .put("financedPrincipalMinor", scheduledPayable)
+                .put("financedPrincipalMinor", originalFinancedPrincipal)
                 .put("frequencyDays", intervalDays)
                 .put("due", newDue)
             if (existing != null) {
