@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -485,9 +486,9 @@ internal fun FinancialRecordWizardSheet(
                                 }
                                 if (installmentPattern == "stepped") {
                                     val steppedCurrency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency
-                                    WizardChoiceGrid(
-                                        label = "روش محاسبه اقساط پلکانی",
-                                        options = listOf("annualFee" to "کارمزد دوره‌ای خودکار", "manual" to "ورود دستی مبالغ"),
+                                    CompactChoiceRow(
+                                        label = "روش محاسبه",
+                                        options = listOf("annualFee" to "خودکار", "manual" to "دستی"),
                                         selected = steppedCalculationMode,
                                         onSelected = { steppedCalculationMode = it; error = "" }
                                     )
@@ -655,6 +656,45 @@ internal fun FinancialRecordWizardSheet(
     }
 }
 
+
+@Composable
+private fun CompactChoiceRow(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelected: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                options.forEach { (value, title) ->
+                    val isSelected = selected == value
+                    Surface(
+                        modifier = Modifier.weight(1f).height(36.dp).clickable { onSelected(value) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun WizardChoiceGrid(
