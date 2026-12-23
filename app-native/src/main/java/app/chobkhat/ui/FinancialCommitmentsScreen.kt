@@ -50,6 +50,7 @@ import java.util.Date
 import java.util.UUID
 import kotlin.math.abs
 
+import app.chobkhat.core.date.financeAdjustInstallmentDueDate
 import app.chobkhat.core.date.financeDateLabel
 import app.chobkhat.core.date.financeDateMillis
 import app.chobkhat.core.date.financeIsOverdue
@@ -418,6 +419,12 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                 "برای تغییر مبلغ این نوع برنامه، بازقسط‌بندی جداگانه لازم است."
                             }
                             val intervalDays = frequencyDays.coerceAtLeast(0)
+                            val skipFridays = lateFeeSettings.optBoolean("skipFridays", false)
+                            val holidayDates = lateFeeSettings.optString("holidayDates", "")
+                                .split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() }.toSet()
+                            val adjustDueDate: (String) -> String = { raw ->
+                                financeAdjustInstallmentDueDate(raw, skipFridays, holidayDates)
+                            }
                             val openRows = commitments.filter { it.groupId == old.groupId && it.status == "open" }
                             require(openRows.isNotEmpty()) { "قسط بازی برای ویرایش وجود ندارد." }
                             require(currency == old.currencyCode || openRows.none { row ->
@@ -438,8 +445,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                 require(updatedAmount >= paidForRow) { "مبلغ هر قسط نمی‌تواند از پرداخت‌های ثبت‌شده کمتر باشد." }
                                 val offset = row.part - old.part
                                 val shiftedDue = if (schedulePattern == "custom") {
-                                    customDueDates.getOrNull(row.part - 1) ?: row.dueDate
-                                } else financeInstallmentDate(due, offset, intervalDays)
+                                    adjustDueDate(customDueDates.getOrNull(row.part - 1) ?: row.dueDate)
+                                } else adjustDueDate(financeInstallmentDate(due, offset, intervalDays))
                                 val payload = JSONObject(row.payloadJson)
                                     .put("title", title).put("direction", direction).put("person", person)
                                     .put("amount", updatedAmount).put("currency", currency).put("due", shiftedDue)
@@ -449,6 +456,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("lateFeeFixedMinor", lateFeeSettings.optLong("lateFeeFixedMinor", 0L))
                                     .put("lateFeeRateBasisPoints", lateFeeSettings.optInt("lateFeeRateBasisPoints", 0))
                                     .put("lateFeeCapMinor", lateFeeSettings.optLong("lateFeeCapMinor", 0L))
+                                    .put("skipFridays", skipFridays)
+                                    .put("holidayDates", lateFeeSettings.optString("holidayDates", ""))
                                 if (schedulePattern == "custom") payload.put("customDates", customDueDates.joinToString(","))
                                 if (canChangeAmount) {
                                     payload.put("principalMinor", updatedAmount).put("interestMinor", 0L)
@@ -509,7 +518,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                         .mapNotNull { it.trim().financeLatinDigits().toLongOrNull() }.filter { it > 0L },
                                     customDueDates = customDates.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() },
                                     interestRateBasisPoints = interestRateBps,
-                                    interestMode = selectedInterest
+                                    interestMode = selectedInterest,
+                                    skipFridays = lateFeeSettings.optBoolean("skipFridays", false),
+                                    holidayDates = lateFeeSettings.optString("holidayDates", "")
+                                        .split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() }.toSet()
                                 ),
                                 ::financeInstallmentDate
                             )
@@ -535,6 +547,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("lateFeeFixedMinor", lateFeeSettings.optLong("lateFeeFixedMinor", 0L))
                                     .put("lateFeeRateBasisPoints", lateFeeSettings.optInt("lateFeeRateBasisPoints", 0))
                                     .put("lateFeeCapMinor", lateFeeSettings.optLong("lateFeeCapMinor", 0L))
+                                    .put("skipFridays", lateFeeSettings.optBoolean("skipFridays", false))
+                                    .put("holidayDates", lateFeeSettings.optString("holidayDates", ""))
                                     .put("schedulePattern", pattern).put("interestRateBasisPoints", interestRateBps)
                                     .put("interestMode", interestMode).put("customDates", customDates)
                                     .put("amountMode", amountMode).put("frequencyDays", frequencyDays)
@@ -651,7 +665,15 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         ) { newCount, firstDueDate ->
             scope.launch {
                 runCatching {
-                    rescheduleInstallmentPlan(db, planRows, newCount, ::financeInstallmentDate, firstDueDate)
+                    val savedSchedule = JSONObject(planRows.firstOrNull()?.payloadJson ?: "{}")
+                    val skipFridays = savedSchedule.optBoolean("skipFridays", false)
+                    val holidays = savedSchedule.optString("holidayDates", "")
+                        .split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() }.toSet()
+                    rescheduleInstallmentPlan(
+                        db, planRows, newCount,
+                        { first, index, interval -> financeAdjustInstallmentDueDate(financeInstallmentDate(first, index, interval), skipFridays, holidays) },
+                        firstDueDate
+                    )
                 }.onSuccess { reschedulePlan = null }
                     .onFailure { notice = it.message ?: "تغییر تعداد اقساط ناموفق بود." }
             }
