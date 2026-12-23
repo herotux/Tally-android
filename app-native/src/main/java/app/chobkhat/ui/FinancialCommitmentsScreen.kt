@@ -299,7 +299,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         FinanceSummary("مانده با جریمه", reportRemaining, Modifier.weight(1f), MaterialTheme.colorScheme.error)
                         FinanceSummary("جریمه دیرکرد", reportLate, Modifier.weight(1f), MaterialTheme.colorScheme.error)
                     }
-                    Text("سود ثبت‌شده در برنامه‌ها: $reportInterest",
+                    Text("سود و مبالغ افزوده ثبت‌شده در برنامه‌ها: $reportInterest",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -1413,7 +1413,10 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
                 val principalPart = schedulePayload.optLong("principalMinor", item.amountMinor)
                 val interestPart = schedulePayload.optLong("interestMinor", 0L)
                 FinanceDetailLine("اصل قسط", formatAmount(principalPart))
-                if (interestPart > 0L) FinanceDetailLine("سود قسط", formatAmount(interestPart))
+                if (interestPart > 0L) FinanceDetailLine(
+                    if (schedulePattern == "stepped") "مبلغ افزوده قسط" else "سود قسط",
+                    formatAmount(interestPart)
+                )
                 FinanceDetailLine("پرداخت‌شده", formatAmount(paidMinor))
                 if (lateFeeMinor > 0L) FinanceDetailLine("جریمه دیرکرد", formatAmount(lateFeeMinor))
                 FinanceDetailLine("مانده قسط با جریمه", formatAmount((item.amountMinor + lateFeeMinor - paidMinor).coerceAtLeast(0L)))
