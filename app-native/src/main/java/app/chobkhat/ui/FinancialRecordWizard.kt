@@ -41,6 +41,7 @@ import app.chobkhat.core.format.formatAmount
 import app.chobkhat.core.date.financeLatinDigits
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.ChobKhatDatabase
+import org.json.JSONObject
 
 internal enum class FinancialWizardType { INSTALLMENT, CHECK, LEND, BORROW }
 
@@ -81,8 +82,8 @@ internal fun FinancialRecordWizardSheet(
     }
     var recordDate by remember(initial?.id) { mutableStateOf(app.chobkhat.core.date.financeTodayDate()) }
     var count by remember(initial?.id) { mutableStateOf((initial?.parts?.takeIf { it > 0 } ?: 12).toString()) }
-    var amountMode by remember(initial?.id) { mutableStateOf("total") }
-    var frequencyDays by remember(initial?.id) { mutableIntStateOf(0) }
+    var amountMode by remember(initial?.id) { mutableStateOf(if (initial != null && type == FinancialWizardType.INSTALLMENT) "each" else "total") }
+    var frequencyDays by remember(initial?.id) { mutableIntStateOf(runCatching { JSONObject(initial?.payloadJson ?: "{}").optInt("frequencyDays", 0) }.getOrDefault(0)) }
     var checkNo by remember(initial?.id) { mutableStateOf(initial?.checkNumber.orEmpty()) }
     var bank by remember(initial?.id) { mutableStateOf(initial?.bankName.orEmpty()) }
     var note by remember(initial?.id) { mutableStateOf(initial?.note.orEmpty()) }
@@ -185,7 +186,7 @@ internal fun FinancialRecordWizardSheet(
                         }
                     }
                     1 -> {
-                        AmountField(value = amount, onValueChange = { amount = it; error = "" }, label = "مبلغ",
+                        AmountField(value = amount, onValueChange = { amount = it; error = "" }, label = if (type == FinancialWizardType.INSTALLMENT && initial != null) "مبلغ هر قسط" else "مبلغ",
                             currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
                         if (!isLoan) {
                             OutlinedTextField(currency, { currency = it.uppercase().take(8); error = "" },
@@ -221,14 +222,21 @@ internal fun FinancialRecordWizardSheet(
                                 AmountField(value = extraAmount, onValueChange = { extraAmount = it }, label = "مبلغ اضافه / توافقی", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
                             }
                         }
-                        if (type == FinancialWizardType.INSTALLMENT && initial == null) {
-                            Text("مبلغ واردشده مربوط به چیست؟", style = MaterialTheme.typography.labelLarge)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = amountMode == "total", onClick = { amountMode = "total" }, label = { Text("کل قرارداد") })
-                                FilterChip(selected = amountMode == "each", onClick = { amountMode = "each" }, label = { Text("هر قسط") })
+                        if (type == FinancialWizardType.INSTALLMENT) {
+                            if (initial == null) {
+                                Text("مبلغ واردشده مربوط به چیست؟", style = MaterialTheme.typography.labelLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = amountMode == "total", onClick = { amountMode = "total" }, label = { Text("کل قرارداد") })
+                                    FilterChip(selected = amountMode == "each", onClick = { amountMode = "each" }, label = { Text("هر قسط") })
+                                }
+                                OutlinedTextField(count, { count = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
+                                    modifier = Modifier.fillMaxWidth(), label = { Text("تعداد اقساط") }, singleLine = true)
+                            } else {
+                                OutlinedTextField(count, {}, modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("تعداد کل اقساط") }, singleLine = true, readOnly = true)
+                                Text("تغییرات مبلغ و فاصله زمانی روی اقساط باز اعمال می‌شود؛ اقساط تسویه‌شده دست‌نخورده می‌مانند.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            OutlinedTextField(count, { count = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
-                                modifier = Modifier.fillMaxWidth(), label = { Text("تعداد اقساط") }, singleLine = true)
                             Text("فاصله پرداخت", style = MaterialTheme.typography.labelLarge)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FilterChip(selected = frequencyDays == 7, onClick = { frequencyDays = 7 }, label = { Text("هفتگی") })
