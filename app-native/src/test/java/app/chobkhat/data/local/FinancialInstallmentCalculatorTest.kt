@@ -32,6 +32,20 @@ class FinancialInstallmentCalculatorTest {
     }
 
     @Test
+    fun steppedSchedulesRemainMonotonicWhenRemainderExists() {
+        val increasing = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(600L, 4, "D", 30, InstallmentPattern.INCREASING, stepMinor = 1L), dateForPeriod
+        )
+        val decreasing = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(600L, 4, "D", 30, InstallmentPattern.DECREASING, stepMinor = 1L), dateForPeriod
+        )
+        assertEquals(600L, increasing.installments.sumOf { it.principalMinor })
+        assertEquals(600L, decreasing.installments.sumOf { it.principalMinor })
+        assertEquals(true, increasing.installments.zipWithNext().all { (a, b) -> b.principalMinor >= a.principalMinor })
+        assertEquals(true, decreasing.installments.zipWithNext().all { (a, b) -> b.principalMinor <= a.principalMinor })
+    }
+
+    @Test
     fun downPaymentIsRemovedBeforeInstallmentsAreCalculated() {
         val result = FinancialInstallmentCalculator.calculate(
             InstallmentScheduleSpec(1_000L, 3, "D", 30, downPaymentMinor = 250L), dateForPeriod
