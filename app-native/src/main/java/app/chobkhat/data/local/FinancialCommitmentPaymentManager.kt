@@ -53,11 +53,14 @@ suspend fun saveBatchInstallmentPayment(
         val targets = currentRows.map { row ->
             val individualPaid = db.financialCommitmentPayments().getForCommitment(row.id).sumOf { it.amountMinor }
             val allocatedPaid = db.financialCommitmentPaymentAllocations().getForCommitment(row.id).sumOf { it.amountMinor }
+            val wasInEditedPayment = oldAllocations.any { it.commitmentId == row.id }
+            val eligibleTotal = if (row.status == "done" && !wasInEditedPayment) 0L
+                else installmentTotalDueMinor(row, financeTodayDate(), includeSettled = true)
             InstallmentPaymentTarget(
                 commitmentId = row.id,
                 part = row.part,
                 dueDate = row.dueDate,
-                remainingMinor = (installmentTotalDueMinor(row, financeTodayDate(), includeSettled = true) - individualPaid - allocatedPaid).coerceAtLeast(0L)
+                remainingMinor = (eligibleTotal - individualPaid - allocatedPaid).coerceAtLeast(0L)
             )
         }
         val allocationResult = if (manualAllocations != null) {
