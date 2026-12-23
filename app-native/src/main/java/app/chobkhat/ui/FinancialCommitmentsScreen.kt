@@ -1370,7 +1370,7 @@ private fun BatchInstallmentPaymentDialog(
     initialPayment: FinancialCommitmentBatchPaymentEntity? = null,
     initialAllocations: List<FinancialCommitmentPaymentAllocationEntity> = emptyList(),
     onDismiss: () -> Unit,
-    onConfirm: (AccountEntity, Long, String, String, InstallmentPaymentAllocationPolicy, List<InstallmentPaymentAllocation>?) -> Unit
+    onConfirm: (AccountEntity, Long, String, String, InstallmentPaymentAllocationPolicy, List<InstallmentPaymentAllocation>?, Boolean) -> Unit
 ) {
     val currency = rows.firstOrNull()?.currencyCode ?: "IRR"
     val matchingAccounts = accounts.filter { it.currencyCode == currency }
@@ -1389,6 +1389,7 @@ private fun BatchInstallmentPaymentDialog(
     var note by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment?.note.orEmpty()) }
     var policy by remember(rows.firstOrNull()?.groupId) { mutableStateOf(InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST) }
     var manualMode by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment != null) }
+    var allowCredit by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(false) }
     var manualAmounts by remember(rows.firstOrNull()?.groupId, initialPayment?.id) {
         mutableStateOf(rows.sortedBy { it.part }.joinToString(",") { row ->
             initialAllocations.firstOrNull { it.commitmentId == row.id }?.amountMinor?.toString() ?: "0"
@@ -1407,7 +1408,8 @@ private fun BatchInstallmentPaymentDialog(
         runCatching {
             if (manualMode) {
                 InstallmentPaymentAllocationResult(
-                    validateManualInstallmentAllocations(amountValue, targets, manualAllocationRows.orEmpty()), 0L
+                    validateManualInstallmentAllocations(amountValue, targets, manualAllocationRows.orEmpty(), allowUnallocated = allowCredit)
+                        .let { valid -> InstallmentPaymentAllocationResult(valid, amountValue - valid.sumOf { it.amountMinor }) }
                 )
             } else allocateInstallmentPayment(amountValue, targets, policy)
         }.getOrNull()
@@ -1454,7 +1456,11 @@ private fun BatchInstallmentPaymentDialog(
                         val row = rows.firstOrNull { it.id == allocation.commitmentId }
                         if (row != null) Text("قسط ${row.part}: ${formatAmount(allocation.amountMinor)}", style = MaterialTheme.typography.bodySmall)
                     }
-                    if (preview.unallocatedMinor > 0L) Text("مبلغ تخصیص‌نیافته: ${formatAmount(preview.unallocatedMinor)}", color = MaterialTheme.colorScheme.error)
+                    if (preview.unallocatedMinor > 0L) Text("اعتبار باقی‌مانده: ${formatAmount(preview.unallocatedMinor)}", color = MaterialTheme.colorScheme.primary)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = allowCredit, onCheckedChange = { allowCredit = it; error = "" })
+                    Text("نگهداری مبلغ مازاد به‌عنوان اعتبار برای اقساط آینده")
                 }
                 OutlinedTextField(date, { date = it.take(10); error = "" }, modifier = Modifier.fillMaxWidth(),
                     label = { Text("تاریخ پرداخت (شمسی)") }, singleLine = true)
@@ -1479,12 +1485,12 @@ private fun BatchInstallmentPaymentDialog(
                 val account = matchingAccounts.firstOrNull { it.id == accountId }
                 when {
                     parsed == null || parsed <= 0L -> error = "مبلغ پرداخت معتبر نیست."
-                    parsed > totalRemaining -> error = "مبلغ پرداخت از مجموع مانده اقساط بیشتر است."
+                    parsed > totalRemaining && !allowCredit -> error = "مبلغ پرداخت از مجموع مانده اقساط بیشتر است."
                     financeDateMillis(date) == null -> error = "تاریخ پرداخت معتبر نیست."
                     account == null -> error = "حساب را انتخاب کن."
-                    preview == null || preview.unallocatedMinor != 0L -> error = "تخصیص مبلغ به اقساط کامل نیست."
+                    preview == null || (preview.unallocatedMinor > 0L && !allowCredit) -> error = "تخصیص مبلغ به اقساط کامل نیست."
                     else -> onConfirm(account, parsed, date.financeLatinDigits(), note.trim(), policy,
-                        if (manualMode) manualAllocationRows else null)
+                        if (manualMode) manualAllocationRows else null, allowCredit)
                 }
             }) { Text(if (initialPayment == null) "ثبت پرداخت" else "ذخیره تغییرات") }
         },
