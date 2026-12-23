@@ -888,13 +888,18 @@ private fun FinanceEmpty(label: String) {
 private fun InstallmentPlanCard(
     rows: List<FinancialCommitmentEntity>,
     payments: List<FinancialCommitmentPaymentEntity>,
+    allocations: List<FinancialCommitmentPaymentAllocationEntity>,
     onClick: () -> Unit
 ) {
     val first = rows.first()
     val open = rows.filter { it.status == "open" }
     val paid = rows.filter { it.status == "done" }
-    val paidByInstallment = payments.filter { payment -> rows.any { it.id == payment.commitmentId } }
-        .groupBy { it.commitmentId }.mapValues { (_, entries) -> entries.sumOf { it.amountMinor } }
+    val paidByInstallment = rows.associate { row ->
+        row.id to (
+            payments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor } +
+                allocations.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
+            )
+    }
     val remaining = rows.sumOf { (it.amountMinor - (paidByInstallment[it.id] ?: if (it.status == "done") it.amountMinor else 0L)).coerceAtLeast(0L) }
     val total = rows.sumOf { it.amountMinor }
     val paidAmount = (total - remaining).coerceAtLeast(0L)
