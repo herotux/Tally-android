@@ -77,15 +77,23 @@ class FinancialInstallmentCalculatorTest {
     }
 
     @Test
-    fun steppedScheduleSupportsAnnualDecreasingSpecialInstallmentsEveryTwelvePayments() {
+    fun mellatLoanUsesRealTwelveInstallmentSteppedDecreaseForAll120Payments() {
+        // Bank values are entered in rial: 4,800,000 toman = 48,000,000 rial.
         val regular = 10_909_000L
         val firstSpecial = 48_000_000L
-        val annualDecrease = 2_000_000L
+        val specialDecrease = 4_800_000L
         val count = 120
         val specialAmounts = (0 until count step 12).map { period ->
-            firstSpecial - annualDecrease * (period / 12)
+            firstSpecial - specialDecrease * (period / 12)
         }
+        assertEquals(
+            listOf(48_000_000L, 43_200_000L, 38_400_000L, 33_600_000L, 28_800_000L,
+                24_000_000L, 19_200_000L, 14_400_000L, 9_600_000L, 4_800_000L),
+            specialAmounts
+        )
         val total = specialAmounts.sum() + regular * (count - specialAmounts.size)
+        assertEquals(1_463_990_000L, total)
+
         val chronologicalDateForPeriod: (String, Int, Int) -> String = { firstDate, index, _ ->
             "${firstDate}+${index.toString().padStart(3, '0')}"
         }
@@ -98,20 +106,42 @@ class FinancialInstallmentCalculatorTest {
                 pattern = InstallmentPattern.STEPPED,
                 steppedRegularMinor = regular,
                 steppedFirstAnnualMinor = firstSpecial,
-                steppedAnnualDecreaseMinor = annualDecrease,
+                steppedAnnualDecreaseMinor = specialDecrease,
                 steppedInterval = 12
             ), chronologicalDateForPeriod
         )
+
         val rows = result.installments
         assertEquals(count, rows.size)
-        assertEquals(firstSpecial, rows[0].totalMinor)
+        assertEquals(specialAmounts, (0 until count step 12).map { rows[it].totalMinor })
         assertEquals(regular, rows[1].totalMinor)
-        assertEquals(firstSpecial - annualDecrease, rows[12].totalMinor)
-        assertEquals(firstSpecial - annualDecrease * 2, rows[24].totalMinor)
-        assertEquals(firstSpecial - annualDecrease * 9, rows[108].totalMinor)
+        assertEquals(regular, rows[11].totalMinor)
         assertEquals(regular, rows[118].totalMinor)
+        assertEquals(regular, rows[119].totalMinor)
+        assertEquals(total, rows.sumOf { it.totalMinor })
         assertEquals(total, result.totalPayableMinor)
         assertEquals(0L, result.totalInterestMinor)
+        assertEquals(total, rows.sumOf { it.principalMinor })
+        assertEquals(true, rows.zipWithNext().all { (a, b) -> b.dueDate > a.dueDate })
+    }
+
+    @Test
+    fun steppedScheduleRejectsSpecialInstallmentThatWouldReachZero() {
+        assertThrows(IllegalArgumentException::class.java) {
+            FinancialInstallmentCalculator.calculate(
+                InstallmentScheduleSpec(
+                    principalMinor = 10_000L,
+                    installmentCount = 25,
+                    firstDueDate = "D",
+                    intervalDays = 30,
+                    pattern = InstallmentPattern.STEPPED,
+                    steppedRegularMinor = 500L,
+                    steppedFirstAnnualMinor = 1_000L,
+                    steppedAnnualDecreaseMinor = 500L,
+                    steppedInterval = 12
+                ), dateForPeriod
+            )
+        }
     }
     @Test
     fun downPaymentIsRemovedBeforeInstallmentsAreCalculated() {
