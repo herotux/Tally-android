@@ -403,6 +403,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             db.financialCommitments().upsert(current.copy(
                                 status = if (paid >= current.amountMinor) "done" else "open",
                                 settledAt = if (paid >= current.amountMinor) current.settledAt else "",
+                                settlementAccountId = if (paid >= current.amountMinor) current.settlementAccountId else "",
                                 transactionId = remainingPayments.lastOrNull()?.transactionId.orEmpty()
                             ))
                         }
