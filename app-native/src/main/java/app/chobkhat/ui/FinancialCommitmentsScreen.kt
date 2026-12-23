@@ -1307,7 +1307,7 @@ private fun BatchInstallmentPaymentDialog(
     var error by remember { mutableStateOf("") }
     val parsedAmount = amount.financeLatinDigits().toLongOrNull()
     val manualValues = manualAmounts.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits().toLongOrNull() }
-    val manualAllocationRows = if (manualValues.size == rows.size && manualValues.all { it != null }) {
+    val manualAllocationRows = if (manualValues.size == rows.size && manualValues.all { it != null && it >= 0L }) {
         rows.sortedBy { it.part }.zip(manualValues.map { it ?: 0L })
             .filter { (_, value) -> value > 0L }
             .map { (row, value) -> InstallmentPaymentAllocation(row.id, value) }
@@ -1336,8 +1336,8 @@ private fun BatchInstallmentPaymentDialog(
                 Text("روش تخصیص", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     FilterChip(
-                        selected = policy == InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST,
-                        onClick = { policy = InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST },
+                        selected = policy == InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST && !manualMode,
+                        onClick = { manualMode = false; policy = InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST },
                         label = { Text("قدیمی‌ترین سررسید") }
                     )
                     FilterChip(
