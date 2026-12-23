@@ -1187,9 +1187,10 @@ private fun InstallmentPlanCard(
             allocations.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
         row.id to if (row.status == "done") maxOf(recorded, row.amountMinor) else recorded
     }
+    val advanceAmount = advances.firstOrNull { it.groupId == first.groupId }?.amountMinor ?: 0L
     val remaining = rows.sumOf { (it.amountMinor + (lateFees[it.id] ?: 0L) -
         (paidByInstallment[it.id] ?: if (it.status == "done") it.amountMinor else 0L)).coerceAtLeast(0L) }
-    val total = rows.sumOf { it.amountMinor + (lateFees[it.id] ?: 0L) }
+    val total = Math.addExact(rows.sumOf { it.amountMinor + (lateFees[it.id] ?: 0L) }, advanceAmount)
     val paidAmount = (total - remaining).coerceAtLeast(0L)
     val next = open.minByOrNull { financeDateMillis(it.dueDate) ?: Long.MAX_VALUE }
     Surface(
