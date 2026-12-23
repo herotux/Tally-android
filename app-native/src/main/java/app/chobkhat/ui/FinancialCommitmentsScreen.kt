@@ -654,7 +654,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     editingCommitmentPayment?.let { (item, payment) ->
         val paidExcludingEdited = commitmentPayments.filter { it.commitmentId == item.id && it.id != payment.id }.sumOf { it.amountMinor } +
             paymentAllocations.filter { it.commitmentId == item.id }.sumOf { it.amountMinor }
-        val allowedMaximum = (item.amountMinor - paidExcludingEdited).coerceAtLeast(0L)
+        val allowedMaximum = (totalDueForCommitment(item) - paidExcludingEdited).coerceAtLeast(0L)
         CommitmentPaymentDialog(item, accounts, allowedMaximum, initialPayment = payment,
             onDismiss = { editingCommitmentPayment = null }) { account, amount, date, note ->
             scope.launch {
@@ -687,7 +687,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     settleCommitment?.let { item ->
         if (item.kind == "installment") {
             val paid = paidForCommitment(item.id)
-            val remaining = (item.amountMinor - paid).coerceAtLeast(0L)
+            val remaining = (totalDueForCommitment(item) - paid).coerceAtLeast(0L)
             CommitmentPaymentDialog(item, accounts, remaining, onDismiss = { settleCommitment = null }) { account, amount, date, note ->
                 scope.launch {
                     runCatching {
@@ -700,7 +700,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             val existing = db.financialCommitmentPayments().getForCommitment(item.id)
                             val paidBefore = existing.sumOf { it.amountMinor } +
                                 db.financialCommitmentPaymentAllocations().getForCommitment(item.id).sumOf { it.amountMinor }
-                            require(amount <= current.amountMinor - paidBefore) { "مبلغ پرداخت از مانده قسط بیشتر است." }
+                            val currentTotalDue = installmentTotalDueMinor(current, financeTodayDate())
+                            require(amount <= currentTotalDue - paidBefore) { "مبلغ پرداخت از مانده قسط و جریمه دیرکرد بیشتر است." }
                             val paymentId = UUID.randomUUID().toString()
                             val txnId = UUID.randomUUID().toString()
                             val signed = if (current.direction == "receive") amount else -amount
