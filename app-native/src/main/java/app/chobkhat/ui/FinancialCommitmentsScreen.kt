@@ -98,6 +98,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     var selectedCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var settleCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var batchPaymentPlan by remember { mutableStateOf<List<FinancialCommitmentEntity>?>(null) }
+    var editingBatchPayment by remember { mutableStateOf<Triple<List<FinancialCommitmentEntity>, FinancialCommitmentBatchPaymentEntity, List<FinancialCommitmentPaymentAllocationEntity>>?>(null) }
+    var deletingBatchPaymentId by remember { mutableStateOf<String?>(null) }
     var editingCommitmentPayment by remember { mutableStateOf<Pair<FinancialCommitmentEntity, FinancialCommitmentPaymentEntity>?>(null) }
     var selectedLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
     var editLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
@@ -481,64 +483,48 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         ) { account, amount, date, note, policy ->
             scope.launch {
                 runCatching {
-                    db.withTransaction {
-                        val currentRows = planRows.mapNotNull { db.financialCommitments().get(it.id) }
-                        require(currentRows.isNotEmpty())
-                        require(currentRows.map { it.direction }.distinct().size == 1) { "جهت اقساط این برنامه یکسان نیست." }
-                        require(currentRows.map { it.currencyCode }.distinct().size == 1)
-                        val current = currentRows.first()
-                        require(account.currencyCode == current.currencyCode)
-                        require(amount > 0L && financeDateMillis(date) != null)
-                        val targets = currentRows.map { row ->
-                            val individualPaid = db.financialCommitmentPayments().getForCommitment(row.id).sumOf { it.amountMinor }
-                            val allocatedPaid = db.financialCommitmentPaymentAllocations().getForCommitment(row.id).sumOf { it.amountMinor }
-                            InstallmentPaymentTarget(
-                                commitmentId = row.id,
-                                part = row.part,
-                                dueDate = row.dueDate,
-                                remainingMinor = (row.amountMinor - individualPaid - allocatedPaid).coerceAtLeast(0L)
-                            )
-                        }
-                        val allocationResult = allocateInstallmentPayment(amount, targets, policy)
-                        require(allocationResult.unallocatedMinor == 0L) { "مبلغ پرداخت از مجموع مانده اقساط بیشتر است." }
-                        val paymentId = UUID.randomUUID().toString()
-                        val transactionId = UUID.randomUUID().toString()
-                        val signed = if (current.direction == "receive") amount else -amount
-                        db.transactions().upsert(TransactionEntity(
-                            transactionId, account.id,
-                            if (current.direction == "receive") "دریافت چند قسط: ${current.title}" else "پرداخت چند قسط: ${current.title}",
-                            signed, financeDateMillis(date) ?: error("تاریخ پرداخت معتبر نیست."),
-                            if (signed > 0L) "income" else "expense",
-                            JSONObject().put("installmentBatchPaymentId", paymentId).put("date", date).toString()
-                        ))
-                        db.accounts().adjustBalance(account.id, signed)
-                        db.financialCommitmentBatchPayments().upsert(FinancialCommitmentBatchPaymentEntity(
-                            paymentId, amount, account.id, date, note, transactionId
-                        ))
-                        db.financialCommitmentPaymentAllocations().upsertAll(
-                            allocationResult.allocations.map { allocation ->
-                                FinancialCommitmentPaymentAllocationEntity(
-                                    UUID.randomUUID().toString(), paymentId, allocation.commitmentId, allocation.amountMinor
-                                )
-                            }
-                        )
-                        allocationResult.allocations.forEach { allocation ->
-                            val row = currentRows.first { it.id == allocation.commitmentId }
-                            val individualPaid = db.financialCommitmentPayments().getForCommitment(row.id).sumOf { it.amountMinor }
-                            val allAllocated = db.financialCommitmentPaymentAllocations().getForCommitment(row.id).sumOf { it.amountMinor }
-                            val fullyPaid = individualPaid + allAllocated >= row.amountMinor
-                            db.financialCommitments().upsert(row.copy(
-                                status = if (fullyPaid) "done" else "open",
-                                settledAt = if (fullyPaid) date else "",
-                                settlementAccountId = if (fullyPaid) account.id else "",
-                                transactionId = if (fullyPaid) transactionId else ""
-                            ))
-                        }
-                    }
+                    saveBatchInstallmentPayment(db, planRows, account, amount, date, note, policy)
                 }.onSuccess { batchPaymentPlan = null }
                     .onFailure { notice = it.message ?: "ثبت پرداخت چندقسطی ناموفق بود." }
             }
         }
+    }
+
+    editingBatchPayment?.let { (planRows, payment, allocationsForPayment) ->
+        BatchInstallmentPaymentDialog(
+            rows = planRows,
+            accounts = accounts,
+            payments = commitmentPayments,
+            allocations = paymentAllocations,
+            initialPayment = payment,
+            initialAllocations = allocationsForPayment,
+            onDismiss = { editingBatchPayment = null }
+        ) { account, amount, date, note, policy ->
+            scope.launch {
+                runCatching {
+                    saveBatchInstallmentPayment(db, planRows, account, amount, date, note, policy, payment.id)
+                }.onSuccess { editingBatchPayment = null }
+                    .onFailure { notice = it.message ?: "ویرایش پرداخت چندقسطی ناموفق بود." }
+            }
+        }
+    }
+
+    deletingBatchPaymentId?.let { paymentId ->
+        AlertDialog(
+            onDismissRequest = { deletingBatchPaymentId = null },
+            title = { Text("حذف پرداخت چندقسطی؟") },
+            text = { Text("تراکنش حساب و تخصیص این پرداخت از همه اقساط برگردانده می‌شود.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deletingBatchPaymentId = null
+                    scope.launch {
+                        runCatching { deleteBatchInstallmentPayment(db, paymentId) }
+                            .onFailure { notice = it.message ?: "حذف پرداخت چندقسطی ناموفق بود." }
+                    }
+                }) { Text("حذف پرداخت") }
+            },
+            dismissButton = { TextButton(onClick = { deletingBatchPaymentId = null }) { Text("انصراف") } }
+        )
     }
 
     editingCommitmentPayment?.let { (item, payment) ->
@@ -1256,6 +1242,8 @@ private fun BatchInstallmentPaymentDialog(
     accounts: List<AccountEntity>,
     payments: List<FinancialCommitmentPaymentEntity>,
     allocations: List<FinancialCommitmentPaymentAllocationEntity>,
+    initialPayment: FinancialCommitmentBatchPaymentEntity? = null,
+    initialAllocations: List<FinancialCommitmentPaymentAllocationEntity> = emptyList(),
     onDismiss: () -> Unit,
     onConfirm: (AccountEntity, Long, String, String, InstallmentPaymentAllocationPolicy) -> Unit
 ) {
@@ -1263,17 +1251,17 @@ private fun BatchInstallmentPaymentDialog(
     val matchingAccounts = accounts.filter { it.currencyCode == currency }
     val targets = rows.map { row ->
         val paid = payments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor } +
-            allocations.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
+            allocations.filter { it.commitmentId == row.id && it.paymentId != initialPayment?.id }.sumOf { it.amountMinor }
         InstallmentPaymentTarget(row.id, row.part, row.dueDate, (row.amountMinor - paid).coerceAtLeast(0L))
     }
     val totalRemaining = targets.sumOf { it.remainingMinor }
     val defaultAmount = targets.filter { it.remainingMinor > 0L }
         .sortedWith(compareBy<InstallmentPaymentTarget> { it.dueDate.isBlank() }.thenBy { it.dueDate }.thenBy { it.part })
         .firstOrNull()?.remainingMinor ?: 0L
-    var amount by remember(rows.firstOrNull()?.groupId) { mutableStateOf(defaultAmount.toString()) }
-    var accountId by remember(rows.firstOrNull()?.groupId) { mutableStateOf(matchingAccounts.firstOrNull()?.id.orEmpty()) }
-    var date by remember(rows.firstOrNull()?.groupId) { mutableStateOf(financeTodayDate()) }
-    var note by remember(rows.firstOrNull()?.groupId) { mutableStateOf("") }
+    var amount by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf((initialPayment?.amountMinor ?: defaultAmount).toString()) }
+    var accountId by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment?.accountId ?: matchingAccounts.firstOrNull()?.id.orEmpty()) }
+    var date by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment?.dateValue ?: financeTodayDate()) }
+    var note by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment?.note.orEmpty()) }
     var policy by remember(rows.firstOrNull()?.groupId) { mutableStateOf(InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST) }
     var expanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -1283,7 +1271,7 @@ private fun BatchInstallmentPaymentDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("پرداخت چند قسط با یک تراکنش") },
+        title = { Text(if (initialPayment == null) "پرداخت چند قسط با یک تراکنش" else "ویرایش پرداخت چندقسطی") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("مانده کل برنامه: ${formatAmount(totalRemaining)}")
@@ -1343,7 +1331,7 @@ private fun BatchInstallmentPaymentDialog(
                     preview == null || preview.unallocatedMinor != 0L -> error = "تخصیص مبلغ به اقساط کامل نیست."
                     else -> onConfirm(account, parsed, date.financeLatinDigits(), note.trim(), policy)
                 }
-            }) { Text("ثبت پرداخت") }
+            }) { Text(if (initialPayment == null) "ثبت پرداخت" else "ذخیره تغییرات") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
     )
