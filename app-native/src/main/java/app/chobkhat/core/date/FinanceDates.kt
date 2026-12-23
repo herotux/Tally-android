@@ -86,6 +86,29 @@ fun financeDaysBetween(startDate: String, endDate: String): Int? {
     return endDay - startDay
 }
 
+fun financeAdjustInstallmentDueDate(
+    rawDate: String,
+    skipFridays: Boolean,
+    holidayDates: Set<String>
+): String {
+    var current = normalizeFinanceDate(rawDate)
+    if (current.isBlank()) return ""
+    val normalizedHolidays = holidayDates.mapNotNull { normalizeFinanceDate(it).takeIf(String::isNotBlank) }.toSet()
+    repeat(14) {
+        val millis = financeDateMillis(current) ?: return current
+        val dayOfWeek = Calendar.getInstance(persianIsoLocale).apply { timeInMillis = millis }
+            .get(Calendar.DAY_OF_WEEK)
+        val isFriday = dayOfWeek == Calendar.FRIDAY
+        if (!(skipFridays && isFriday) && current !in normalizedHolidays) return current
+        val calendar = Calendar.getInstance(persianIsoLocale).apply {
+            timeInMillis = millis
+            add(Calendar.DAY_OF_MONTH, 1)
+        }
+        current = SimpleDateFormat("yyyy-MM-dd", persianIsoLocale).format(calendar.time)
+    }
+    return current
+}
+
 fun financeIsOverdue(rawDueDate: String, rawToday: String = financeTodayDate()): Boolean {
     val due = normalizeFinanceDate(rawDueDate)
     val today = normalizeFinanceDate(rawToday)
