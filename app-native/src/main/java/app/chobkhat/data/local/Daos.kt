@@ -353,6 +353,9 @@ interface FinancialCommitmentPaymentDao {
     @Query("SELECT * FROM financial_commitment_payments")
     suspend fun getAll(): List<FinancialCommitmentPaymentEntity>
 
+    @Query("SELECT * FROM financial_commitment_payments WHERE id = :id LIMIT 1")
+    suspend fun get(id: String): FinancialCommitmentPaymentEntity?
+
     @Query("SELECT * FROM financial_commitment_payments WHERE commitmentId = :commitmentId ORDER BY dateValue, createdAt")
     suspend fun getForCommitment(commitmentId: String): List<FinancialCommitmentPaymentEntity>
 
