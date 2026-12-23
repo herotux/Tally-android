@@ -155,13 +155,11 @@ suspend fun refreshInstallmentSettlement(db: ChobKhatDatabase, commitmentId: Str
     val candidateSettlementDate = latest?.dateValue?.takeIf { it.isNotBlank() }
         ?: row.settledAt.takeIf { it.isNotBlank() } ?: today
     val wasSettled = row.status == "done"
-    val settledTotalDue = if (wasSettled)
-        installmentTotalDueMinor(row, candidateSettlementDate, includeSettled = true)
-    else Long.MAX_VALUE
-    val remainsSettled = wasSettled && paid >= settledTotalDue
-    val totalDueNow = if (remainsSettled) settledTotalDue
-        else installmentTotalDueMinor(row, today, includeSettled = true)
-    val fullyPaid = remainsSettled || paid >= totalDueNow
+    val totalDueAtPaymentDate = installmentTotalDueMinor(row, candidateSettlementDate, includeSettled = true)
+    val settledAtPaymentDate = paid >= totalDueAtPaymentDate
+    val totalDueNow = if (wasSettled && !settledAtPaymentDate)
+        installmentTotalDueMinor(row, today, includeSettled = true) else totalDueAtPaymentDate
+    val fullyPaid = settledAtPaymentDate || (wasSettled && paid >= totalDueNow)
     db.financialCommitments().upsert(row.copy(
         status = if (fullyPaid) "done" else "open",
         settledAt = if (fullyPaid) candidateSettlementDate else "",
