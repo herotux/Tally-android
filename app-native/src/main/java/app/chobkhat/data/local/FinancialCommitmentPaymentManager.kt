@@ -57,7 +57,7 @@ suspend fun saveBatchInstallmentPayment(
                 commitmentId = row.id,
                 part = row.part,
                 dueDate = row.dueDate,
-                remainingMinor = (installmentTotalDueMinor(row, financeTodayDate()) - individualPaid - allocatedPaid).coerceAtLeast(0L)
+                remainingMinor = (installmentTotalDueMinor(row, financeTodayDate(), includeSettled = true) - individualPaid - allocatedPaid).coerceAtLeast(0L)
             )
         }
         val allocationResult = if (manualAllocations != null) {
