@@ -272,11 +272,6 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         (normalizedPersonQuery.isBlank() || row.person.contains(normalizedPersonQuery, true) ||
                             row.title.contains(normalizedPersonQuery, true))
                 }
-                val reportPaid = reportRows.sumOf { paidForCommitment(it.id) }
-                val reportLateFees = reportRows.sumOf { lateFeeForCommitment(it) }
-                val reportRemaining = reportRows.sumOf {
-                    (totalDueForCommitment(it) - paidForCommitment(it.id)).coerceAtLeast(0L)
-                }
                 val reportInterest = reportRows.sumOf { JSONObject(it.payloadJson).optLong("interestMinor", 0L).coerceAtLeast(0L) }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
