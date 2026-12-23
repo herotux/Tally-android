@@ -18,6 +18,7 @@ import app.chobkhat.core.format.formatAmount
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.FinancialCommitmentEntity
 import app.chobkhat.data.local.installmentTotalDueMinor
+import app.chobkhat.data.local.installmentIsOverdue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -88,7 +89,7 @@ object InstallmentReminderScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
-        val overdue = row.dueDate < financeTodayDate()
+        val overdue = installmentIsOverdue(row, financeTodayDate())
         val title = if (overdue) "قسط معوق" else "سررسید قسط"
         val body = buildString {
             append(row.title)
