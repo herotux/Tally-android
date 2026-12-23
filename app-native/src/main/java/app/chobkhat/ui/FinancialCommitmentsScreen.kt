@@ -97,6 +97,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     var editCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var selectedCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var settleCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
+    var batchPaymentPlan by remember { mutableStateOf<List<FinancialCommitmentEntity>?>(null) }
     var editingCommitmentPayment by remember { mutableStateOf<Pair<FinancialCommitmentEntity, FinancialCommitmentPaymentEntity>?>(null) }
     var selectedLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
     var editLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
@@ -214,9 +215,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 Text("برنامه‌های اقساط", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                     items(plans, key = { group -> group.first().groupId.ifBlank { group.first().id } }) { group ->
-                        InstallmentPlanCard(group, commitmentPayments, paymentAllocations) {
-                            selectedCommitment = group.firstOrNull { it.status == "open" } ?: group.first()
-                        }
+                        InstallmentPlanCard(group, commitmentPayments, paymentAllocations,
+                            onClick = { selectedCommitment = group.firstOrNull { it.status == "open" } ?: group.first() },
+                            onBatchPayment = { batchPaymentPlan = group })
                     }
                 }
             }
@@ -889,7 +890,8 @@ private fun InstallmentPlanCard(
     rows: List<FinancialCommitmentEntity>,
     payments: List<FinancialCommitmentPaymentEntity>,
     allocations: List<FinancialCommitmentPaymentAllocationEntity>,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onBatchPayment: () -> Unit
 ) {
     val first = rows.first()
     val open = rows.filter { it.status == "open" }
@@ -927,6 +929,9 @@ private fun InstallmentPlanCard(
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(next?.let { "سررسید بعدی: ${financeDateLabel(it.dueDate)}" } ?: "همه اقساط تسویه شده‌اند",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            if (open.isNotEmpty()) OutlinedButton(onClick = onBatchPayment, modifier = Modifier.fillMaxWidth()) {
+                Text("ثبت پرداخت چندقسطی")
+            }
         }
     }
 }
