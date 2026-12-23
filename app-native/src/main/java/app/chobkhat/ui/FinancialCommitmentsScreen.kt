@@ -3,6 +3,18 @@ package app.chobkhat.ui
 import android.icu.text.SimpleDateFormat
 import android.icu.util.Calendar
 import android.icu.util.ULocale
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
+import app.chobkhat.data.reminder.InstallmentReminderScheduler
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyRow
@@ -64,6 +76,17 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         if (tab == 2) db.financialLoanEntries().observeAll() else flowOf(emptyList<FinancialLoanEntryEntity>())
     }
     val commitments by commitmentsFlow.collectAsState(initial = emptyList())
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    val notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    LaunchedEffect(commitments, tab) {
+        if (tab == 0) commitments.forEach { row ->
+            if (row.status == "open") InstallmentReminderScheduler.schedule(context, row)
+            else InstallmentReminderScheduler.cancel(context, row.id)
+        }
+    }
     val commitmentPaymentsFlow = remember(db, tab) {
         if (tab == 0) db.financialCommitmentPayments().observeAll()
         else flowOf(emptyList<FinancialCommitmentPaymentEntity>())
@@ -152,6 +175,20 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 Text(listOf("اقساط", "چک‌ها", "بدهی و طلب")[tab], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(listOf("برنامه پرداخت و پیگیری سررسید اقساط", "مدیریت چک‌های دریافتی و پرداختی", "مدیریت بدهی‌ها و مطالبات اشخاص")[tab], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        if (tab == 0 && !notificationsAllowed) {
+            OutlinedButton(
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        })
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("فعال‌سازی یادآوری سررسید اقساط") }
         }
         if (tab < 2) {
             val kind = if (tab == 0) "installment" else "check"
