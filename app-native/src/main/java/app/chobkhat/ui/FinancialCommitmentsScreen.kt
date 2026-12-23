@@ -1297,7 +1297,7 @@ private fun BatchInstallmentPaymentDialog(
     var date by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment?.dateValue ?: financeTodayDate()) }
     var note by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment?.note.orEmpty()) }
     var policy by remember(rows.firstOrNull()?.groupId) { mutableStateOf(InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST) }
-    var manualMode by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(false) }
+    var manualMode by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment != null) }
     var manualAmounts by remember(rows.firstOrNull()?.groupId, initialPayment?.id) {
         mutableStateOf(rows.sortedBy { it.part }.joinToString(",") { row ->
             initialAllocations.firstOrNull { it.commitmentId == row.id }?.amountMinor?.toString() ?: "0"
