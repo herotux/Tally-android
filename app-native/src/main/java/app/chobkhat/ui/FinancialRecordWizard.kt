@@ -440,7 +440,7 @@ internal fun CommitmentWizardSheet(
     initial: app.chobkhat.data.local.FinancialCommitmentEntity?,
     kind: String,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Long, String, String, Int, String, Int, String, String, String) -> Unit
+    onSave: (String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, Int, String) -> Unit
 ) {
     FinancialRecordWizardSheet(
         type = if (kind == "installment") FinancialWizardType.INSTALLMENT else FinancialWizardType.CHECK,
