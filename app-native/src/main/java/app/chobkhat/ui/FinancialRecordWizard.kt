@@ -546,9 +546,11 @@ internal fun FinancialRecordWizardSheet(
                                 }
                                 if (type == FinancialWizardType.INSTALLMENT && initial == null) {
                                     WizardDetailLine("تعداد اقساط", parsedCount.toString())
-                                    WizardDetailLine("مبلغ کل قرارداد", formatAmount(installmentTotal ?: 0L))
-                                    WizardDetailLine("پیش‌پرداخت", formatAmount(parsedDownPayment))
-                                    WizardDetailLine("اصل باقی‌مانده برای اقساط", formatAmount((installmentTotal ?: 0L) - parsedDownPayment))
+                                    WizardDetailLine(if (installmentPattern == "stepped") "مجموع بازپرداخت" else "مبلغ کل قرارداد", formatAmount(installmentTotal ?: 0L))
+                                    if (installmentPattern != "stepped") {
+                                        WizardDetailLine("پیش‌پرداخت", formatAmount(parsedDownPayment))
+                                        WizardDetailLine("اصل باقی‌مانده برای اقساط", formatAmount((installmentTotal ?: 0L) - parsedDownPayment))
+                                    }
                                     WizardDetailLine("روش قسط‌بندی", when (installmentPattern) {
                                         "increasing" -> "افزایشی"; "decreasing" -> "کاهشی"; "custom" -> "نامنظم"
                                         "balloon" -> "قسط نهایی متفاوت"; "annuity" -> "اقساط مساوی با سود مانده"; "stepped" -> "اقساط پلکانی"; else -> "مساوی"
