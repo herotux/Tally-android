@@ -151,6 +151,19 @@ data class CounterpartyEntity(
 )
 
 
+/** One actual payment made against a planned installment. Partial payments are first-class ledger records. */
+@Entity(tableName = "financial_commitment_payments", indices = [Index(value = ["commitmentId"]), Index(value = ["dateValue"])])
+data class FinancialCommitmentPaymentEntity(
+    @PrimaryKey val id: String,
+    val commitmentId: String,
+    val amountMinor: Long,
+    val accountId: String,
+    val dateValue: String,
+    val note: String = "",
+    val transactionId: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 /** Planned installments and checks remain outside the account ledger until settlement is confirmed. */
 @Entity(tableName = "financial_commitments", indices = [Index(value = ["dueDate"]), Index(value = ["groupId"]), Index(value = ["kind", "dueDate"])])
 data class FinancialCommitmentEntity(
