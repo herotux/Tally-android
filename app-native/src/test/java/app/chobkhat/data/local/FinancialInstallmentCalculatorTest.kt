@@ -77,33 +77,42 @@ class FinancialInstallmentCalculatorTest {
     }
 
     @Test
-    fun steppedScheduleSupportsSingleOpeningSpecialInstallmentForMellatExample() {
+    fun steppedScheduleSupportsAnnualDecreasingSpecialInstallmentsEveryTwelvePayments() {
         val regular = 10_909_000L
-        val first = 48_000_000L
-        val total = first + regular * 119L
+        val firstSpecial = 48_000_000L
+        val annualDecrease = 2_000_000L
+        val count = 120
+        val specialAmounts = (0 until count step 12).map { period ->
+            firstSpecial - annualDecrease * (period / 12)
+        }
+        val total = specialAmounts.sum() + regular * (count - specialAmounts.size)
         val chronologicalDateForPeriod: (String, Int, Int) -> String = { firstDate, index, _ ->
             "${firstDate}+${index.toString().padStart(3, '0')}"
         }
         val result = FinancialInstallmentCalculator.calculate(
             InstallmentScheduleSpec(
                 principalMinor = total,
-                installmentCount = 120,
+                installmentCount = count,
                 firstDueDate = "D",
                 intervalDays = 30,
                 pattern = InstallmentPattern.STEPPED,
                 steppedRegularMinor = regular,
-                steppedFirstAnnualMinor = first,
-                steppedAnnualDecreaseMinor = 0L,
-                steppedInterval = 120
+                steppedFirstAnnualMinor = firstSpecial,
+                steppedAnnualDecreaseMinor = annualDecrease,
+                steppedInterval = 12
             ), chronologicalDateForPeriod
         )
-        assertEquals(120, result.installments.size)
-        assertEquals(first, result.installments.first().totalMinor)
-        assertEquals(List(119) { regular }, result.installments.drop(1).map { it.totalMinor })
+        val rows = result.installments
+        assertEquals(count, rows.size)
+        assertEquals(firstSpecial, rows[0].totalMinor)
+        assertEquals(regular, rows[1].totalMinor)
+        assertEquals(firstSpecial - annualDecrease, rows[12].totalMinor)
+        assertEquals(firstSpecial - annualDecrease * 2, rows[24].totalMinor)
+        assertEquals(firstSpecial - annualDecrease * 9, rows[108].totalMinor)
+        assertEquals(regular, rows[118].totalMinor)
         assertEquals(total, result.totalPayableMinor)
         assertEquals(0L, result.totalInterestMinor)
     }
-
     @Test
     fun downPaymentIsRemovedBeforeInstallmentsAreCalculated() {
         val result = FinancialInstallmentCalculator.calculate(
