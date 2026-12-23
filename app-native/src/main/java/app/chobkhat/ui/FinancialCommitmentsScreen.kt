@@ -327,11 +327,12 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     }
 
     if (showEditor) CommitmentWizardSheet(editCommitment, if (tab == 0) "installment" else "check", accounts,
-        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, amountMode, frequencyDays, checkNo, bank, note, pattern, stepMinor, balloonMinor, customAmounts, customDates, interestRateBps, interestMode, downPaymentMinor, advanceAccount ->
+        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, amountMode, frequencyDays, checkNo, bank, note, pattern, stepMinor, balloonMinor, customAmounts, customDates, interestRateBps, interestMode, downPaymentMinor, advanceAccount, lateFeeSettingsJson ->
         scope.launch {
             runCatching {
                 db.withTransaction {
                     val old = editCommitment
+                    val lateFeeSettings = JSONObject(lateFeeSettingsJson)
                     if (old != null) {
                         require(old.status == "open")
                         if (old.kind == "installment" && old.groupId.isNotBlank()) {
@@ -369,6 +370,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("title", title).put("direction", direction).put("person", person)
                                     .put("amount", updatedAmount).put("currency", currency).put("due", shiftedDue)
                                     .put("frequencyDays", intervalDays).put("note", note)
+                                    .put("lateFeeMode", lateFeeSettings.optString("lateFeeMode", "none"))
+                                    .put("lateFeeGraceDays", lateFeeSettings.optInt("lateFeeGraceDays", 0))
+                                    .put("lateFeeFixedMinor", lateFeeSettings.optLong("lateFeeFixedMinor", 0L))
+                                    .put("lateFeeRateBasisPoints", lateFeeSettings.optInt("lateFeeRateBasisPoints", 0))
+                                    .put("lateFeeCapMinor", lateFeeSettings.optLong("lateFeeCapMinor", 0L))
                                 if (schedulePattern == "custom") payload.put("customDates", customDueDates.joinToString(","))
                                 if (canChangeAmount) {
                                     payload.put("principalMinor", updatedAmount).put("interestMinor", 0L)
@@ -450,6 +456,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("contractAmount", contractAmount).put("totalPayable", schedule?.totalPayableMinor ?: amount)
                                     .put("downPaymentMinor", downPaymentMinor)
                                     .put("financedPrincipalMinor", schedule?.financedPrincipalMinor ?: contractAmount)
+                                    .put("lateFeeMode", lateFeeSettings.optString("lateFeeMode", "none"))
+                                    .put("lateFeeGraceDays", lateFeeSettings.optInt("lateFeeGraceDays", 0))
+                                    .put("lateFeeFixedMinor", lateFeeSettings.optLong("lateFeeFixedMinor", 0L))
+                                    .put("lateFeeRateBasisPoints", lateFeeSettings.optInt("lateFeeRateBasisPoints", 0))
+                                    .put("lateFeeCapMinor", lateFeeSettings.optLong("lateFeeCapMinor", 0L))
                                     .put("schedulePattern", pattern).put("interestRateBasisPoints", interestRateBps)
                                     .put("interestMode", interestMode).put("customDates", customDates)
                                     .put("amountMode", amountMode).put("frequencyDays", frequencyDays)
