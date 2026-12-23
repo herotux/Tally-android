@@ -513,6 +513,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         CommitmentActions(
             item, paidMinor, itemPayments,
             planAdvance = planAdvances.firstOrNull { it.groupId == item.groupId },
+            lateFeeMinor = lateFeeForCommitment(item),
             batchAllocations = paymentAllocations.filter { it.commitmentId == item.id },
             allPaymentAllocations = paymentAllocations,
             batchPayments = batchPayments,
@@ -1250,6 +1251,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
 private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
     payments: List<FinancialCommitmentPaymentEntity>,
     planAdvance: FinancialCommitmentPlanAdvanceEntity?,
+    lateFeeMinor: Long,
     batchAllocations: List<FinancialCommitmentPaymentAllocationEntity>,
     allPaymentAllocations: List<FinancialCommitmentPaymentAllocationEntity>,
     batchPayments: List<FinancialCommitmentBatchPaymentEntity>,
@@ -1285,7 +1287,8 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
                 FinanceDetailLine("اصل قسط", formatAmount(principalPart))
                 if (interestPart > 0L) FinanceDetailLine("سود قسط", formatAmount(interestPart))
                 FinanceDetailLine("پرداخت‌شده", formatAmount(paidMinor))
-                FinanceDetailLine("مانده قسط", formatAmount((item.amountMinor - paidMinor).coerceAtLeast(0L)))
+                if (lateFeeMinor > 0L) FinanceDetailLine("جریمه دیرکرد", formatAmount(lateFeeMinor))
+                FinanceDetailLine("مانده قسط با جریمه", formatAmount((item.amountMinor + lateFeeMinor - paidMinor).coerceAtLeast(0L)))
                 if (payments.isNotEmpty() || batchAllocations.isNotEmpty()) {
                     Text("تاریخچه پرداخت", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     payments.forEach { payment ->
@@ -1327,12 +1330,12 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
             if (item.checkNumber.isNotBlank()) FinanceDetailLine("شماره چک", item.checkNumber)
             if (item.bankName.isNotBlank()) FinanceDetailLine("بانک", item.bankName)
             if (item.note.isNotBlank()) FinanceDetailLine("توضیحات", item.note)
-            val partial = item.kind == "installment" && paidMinor > 0L && paidMinor < item.amountMinor
+            val partial = item.kind == "installment" && paidMinor > 0L && paidMinor < item.amountMinor + lateFeeMinor
             FinanceDetailLine("وضعیت", when {
                 item.status == "done" -> "تسویه‌شده"
                 item.status == "returned" -> "برگشت‌خورده"
                 item.status == "cancelled" -> "لغوشده"
-                financeIsOverdue(item.dueDate) -> if (partial) "معوق · پرداخت ناقص" else "سررسید گذشته"
+                (if (item.kind == "installment") installmentIsOverdue(item, financeTodayDate()) else financeIsOverdue(item.dueDate)) -> if (partial) "معوق · پرداخت ناقص" else "سررسید گذشته"
                 partial -> "پرداخت ناقص"
                 else -> "پرداخت‌نشده"
             })
