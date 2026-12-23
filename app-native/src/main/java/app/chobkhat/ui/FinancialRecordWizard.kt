@@ -533,7 +533,7 @@ internal fun FinancialRecordWizardSheet(
                             generatedSchedule?.let { schedule ->
                                 if (schedule.downPaymentMinor > 0L) Text("پیش‌پرداخت: ${formatAmount(schedule.downPaymentMinor)} · اصل باقی‌مانده: ${formatAmount(schedule.financedPrincipalMinor)}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("کل پرداخت با پیش‌پرداخت: ${formatAmount(schedule.totalPayableMinor)} · سود: ${formatAmount(schedule.totalInterestMinor)}",
+                                Text("کل پرداخت با پیش‌پرداخت: ${formatAmount(schedule.totalPayableMinor)} · ${if (installmentPattern == "stepped" && steppedCalculationMode == "annualFee") "کارمزد" else "سود"}: ${formatAmount(schedule.totalInterestMinor)}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 Text("نمونه مبلغ قسط اول: ${formatAmount(schedule.installments.firstOrNull()?.totalMinor ?: 0L)}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -592,7 +592,7 @@ internal fun FinancialRecordWizardSheet(
                                         "increasing" -> "افزایشی"; "decreasing" -> "کاهشی"; "custom" -> "نامنظم"
                                         "balloon" -> "قسط نهایی متفاوت"; "annuity" -> "اقساط مساوی با سود مانده"; "stepped" -> "اقساط پلکانی"; else -> "مساوی"
                                     })
-                                    WizardDetailLine("سود کل", formatAmount(generatedSchedule?.totalInterestMinor ?: 0L))
+                                    WizardDetailLine(if (installmentPattern == "stepped" && steppedCalculationMode == "annualFee") "کارمزد کل" else "سود کل", formatAmount(generatedSchedule?.totalInterestMinor ?: 0L))
                                     WizardDetailLine("دوره", when (frequencyDays) { 7 -> "هفتگی"; 14 -> "هر دو هفته"; else -> "ماهانه" })
                                 }
                                 if (type == FinancialWizardType.CHECK) {
