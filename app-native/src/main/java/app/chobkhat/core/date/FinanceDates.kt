@@ -76,6 +76,16 @@ fun financeNextMonth(raw: String, offset: Int): String {
     return SimpleDateFormat("yyyy-MM-dd", persianIsoLocale).format(calendar.time)
 }
 
+fun financeDaysBetween(startDate: String, endDate: String): Int? {
+    val startMillis = financeDateMillis(startDate) ?: return null
+    val endMillis = financeDateMillis(endDate) ?: return null
+    val startDay = Calendar.getInstance(persianIsoLocale).apply { timeInMillis = startMillis }
+        .get(Calendar.JULIAN_DAY)
+    val endDay = Calendar.getInstance(persianIsoLocale).apply { timeInMillis = endMillis }
+        .get(Calendar.JULIAN_DAY)
+    return endDay - startDay
+}
+
 fun financeIsOverdue(rawDueDate: String, rawToday: String = financeTodayDate()): Boolean {
     val due = normalizeFinanceDate(rawDueDate)
     val today = normalizeFinanceDate(rawToday)
