@@ -57,7 +57,7 @@ suspend fun saveBatchInstallmentPayment(
                 commitmentId = row.id,
                 part = row.part,
                 dueDate = row.dueDate,
-                remainingMinor = (row.amountMinor - individualPaid - allocatedPaid).coerceAtLeast(0L)
+                remainingMinor = (installmentTotalDueMinor(row, financeTodayDate()) - individualPaid - allocatedPaid).coerceAtLeast(0L)
             )
         }
         val allocationResult = if (manualAllocations != null) {
@@ -146,7 +146,8 @@ suspend fun refreshInstallmentSettlement(db: ChobKhatDatabase, commitmentId: Str
         }
     }
     val latest = stamps.maxWithOrNull(compareBy<CommitmentSettlementStamp> { it.dateValue }.thenBy { it.createdAt })
-    val fullyPaid = paid >= row.amountMinor
+    val totalDue = installmentTotalDueMinor(row, financeTodayDate())
+    val fullyPaid = paid >= totalDue
     db.financialCommitments().upsert(row.copy(
         status = if (fullyPaid) "done" else "open",
         settledAt = if (fullyPaid) latest?.dateValue.orEmpty() else "",
