@@ -91,6 +91,7 @@ fun financeAdjustInstallmentDueDate(
     skipFridays: Boolean,
     holidayDates: Set<String>
 ): String {
+    if (!skipFridays && holidayDates.isEmpty()) return rawDate.financeLatinDigits()
     var current = normalizeFinanceDate(rawDate)
     if (current.isBlank()) return ""
     val normalizedHolidays = holidayDates.mapNotNull { normalizeFinanceDate(it).takeIf(String::isNotBlank) }.toSet()
