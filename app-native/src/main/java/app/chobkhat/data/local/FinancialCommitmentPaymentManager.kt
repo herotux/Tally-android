@@ -113,7 +113,7 @@ suspend fun deleteBatchInstallmentPayment(db: ChobKhatDatabase, paymentId: Strin
     }
 }
 
-private suspend fun refreshInstallmentSettlement(db: ChobKhatDatabase, commitmentId: String) {
+suspend fun refreshInstallmentSettlement(db: ChobKhatDatabase, commitmentId: String) {
     val row = db.financialCommitments().get(commitmentId) ?: return
     val individual = db.financialCommitmentPayments().getForCommitment(commitmentId)
     val allocated = db.financialCommitmentPaymentAllocations().getForCommitment(commitmentId)
