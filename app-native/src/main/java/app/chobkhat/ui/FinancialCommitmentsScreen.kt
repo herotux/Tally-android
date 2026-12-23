@@ -518,6 +518,20 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             })
     }
 
+    reschedulePlan?.let { planRows ->
+        RescheduleInstallmentPlanDialog(
+            currentCount = planRows.size,
+            onDismiss = { reschedulePlan = null }
+        ) { newCount ->
+            scope.launch {
+                runCatching {
+                    rescheduleInstallmentPlan(db, planRows, newCount, ::financeInstallmentDate)
+                }.onSuccess { reschedulePlan = null }
+                    .onFailure { notice = it.message ?: "تغییر تعداد اقساط ناموفق بود." }
+            }
+        }
+    }
+
     batchPaymentPlan?.let { planRows ->
         BatchInstallmentPaymentDialog(
             rows = planRows,
@@ -1306,6 +1320,45 @@ private fun CommitmentPaymentDialog(item: FinancialCommitmentEntity, accounts: L
             }
         }) { Text(if (initialPayment == null) "ثبت پرداخت" else "ذخیره تغییرات") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+
+@Composable
+private fun RescheduleInstallmentPlanDialog(
+    currentCount: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    var count by remember(currentCount) { mutableStateOf(currentCount.toString()) }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("تغییر تعداد اقساط") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = count,
+                    onValueChange = { count = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
+                    label = { Text("تعداد جدید اقساط") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "اقساط تسویه‌شده و پرداخت‌های قبلی حفظ می‌شوند. فقط مانده اقساط باز به‌صورت مساوی بین تعداد جدید تقسیم می‌شود؛ سود یا جریمه تازه‌ای محاسبه نمی‌شود.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val parsed = count.toIntOrNull()
+                if (parsed == null || parsed !in 1..360) error = "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
+                else onConfirm(parsed)
+            }) { Text("بازقسط‌بندی") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
 }
 
 @Composable
