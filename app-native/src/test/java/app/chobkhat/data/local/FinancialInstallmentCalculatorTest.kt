@@ -81,6 +81,9 @@ class FinancialInstallmentCalculatorTest {
         val regular = 10_909_000L
         val first = 48_000_000L
         val total = first + regular * 119L
+        val chronologicalDateForPeriod: (String, Int, Int) -> String = { firstDate, index, _ ->
+            "${firstDate}+${index.toString().padStart(3, '0')}"
+        }
         val result = FinancialInstallmentCalculator.calculate(
             InstallmentScheduleSpec(
                 principalMinor = total,
@@ -92,7 +95,7 @@ class FinancialInstallmentCalculatorTest {
                 steppedFirstAnnualMinor = first,
                 steppedAnnualDecreaseMinor = 0L,
                 steppedInterval = 120
-            ), dateForPeriod
+            ), chronologicalDateForPeriod
         )
         assertEquals(120, result.installments.size)
         assertEquals(first, result.installments.first().totalMinor)
