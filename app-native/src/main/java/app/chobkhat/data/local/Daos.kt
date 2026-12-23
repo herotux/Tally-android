@@ -403,6 +403,24 @@ interface FinancialCommitmentPaymentAllocationDao {
 }
 
 @Dao
+interface FinancialCommitmentPlanAdvanceDao {
+    @Query("SELECT * FROM financial_commitment_plan_advances")
+    fun observeAll(): Flow<List<FinancialCommitmentPlanAdvanceEntity>>
+
+    @Query("SELECT * FROM financial_commitment_plan_advances WHERE groupId = :groupId LIMIT 1")
+    suspend fun get(groupId: String): FinancialCommitmentPlanAdvanceEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: FinancialCommitmentPlanAdvanceEntity)
+
+    @Query("DELETE FROM financial_commitment_plan_advances WHERE groupId = :groupId")
+    suspend fun delete(groupId: String)
+
+    @Query("DELETE FROM financial_commitment_plan_advances")
+    suspend fun deleteAll()
+}
+
+@Dao
 interface FinancialCommitmentDao {
     @Query("SELECT * FROM financial_commitments WHERE kind = :kind ORDER BY dueDate, createdAt")
     fun observeByKind(kind: String): Flow<List<FinancialCommitmentEntity>>
