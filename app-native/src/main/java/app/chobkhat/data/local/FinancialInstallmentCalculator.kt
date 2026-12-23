@@ -261,7 +261,7 @@ fun validateManualInstallmentAllocations(
     allowUnallocated: Boolean = false
 ): List<InstallmentPaymentAllocation> {
     require(amountMinor > 0L) { "مبلغ پرداخت باید بیشتر از صفر باشد." }
-    require(allocations.isNotEmpty() || allowUnallocated) { "حداقل یک قسط را برای تخصیص انتخاب کن." }
+    require(allocations.isNotEmpty()) { "حداقل یک قسط را برای تخصیص انتخاب کن." }
     require(allocations.all { it.amountMinor > 0L }) { "مبلغ تخصیص هر قسط باید بیشتر از صفر باشد." }
     require(allocations.map { it.commitmentId }.distinct().size == allocations.size) {
         "یک قسط را دوبار انتخاب کرده‌ای."
