@@ -71,6 +71,7 @@ suspend fun saveBatchInstallmentPayment(
         } else {
             allocateInstallmentPayment(amountMinor, targets, policy)
         }
+        require(allocationResult.allocations.isNotEmpty()) { "حداقل یک قسط باید از این پرداخت سهم داشته باشد." }
         require(allowCredit || allocationResult.unallocatedMinor == 0L) {
             "مبلغ پرداخت از مجموع مانده اقساط بیشتر است؛ برای نگهداری مازاد، گزینه اعتبار را فعال کن."
         }
