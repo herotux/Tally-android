@@ -145,9 +145,14 @@ object FinancialInstallmentCalculator {
                 val base = first / count
                 val remainder = (first % count).toInt()
                 List(count) { index ->
-                    val start = base + if (index < remainder) 1L else 0L
-                    if (spec.pattern == InstallmentPattern.INCREASING) safeAdd(start, Math.multiplyExact(spec.stepMinor, index.toLong()))
-                    else start - Math.multiplyExact(spec.stepMinor, index.toLong())
+                    val stepped = if (spec.pattern == InstallmentPattern.INCREASING) {
+                        safeAdd(base, Math.multiplyExact(spec.stepMinor, index.toLong()))
+                    } else {
+                        base - Math.multiplyExact(spec.stepMinor, index.toLong())
+                    }
+                    val carriesRemainder = if (spec.pattern == InstallmentPattern.INCREASING) index >= count - remainder
+                        else index < remainder
+                    stepped + if (carriesRemainder) 1L else 0L
                 }.also { require(it.all { amount -> amount > 0L } && it.sum() == financed) }
             }
             InstallmentPattern.EQUAL, InstallmentPattern.ANNUITY -> splitEvenly(financed, count)
