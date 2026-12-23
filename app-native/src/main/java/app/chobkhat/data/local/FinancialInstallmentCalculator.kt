@@ -124,6 +124,9 @@ object FinancialInstallmentCalculator {
             }
         }
 
+        require(rows.zipWithNext().all { (a, b) -> b.dueDate > a.dueDate }) {
+            "پس از اعمال تعطیلات، تاریخ دو قسط تکراری یا نامرتب شده است؛ تاریخ‌ها را اصلاح کن."
+        }
         return InstallmentSchedule(
             contractPrincipalMinor = spec.principalMinor,
             downPaymentMinor = spec.downPaymentMinor,
