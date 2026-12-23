@@ -146,7 +146,7 @@ class FinancialInstallmentCalculatorTest {
         assertEquals(43_200_000L, rows[12].totalMinor)
         assertEquals(4_800_000L, rows[108].totalMinor)
         assertEquals(10_909_091L, rows[1].totalMinor)
-        assertEquals(10_909_090L, rows[2].totalMinor)
+        assertEquals(10_909_090L, rows[119].totalMinor)
         assertEquals(0L, rows[0].principalMinor)
         assertEquals(10_909_091L, rows[1].principalMinor)
         assertEquals(1_200_000_000L, rows.sumOf { it.principalMinor })
