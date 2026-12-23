@@ -62,14 +62,10 @@ object InstallmentReminderScheduler {
         NotificationManagerCompat.from(context).cancel(commitmentId.hashCode())
     }
 
-    fun scheduleAllOpen(context: Context) {
-        CoroutineScope(Dispatchers.IO).launch {
-            runCatching {
-                val rows = DatabaseProvider.get(context).financialCommitments()
-                    .getByKindAndStatus("installment", "open")
-                rows.forEach { schedule(context, it) }
-            }
-        }
+    suspend fun scheduleAllOpen(context: Context) {
+        val rows = DatabaseProvider.get(context).financialCommitments()
+            .getByKindAndStatus("installment", "open")
+        rows.forEach { schedule(context, it) }
     }
 
     internal fun scheduleNextDay(context: Context, row: FinancialCommitmentEntity) {
