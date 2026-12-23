@@ -1,6 +1,8 @@
 package app.chobkhat.data.local
 
 import androidx.room.withTransaction
+import app.chobkhat.core.date.financeDateMillis
+import app.chobkhat.core.date.financeTodayDate
 import java.util.UUID
 import org.json.JSONObject
 
@@ -23,6 +25,10 @@ suspend fun rescheduleInstallmentPlan(
             "تعداد جدید نمی‌تواند از شماره بالاترین قسط تسویه‌شده کمتر باشد."
         }
         val openRows = currentRows.filter { it.status == "open" }
+        val today = financeTodayDate()
+        require(openRows.none { installmentLateFeeForRow(it, today) > 0L }) {
+            "ابتدا جریمه دیرکرد اقساط معوق را تسویه کن؛ سپس می‌توانی برنامه را بازقسط‌بندی کنی."
+        }
         val paidById = openRows.associate { row ->
             val individual = db.financialCommitmentPayments().getForCommitment(row.id).sumOf { it.amountMinor }
             val allocated = db.financialCommitmentPaymentAllocations().getForCommitment(row.id).sumOf { it.amountMinor }
@@ -61,9 +67,17 @@ suspend fun rescheduleInstallmentPlan(
         val shares = distributeRemainingInstallmentBalance(remainingTotal, newOpenCount)
         val template = openRows.firstOrNull() ?: currentRows.first()
         val planGroupId = template.groupId.ifBlank { UUID.randomUUID().toString() }
-        val firstDue = openRows.minByOrNull { it.dueDate }?.dueDate ?: template.dueDate
+        val earliestDue = openRows.minByOrNull { it.dueDate }?.dueDate ?: template.dueDate
+        val firstDue = if ((financeDateMillis(earliestDue) ?: Long.MIN_VALUE) <
+            (financeDateMillis(today) ?: Long.MAX_VALUE)) today else earliestDue
         val intervalDays = JSONObject(template.payloadJson).optInt("frequencyDays", 0).coerceAtLeast(0)
-        val scheduledPayable = Math.addExact(completedRows.fold(0L) { total, row -> Math.addExact(total, row.amountMinor) }, remainingTotal)
+        val partialPaidTotal = partiallyPaidRows.fold(0L) { total, row ->
+            Math.addExact(total, paidById[row.id] ?: 0L)
+        }
+        val scheduledPayable = Math.addExact(
+            Math.addExact(completedRows.fold(0L) { total, row -> Math.addExact(total, row.amountMinor) }, partialPaidTotal),
+            remainingTotal
+        )
         val advanceMinor = db.financialCommitmentPlanAdvances().get(planGroupId)?.amountMinor
             ?: JSONObject(template.payloadJson).optLong("downPaymentMinor", 0L)
         val originalContractAmount = JSONObject(template.payloadJson).optLong(
