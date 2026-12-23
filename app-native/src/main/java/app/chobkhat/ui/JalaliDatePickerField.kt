@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.chobkhat.core.date.financeDateLabel
 import app.chobkhat.core.date.financeDateMillis
 import app.chobkhat.core.date.financeLatinDigits
+import app.chobkhat.core.date.normalizeFinanceDate
 import app.chobkhat.core.date.financeTodayDate
 
 private val jalaliMonthNames = listOf(
@@ -113,7 +114,7 @@ internal fun JalaliDatePickerField(
             },
             confirmButton = {
                 TextButton(enabled = valid, onClick = {
-                    onValueChange(candidate)
+                    onValueChange(normalizeFinanceDate(candidate))
                     open = false
                 }) { Text("تأیید") }
             },
