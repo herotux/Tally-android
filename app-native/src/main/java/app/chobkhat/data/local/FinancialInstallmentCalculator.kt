@@ -58,7 +58,7 @@ object FinancialInstallmentCalculator {
     ): InstallmentSchedule {
         require(spec.principalMinor > 0L) { "مبلغ قرارداد باید بیشتر از صفر باشد." }
         require(spec.installmentCount in 1..600) { "تعداد اقساط باید بین ۱ تا ۶۰۰ باشد." }
-        require(spec.downPaymentMinor in 0L..spec.principalMinor) { "پیش‌پرداخت معتبر نیست." }
+        require(spec.downPaymentMinor in 0L until spec.principalMinor) { "پیش‌پرداخت باید کمتر از مبلغ قرارداد باشد." }
         require(spec.intervalDays >= 0) { "فاصله اقساط معتبر نیست." }
         require(spec.interestRateBasisPoints >= 0) { "نرخ سود نمی‌تواند منفی باشد." }
         require(spec.interestMode != InstallmentInterestMode.NONE || spec.interestRateBasisPoints == 0) {
@@ -66,7 +66,7 @@ object FinancialInstallmentCalculator {
         }
 
         val financed = spec.principalMinor - spec.downPaymentMinor
-        require(financed > 0L || spec.installmentCount == 1) { "پس از پیش‌پرداخت، مبلغی برای قسط‌بندی باقی نمانده است." }
+        require(financed > 0L) { "پس از پیش‌پرداخت، مبلغی برای قسط‌بندی باقی نمانده است." }
         val principalParts = principalParts(spec, financed)
         if (spec.pattern == InstallmentPattern.CUSTOM) {
             require(spec.customDueDates.size == spec.installmentCount) { "برای هر قسط باید تاریخ سررسید تعیین شود." }
