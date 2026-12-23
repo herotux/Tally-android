@@ -30,6 +30,9 @@ object InstallmentBackupManager {
             advances.mapNotNullTo(this) { it.transactionId.takeIf(String::isNotBlank) }
         }
         val transactions = transactionIds.mapNotNull { db.transactions().get(it) }
+        require(transactions.map { it.id }.toSet() == transactionIds) {
+            "یکی از تراکنش‌های مرتبط با اقساط در دفتر حساب پیدا نشد؛ پشتیبان کامل ساخته نشد."
+        }
         val root = JSONObject()
             .put("format", FORMAT)
             .put("version", VERSION)
@@ -191,6 +194,10 @@ object InstallmentBackupManager {
         require(allocations.all { it.commitmentId in commitmentIds && batchPayments.any { batch -> batch.id == it.paymentId } }) {
             "تخصیص یکی از پرداخت‌های چندقسطی ناقص است."
         }
+        val batchById = batchPayments.associateBy { it.id }
+        require(allocations.groupBy { it.paymentId }.all { (paymentId, rows) ->
+            rows.sumOf { it.amountMinor } <= (batchById[paymentId]?.amountMinor ?: 0L)
+        }) { "جمع تخصیص‌های یک پرداخت چندقسطی از مبلغ همان پرداخت بیشتر است." }
         val accountIds = (payments.map { it.accountId } + batchPayments.map { it.accountId } + advances.map { it.accountId } +
             transactions.map { it.accountId }).toSet()
         accountIds.forEach { id ->
