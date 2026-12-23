@@ -257,10 +257,11 @@ fun allocateInstallmentPayment(
 fun validateManualInstallmentAllocations(
     amountMinor: Long,
     targets: List<InstallmentPaymentTarget>,
-    allocations: List<InstallmentPaymentAllocation>
+    allocations: List<InstallmentPaymentAllocation>,
+    allowUnallocated: Boolean = false
 ): List<InstallmentPaymentAllocation> {
     require(amountMinor > 0L) { "مبلغ پرداخت باید بیشتر از صفر باشد." }
-    require(allocations.isNotEmpty()) { "حداقل یک قسط را برای تخصیص انتخاب کن." }
+    require(allocations.isNotEmpty() || allowUnallocated) { "حداقل یک قسط را برای تخصیص انتخاب کن." }
     require(allocations.all { it.amountMinor > 0L }) { "مبلغ تخصیص هر قسط باید بیشتر از صفر باشد." }
     require(allocations.map { it.commitmentId }.distinct().size == allocations.size) {
         "یک قسط را دوبار انتخاب کرده‌ای."
@@ -270,8 +271,9 @@ fun validateManualInstallmentAllocations(
         val target = targetById[allocation.commitmentId] ?: error("یکی از اقساط انتخاب‌شده پیدا نشد.")
         require(allocation.amountMinor <= target.remainingMinor) { "مبلغ تخصیص از مانده قسط بیشتر است." }
     }
-    require(allocations.fold(0L) { total, item -> Math.addExact(total, item.amountMinor) } == amountMinor) {
-        "جمع مبالغ تخصیص باید دقیقاً برابر مبلغ پرداخت باشد."
+    val allocatedTotal = allocations.fold(0L) { total, item -> Math.addExact(total, item.amountMinor) }
+    require(allocatedTotal <= amountMinor && (allowUnallocated || allocatedTotal == amountMinor)) {
+        "جمع مبالغ تخصیص نمی‌تواند از مبلغ پرداخت بیشتر باشد و باید مازاد مجاز باشد."
     }
     return allocations.sortedBy { targetById[it.commitmentId]?.part ?: Int.MAX_VALUE }
 }
