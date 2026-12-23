@@ -234,6 +234,24 @@ object InstallmentBackupManager {
                 "واحد پول حساب موجود با نسخه پشتیبان متفاوت است: ${saved.name}"
             }
         }
+        payments.forEach { saved ->
+            val existing = db.financialCommitmentPayments().get(saved.id)
+            require(existing == null || existing == saved) {
+                "پرداختی با شناسه یکسان اما اطلاعات متفاوت در برنامه وجود دارد: ${saved.id}"
+            }
+        }
+        batchPayments.forEach { saved ->
+            val existing = db.financialCommitmentBatchPayments().get(saved.id)
+            require(existing == null || existing == saved) {
+                "پرداخت چندقسطی با شناسه یکسان اما اطلاعات متفاوت در برنامه وجود دارد: ${saved.id}"
+            }
+        }
+        advances.forEach { saved ->
+            val existing = db.financialCommitmentPlanAdvances().get(saved.groupId)
+            require(existing == null || existing == saved) {
+                "پیش‌پرداخت برنامه با شناسه یکسان اما اطلاعات متفاوت در برنامه وجود دارد: ${saved.groupId}"
+            }
+        }
         val transactionById = transactions.associateBy { it.id }
         val referencedTransactionIds = (payments.map { it.transactionId } + batchPayments.map { it.transactionId } +
             advances.map { it.transactionId }).filter { it.isNotBlank() }.toSet()
@@ -258,7 +276,10 @@ object InstallmentBackupManager {
             }
             db.financialCommitments().upsertAll(commitments)
             payments.forEach { db.financialCommitmentPayments().upsert(it) }
-            batchPayments.forEach { db.financialCommitmentBatchPayments().upsert(it) }
+            batchPayments.forEach { batch ->
+                db.financialCommitmentPaymentAllocations().deleteForPayment(batch.id)
+                db.financialCommitmentBatchPayments().upsert(batch)
+            }
             db.financialCommitmentPaymentAllocations().upsertAll(allocations)
             advances.forEach { db.financialCommitmentPlanAdvances().upsert(it) }
         }
