@@ -1442,7 +1442,7 @@ private fun CommitmentPaymentDialog(item: FinancialCommitmentEntity, accounts: L
             Text(item.title + " · مانده " + formatAmount(remainingMinor))
             AmountField(value = amount, onValueChange = { amount = it; error = "" },
                 label = "مبلغ این پرداخت", currency = if (item.currencyCode == "IRR") "ریال" else if (item.currencyCode == "IRT") "تومان" else item.currencyCode)
-            OutlinedTextField(date, { date = it.take(10); error = "" }, label = { Text("تاریخ پرداخت (شمسی)") }, singleLine = true)
+            JalaliDatePickerField(date, { date = it; error = "" }, "تاریخ پرداخت (شمسی)")
             OutlinedTextField(note, { note = it }, label = { Text("توضیحات (اختیاری)") }, singleLine = true)
             Box {
                 OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -1612,8 +1612,7 @@ private fun BatchInstallmentPaymentDialog(
                     Checkbox(checked = allowCredit, onCheckedChange = { allowCredit = it; error = "" })
                     Text("نگهداری مبلغ مازاد به‌عنوان اعتبار برای اقساط آینده")
                 }
-                OutlinedTextField(date, { date = it.take(10); error = "" }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("تاریخ پرداخت (شمسی)") }, singleLine = true)
+                JalaliDatePickerField(date, { date = it; error = "" }, "تاریخ پرداخت (شمسی)")
                 OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(),
                     label = { Text("توضیحات (اختیاری)") }, singleLine = true)
                 Box {
