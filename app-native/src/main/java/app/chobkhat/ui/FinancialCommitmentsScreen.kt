@@ -1414,7 +1414,7 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
                 })
                 val principalPart = schedulePayload.optLong("principalMinor", item.amountMinor)
                 val interestPart = schedulePayload.optLong("interestMinor", 0L)
-                FinanceDetailLine("اصل قسط", formatAmount(principalPart))
+                FinanceDetailLine(if (schedulePattern == "stepped") "مبلغ قسط" else "اصل قسط", formatAmount(principalPart))
                 if (interestPart > 0L) FinanceDetailLine("سود قسط", formatAmount(interestPart))
                 FinanceDetailLine("پرداخت‌شده", formatAmount(paidMinor))
                 if (lateFeeMinor > 0L) FinanceDetailLine("جریمه دیرکرد", formatAmount(lateFeeMinor))
