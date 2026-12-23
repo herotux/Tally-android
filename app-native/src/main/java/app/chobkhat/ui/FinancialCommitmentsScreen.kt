@@ -130,7 +130,18 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     var loanStatusFilter by rememberSaveable { mutableStateOf("all") }
     var loanQuery by rememberSaveable { mutableStateOf("") }
     val selectedRange = selectedPeriod?.let { homeDateRange(it, periodAnchor, rangeStart, rangeEnd) }
-    val today = remember { financeTodayDate() }
+    val today = financeTodayDate()
+
+    fun lateFeeForCommitment(row: FinancialCommitmentEntity): Long =
+        if (row.kind == "installment") installmentLateFeeForRow(row, today) else 0L
+    fun totalDueForCommitment(row: FinancialCommitmentEntity): Long =
+        if (row.kind == "installment") installmentTotalDueMinor(row, today) else row.amountMinor
+    fun overdueForCommitment(row: FinancialCommitmentEntity): Boolean =
+        if (row.kind == "installment") installmentIsOverdue(row, today) else financeIsOverdue(row.dueDate, today)
+
+    val lateFeesById = remember(commitments, today) {
+        commitments.associate { it.id to lateFeeForCommitment(it) }
+    }
 
     fun loanLeft(id: String): Long = loanOutstandingById[id] ?: 0L
 
@@ -152,9 +163,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     val paidForRow = paidForCommitment(row.id)
                     val partialForRow = row.kind == "installment" && paidForRow > 0L && paidForRow < row.amountMinor
                     val statusOk = when (statusFilter) {
-                        "open" -> row.status == "open" && paidForRow == 0L && !financeIsOverdue(row.dueDate, today)
+                        "open" -> row.status == "open" && paidForRow == 0L && !overdueForCommitment(row)
                         "partial" -> partialForRow
-                        "overdue" -> row.status == "open" && financeIsOverdue(row.dueDate, today)
+                        "overdue" -> row.status == "open" && overdueForCommitment(row)
                         "done" -> row.status == "done"
                         "returned" -> row.status == "returned"
                         else -> true
@@ -168,7 +179,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 filteredRows.filter { row ->
                     val date = financeDateMillis(row.dueDate)
                     date != null && (selectedRange == null || (date >= selectedRange.start && date < selectedRange.end)) &&
-                        !(row.status == "open" && financeIsOverdue(row.dueDate, today))
+                        !(row.status == "open" && overdueForCommitment(row))
                 }
             }
             val overdueRows = remember(filteredRows, today) {
@@ -226,7 +237,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 Text("برنامه‌های اقساط", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                     items(plans, key = { group -> group.first().groupId.ifBlank { group.first().id } }) { group ->
-                        InstallmentPlanCard(group, commitmentPayments, paymentAllocations, planAdvances,
+                        InstallmentPlanCard(group, commitmentPayments, paymentAllocations, planAdvances, lateFeesById,
                             onClick = { selectedCommitment = group.firstOrNull { it.status == "open" } ?: group.first() },
                             onBatchPayment = { batchPaymentPlan = group },
                             onReschedule = { reschedulePlan = group })
@@ -238,7 +249,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 if (tab == 0) {
                     item { Text("سررسیدهای بازه انتخابی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     if (dueRows.isEmpty()) item { FinanceEmpty("در این بازه سررسیدی وجود ندارد.") }
-                    else items(dueRows, key = { "due-" + it.id }) { row -> CommitmentCard(row, today, paidForCommitment(row.id)) { selectedCommitment = row } }
+                    else items(dueRows, key = { "due-" + it.id }) { row -> CommitmentCard(row, today, paidForCommitment(row.id), lateFeeForCommitment(row)) { selectedCommitment = row } }
                     item { Text("اقساط معوق", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     if (overdueRows.isEmpty()) item { FinanceEmpty("قسط معوقی وجود ندارد.") }
                     else items(overdueRows, key = { "late-" + it.id }) { row -> CommitmentCard(row, today, paidForCommitment(row.id)) { selectedCommitment = row } }
@@ -250,7 +261,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         }
                     }
                     if (filteredRows.isEmpty()) item { FinanceEmpty("چکی با این فیلترها پیدا نشد.") }
-                    else items(filteredRows, key = { it.id }) { row -> CommitmentCard(row, today) { selectedCommitment = row } }
+                    else items(filteredRows, key = { it.id }) { row -> CommitmentCard(row, today, lateFeeMinor = 0L) { selectedCommitment = row } }
                 }
             }
         } else {
