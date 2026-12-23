@@ -3,7 +3,7 @@ package app.chobkhat.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,7 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -282,10 +282,12 @@ internal fun FinancialRecordWizardSheet(
                 when (step) {
                     0 -> {
                         if (!isLoan) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = direction == "pay", onClick = { direction = "pay" }, label = { Text("پرداختنی") })
-                                FilterChip(selected = direction == "receive", onClick = { direction = "receive" }, label = { Text("دریافتنی") })
-                            }
+                            WizardChoiceGrid(
+                                label = "نوع برنامه",
+                                options = listOf("pay" to "پرداختنی", "receive" to "دریافتنی"),
+                                selected = direction,
+                                onSelected = { direction = it; error = "" }
+                            )
                             OutlinedTextField(title, { title = it; error = "" }, modifier = Modifier.fillMaxWidth(),
                                 label = { Text("عنوان") }, singleLine = true)
                         }
@@ -363,11 +365,12 @@ internal fun FinancialRecordWizardSheet(
                                     Text("پیش‌پرداخت همین حالا در گردش حساب ثبت می‌شود و از اصل مبلغ قسط‌بندی‌شده کم خواهد شد.",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Text("مبلغ واردشده مربوط به چیست؟", style = MaterialTheme.typography.labelLarge)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(selected = amountMode == "total", onClick = { amountMode = "total" }, label = { Text("کل قرارداد") })
-                                    FilterChip(selected = amountMode == "each", onClick = { amountMode = "each" }, label = { Text("هر قسط") })
-                                }
+                                WizardChoiceGrid(
+                                    label = "مبلغ واردشده مربوط به چیست؟",
+                                    options = listOf("total" to "کل قرارداد", "each" to "مبلغ هر قسط"),
+                                    selected = amountMode,
+                                    onSelected = { amountMode = it; error = "" }
+                                )
                                 OutlinedTextField(count, { count = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
                                     modifier = Modifier.fillMaxWidth(), label = { Text("تعداد اقساط") }, singleLine = true)
                             } else {
@@ -378,12 +381,12 @@ internal fun FinancialRecordWizardSheet(
                                     else "برای حفظ روش قسط‌بندی و سود محاسبه‌شده، مبلغ این برنامه از این بخش قابل تغییر نیست.",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text("فاصله پرداخت", style = MaterialTheme.typography.labelLarge)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(selected = frequencyDays == 7, onClick = { frequencyDays = 7 }, label = { Text("هفتگی") })
-                                FilterChip(selected = frequencyDays == 14, onClick = { frequencyDays = 14 }, label = { Text("دو هفته") })
-                                FilterChip(selected = frequencyDays == 0, onClick = { frequencyDays = 0 }, label = { Text("ماهانه") })
-                            }
+                            WizardChoiceGrid(
+                                label = "فاصله پرداخت",
+                                options = listOf("7" to "هفتگی", "14" to "هر دو هفته", "0" to "ماهانه"),
+                                selected = frequencyDays.toString(),
+                                onSelected = { frequencyDays = it.toInt(); error = "" }
+                            )
                             if (initial != null && installmentPattern == "custom") {
                                 OutlinedTextField(customDates, { customDates = it; error = "" }, modifier = Modifier.fillMaxWidth(),
                                     label = { Text("تاریخ سررسید اقساط به ترتیب") },
@@ -401,12 +404,12 @@ internal fun FinancialRecordWizardSheet(
                                 supportingText = { Text("تاریخ‌های شمسی را به شکل سال-ماه-روز و با ویرگول جدا کن.") },
                                 minLines = 2
                             )
-                            Text("جریمه دیرکرد", style = MaterialTheme.typography.labelLarge)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(lateFeeMode == "none", { lateFeeMode = "none"; error = "" }, label = { Text("بدون جریمه") })
-                                FilterChip(lateFeeMode == "fixed", { lateFeeMode = "fixed"; error = "" }, label = { Text("مبلغ ثابت") })
-                                FilterChip(lateFeeMode == "monthly", { lateFeeMode = "monthly"; error = "" }, label = { Text("درصد ماهانه") })
-                            }
+                            WizardChoiceGrid(
+                                label = "جریمه دیرکرد",
+                                options = listOf("none" to "بدون جریمه", "fixed" to "مبلغ ثابت", "monthly" to "درصد ماهانه"),
+                                selected = lateFeeMode,
+                                onSelected = { lateFeeMode = it; error = "" }
+                            )
                             OutlinedTextField(lateFeeGraceDays, { lateFeeGraceDays = it.financeLatinDigits().filter(Char::isDigit).take(4); error = "" },
                                 modifier = Modifier.fillMaxWidth(), label = { Text("مهلت ارفاقی (روز)") }, singleLine = true)
                             if (lateFeeMode == "fixed") {
@@ -423,25 +426,24 @@ internal fun FinancialRecordWizardSheet(
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (initial == null) {
-                                Text("روش قسط‌بندی", style = MaterialTheme.typography.labelLarge)
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    maxItemsInEachRow = 2
-                                ) {
-                                    FilterChip(selected = installmentPattern == "equal", onClick = { installmentPattern = "equal"; error = "" }, label = { Text("مساوی") })
-                                    FilterChip(selected = installmentPattern == "increasing", onClick = { installmentPattern = "increasing"; error = "" }, label = { Text("افزایشی") })
-                                    FilterChip(selected = installmentPattern == "decreasing", onClick = { installmentPattern = "decreasing"; error = "" }, label = { Text("کاهشی") })
-                                    FilterChip(selected = installmentPattern == "custom", onClick = { installmentPattern = "custom"; error = "" }, label = { Text("نامنظم") })
-                                    FilterChip(selected = installmentPattern == "balloon", onClick = { installmentPattern = "balloon"; error = "" }, label = { Text("قسط نهایی متفاوت") })
-                                    FilterChip(selected = installmentPattern == "annuity", onClick = { installmentPattern = "annuity"; error = "" }, label = { Text("سود اقساط مساوی") })
-                                    FilterChip(
-                                        selected = installmentPattern == "stepped",
-                                        onClick = { installmentPattern = "stepped"; amountMode = "total"; interestMode = "none"; error = "" },
-                                        label = { Text("اقساط پلکانی") }
-                                    )
-                                }
+                                WizardChoiceGrid(
+                                    label = "روش قسط‌بندی",
+                                    options = listOf(
+                                        "equal" to "مساوی",
+                                        "increasing" to "افزایشی",
+                                        "decreasing" to "کاهشی",
+                                        "custom" to "نامنظم",
+                                        "balloon" to "قسط نهایی متفاوت",
+                                        "annuity" to "سود اقساط مساوی",
+                                        "stepped" to "اقساط پلکانی"
+                                    ),
+                                    selected = installmentPattern,
+                                    onSelected = {
+                                        installmentPattern = it
+                                        if (it == "stepped") { amountMode = "total"; interestMode = "none" }
+                                        error = ""
+                                    }
+                                )
                                 Text(
                                     "یک روش را انتخاب کن؛ گزینه‌های مربوط به همان روش در ادامه نمایش داده می‌شوند.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -482,12 +484,12 @@ internal fun FinancialRecordWizardSheet(
                                         supportingText = { Text("تاریخ‌های شمسی را به شکل سال-ماه-روز و با ویرگول جدا کن.") }, minLines = 2)
                                 }
                                 if (installmentPattern != "stepped") {
-                                    Text("روش محاسبه سود", style = MaterialTheme.typography.labelLarge)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        FilterChip(interestMode == "none", { interestMode = "none" }, label = { Text("بدون سود") })
-                                        FilterChip(interestMode == "flat", { interestMode = "flat" }, label = { Text("سود ثابت") })
-                                        FilterChip(interestMode == "reducing", { interestMode = "reducing" }, label = { Text("سود مانده") })
-                                    }
+                                    WizardChoiceGrid(
+                                        label = "روش محاسبه سود",
+                                        options = listOf("none" to "بدون سود", "flat" to "سود ثابت", "reducing" to "سود مانده"),
+                                        selected = interestMode,
+                                        onSelected = { interestMode = it; error = "" }
+                                    )
                                     if (interestMode != "none") {
                                         OutlinedTextField(interestPercent, { interestPercent = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
                                             modifier = Modifier.fillMaxWidth(), label = { Text("نرخ سود هر دوره (درصد)") }, singleLine = true)
@@ -599,6 +601,48 @@ internal fun FinancialRecordWizardSheet(
                 }, modifier = Modifier.weight(1f)) {
                     Text(if (step == stepCount - 1) "تأیید و ثبت" else "ادامه")
                 }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun WizardChoiceGrid(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelected: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        options.chunked(2).forEach { rowOptions ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowOptions.forEach { (value, title) ->
+                    val isSelected = selected == value
+                    Surface(
+                        modifier = Modifier.weight(1f).height(54.dp).clickable { onSelected(value) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            if (isSelected) 1.5.dp else 1.dp,
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        )
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+                if (rowOptions.size == 1) Spacer(Modifier.weight(1f).height(54.dp))
             }
         }
     }
