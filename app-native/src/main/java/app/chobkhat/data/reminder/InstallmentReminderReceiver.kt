@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import app.chobkhat.R
 import app.chobkhat.core.date.financeDateLabel
 import app.chobkhat.core.date.financeDateMillis
 import app.chobkhat.core.date.financeTodayDate
