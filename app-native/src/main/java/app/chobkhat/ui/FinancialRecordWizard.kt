@@ -488,8 +488,6 @@ internal fun FinancialRecordWizardSheet(
                                     if (steppedCalculationMode == "annualFee") {
                                         OutlinedTextField(steppedAnnualFeePercent, { steppedAnnualFeePercent = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
                                             modifier = Modifier.fillMaxWidth(), label = { Text("نرخ کارمزد سالانه (درصد)") }, singleLine = true)
-                                        OutlinedTextField(steppedInterval, { steppedInterval = it.financeLatinDigits().filter(Char::isDigit); error = "" },
-                                            modifier = Modifier.fillMaxWidth(), label = { Text("فاصله اقساط ویژه (تعداد قسط)") }, singleLine = true)
                                         Text("قسط‌های ویژه فقط کارمزد همان دوره‌اند؛ قسط‌های عادی اصل وام را به‌صورت مساوی بازپرداخت می‌کنند. مبلغ هر دو نوع قسط خودکار محاسبه می‌شود.",
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     } else {
@@ -533,6 +531,19 @@ internal fun FinancialRecordWizardSheet(
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 Text("نمونه مبلغ قسط اول: ${formatAmount(schedule.installments.firstOrNull()?.totalMinor ?: 0L)}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (installmentPattern == "stepped" && steppedCalculationMode == "annualFee") {
+                                    val firstSpecial = schedule.installments.firstOrNull()
+                                    val nextSpecial = schedule.installments.getOrNull(parsedSteppedInterval)
+                                    val regular = schedule.installments.firstOrNull { it.number > 1 && it.interestMinor == 0L }
+                                    if (firstSpecial != null && regular != null) {
+                                        Text("قسط عادی: ${formatAmount(regular.totalMinor)} · اولین قسط ویژه: ${formatAmount(firstSpecial.totalMinor)}",
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (firstSpecial != null && nextSpecial != null) {
+                                        Text("کاهش قسط ویژه در هر دوره: ${formatAmount(firstSpecial.totalMinor - nextSpecial.totalMinor)}",
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             }
                         }
                         if (type == FinancialWizardType.CHECK) {
