@@ -164,6 +164,27 @@ data class FinancialCommitmentPaymentEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+/** One real account transaction that can be allocated across several planned installments. */
+@Entity(tableName = "financial_commitment_batch_payments", indices = [Index(value = ["dateValue"]), Index(value = ["accountId"])])
+data class FinancialCommitmentBatchPaymentEntity(
+    @PrimaryKey val id: String,
+    val amountMinor: Long,
+    val accountId: String,
+    val dateValue: String,
+    val note: String = "",
+    val transactionId: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+/** Allocation rows describe which part of one batch payment settles each installment. */
+@Entity(tableName = "financial_commitment_payment_allocations", indices = [Index(value = ["paymentId"]), Index(value = ["commitmentId"])])
+data class FinancialCommitmentPaymentAllocationEntity(
+    @PrimaryKey val id: String,
+    val paymentId: String,
+    val commitmentId: String,
+    val amountMinor: Long
+)
+
 /** Planned installments and checks remain outside the account ledger until settlement is confirmed. */
 @Entity(tableName = "financial_commitments", indices = [Index(value = ["dueDate"]), Index(value = ["groupId"]), Index(value = ["kind", "dueDate"])])
 data class FinancialCommitmentEntity(
