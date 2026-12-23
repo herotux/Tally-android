@@ -46,6 +46,34 @@ class FinancialInstallmentCalculatorTest {
     }
 
     @Test
+    fun steppedScheduleUsesAnnualSpecialInstallmentsAndCustomFinalPayment() {
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(
+                principalMinor = 1_500_000_000L,
+                installmentCount = 84,
+                firstDueDate = "1403-01-19",
+                intervalDays = 0,
+                pattern = InstallmentPattern.STEPPED,
+                steppedRegularMinor = 19_481_000L,
+                steppedFirstAnnualMinor = 60_000_000L,
+                steppedAnnualDecreaseMinor = 8_571_640L,
+                steppedFinalMinor = 23_382_899L
+            ), dateForPeriod
+        )
+        val rows = result.installments
+        assertEquals(84, rows.size)
+        assertEquals(60_000_000L, rows[0].totalMinor)
+        assertEquals(19_481_000L, rows[1].totalMinor)
+        assertEquals(51_428_360L, rows[12].totalMinor)
+        assertEquals(42_856_720L, rows[24].totalMinor)
+        assertEquals(8_570_160L, rows[72].totalMinor)
+        assertEquals(23_382_899L, rows[83].totalMinor)
+        assertEquals(1_500_000_000L, rows.sumOf { it.principalMinor })
+        assertEquals(rows.sumOf { it.totalMinor } - 1_500_000_000L, result.totalInterestMinor)
+        assertEquals(rows.sumOf { it.totalMinor }, result.totalPayableMinor)
+    }
+
+    @Test
     fun downPaymentIsRemovedBeforeInstallmentsAreCalculated() {
         val result = FinancialInstallmentCalculator.calculate(
             InstallmentScheduleSpec(1_000L, 3, "D", 30, downPaymentMinor = 250L), dateForPeriod
