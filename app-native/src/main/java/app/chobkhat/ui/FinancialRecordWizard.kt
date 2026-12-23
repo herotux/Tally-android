@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -104,6 +105,8 @@ internal fun FinancialRecordWizardSheet(
     var lateFeeFixed by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optLong("lateFeeFixedMinor", 0L).toString()) }
     var lateFeeRatePercent by remember(initial?.id) { mutableStateOf((JSONObject(initial?.payloadJson ?: "{}").optInt("lateFeeRateBasisPoints", 0) / 100).toString()) }
     var lateFeeCap by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optLong("lateFeeCapMinor", 0L).toString()) }
+    var skipFridays by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optBoolean("skipFridays", false)) }
+    var holidayDates by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optString("holidayDates", "")) }
     var checkNo by remember(initial?.id) { mutableStateOf(initial?.checkNumber.orEmpty()) }
     var bank by remember(initial?.id) { mutableStateOf(initial?.bankName.orEmpty()) }
     var note by remember(initial?.id) { mutableStateOf(initial?.note.orEmpty()) }
@@ -137,6 +140,9 @@ internal fun FinancialRecordWizardSheet(
     val customDateTokens = customDates.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }
     val customDueDates = customDateTokens.filter { it.isNotBlank() }
     val customDatesValid = customDateTokens.size == parsedCount && customDateTokens.all { it.isNotBlank() }
+    val holidayDateTokens = holidayDates.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() }
+    val holidayDateSet = holidayDateTokens.toSet()
+    val holidayDatesValid = holidayDateTokens.all { financeDateMillis(it) != null } && holidayDateTokens.size == holidayDateSet.size
     val validDate = Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due.financeLatinDigits())
     val installmentTotal = when (amountMode) {
         "each" -> parsedAmount?.takeIf { parsedCount in 1..360 && it <= Long.MAX_VALUE / parsedCount }?.times(parsedCount)
@@ -172,7 +178,9 @@ internal fun FinancialRecordWizardSheet(
                     customPrincipalAmounts = customPrincipalParts,
                     customDueDates = customDueDates,
                     interestRateBasisPoints = parsedInterestBps,
-                    interestMode = selectedInterestMode
+                    interestMode = selectedInterestMode,
+                    skipFridays = skipFridays,
+                    holidayDates = holidayDateSet
                 ),
                 ::financeInstallmentDate
             )
@@ -201,6 +209,7 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && initial == null && amountMode == "each" && installmentTotal == null -> "مبلغ کل برنامه بیش از حد مجاز است."
                 type == FinancialWizardType.INSTALLMENT && initial == null && (parsedDownPayment < 0L || parsedDownPayment >= (installmentTotal ?: 0L)) -> "پیش‌پرداخت باید کمتر از مبلغ کل قرارداد باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && parsedDownPayment > 0L && (advanceAccount == null || advanceAccount.currencyCode != currency) -> "برای پیش‌پرداخت، حسابی با واحد پول یکسان انتخاب کن."
+                type == FinancialWizardType.INSTALLMENT && !holidayDatesValid -> "یکی از تاریخ‌های تعطیل واردشده معتبر یا یکتا نیست."
                 type == FinancialWizardType.INSTALLMENT && (parsedGraceDays == null || parsedGraceDays !in 0..3650) -> "مهلت ارفاقی باید بین صفر تا ۳۶۵۰ روز باشد."
                 type == FinancialWizardType.INSTALLMENT && (parsedLateFeeFixed == null || parsedLateFeeFixed < 0L || parsedLateFeeCap == null || parsedLateFeeCap < 0L) -> "مبالغ جریمه دیرکرد معتبر نیستند."
                 type == FinancialWizardType.INSTALLMENT && lateFeeMode == "fixed" && parsedLateFeeFixed <= 0L -> "مبلغ جریمه ثابت باید بیشتر از صفر باشد."
@@ -358,6 +367,18 @@ internal fun FinancialRecordWizardSheet(
                                     label = { Text("تاریخ سررسید اقساط به ترتیب") },
                                     supportingText = { Text("تاریخ‌های شمسی را به شکل سال-ماه-روز و با ویرگول جدا کن.") }, minLines = 2)
                             }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = skipFridays, onCheckedChange = { skipFridays = it; error = "" })
+                                Text("سررسید جمعه به روز کاری بعد منتقل شود")
+                            }
+                            OutlinedTextField(
+                                value = holidayDates,
+                                onValueChange = { holidayDates = it; error = "" },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("تعطیلات دلخواه (اختیاری)") },
+                                supportingText = { Text("تاریخ‌های شمسی را به شکل سال-ماه-روز و با ویرگول جدا کن.") },
+                                minLines = 2
+                            )
                             Text("جریمه دیرکرد", style = MaterialTheme.typography.labelLarge)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FilterChip(lateFeeMode == "none", { lateFeeMode = "none"; error = "" }, label = { Text("بدون جریمه") })
@@ -511,7 +532,9 @@ internal fun FinancialRecordWizardSheet(
                                      .put("lateFeeGraceDays", parsedGraceDays ?: 0)
                                      .put("lateFeeFixedMinor", parsedLateFeeFixed ?: 0L)
                                      .put("lateFeeRateBasisPoints", parsedLateFeeRateBps)
-                                     .put("lateFeeCapMinor", parsedLateFeeCap ?: 0L).toString())
+                                     .put("lateFeeCapMinor", parsedLateFeeCap ?: 0L)
+                                     .put("skipFridays", skipFridays)
+                                     .put("holidayDates", holidayDates).toString())
                         }
                     }
                 }, modifier = Modifier.weight(1f)) {
