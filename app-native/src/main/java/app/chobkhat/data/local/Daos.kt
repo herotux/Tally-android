@@ -16,6 +16,9 @@ interface AccountDao {
     @Query("SELECT * FROM accounts ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<AccountEntity>>
 
+    @Query("SELECT * FROM accounts WHERE id = :accountId LIMIT 1")
+    suspend fun get(accountId: String): AccountEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(account: AccountEntity)
 
@@ -347,6 +350,9 @@ interface FinancialCommitmentPaymentDao {
     @Query("SELECT * FROM financial_commitment_payments WHERE commitmentId = :commitmentId ORDER BY dateValue, createdAt")
     fun observeForCommitment(commitmentId: String): Flow<List<FinancialCommitmentPaymentEntity>>
 
+    @Query("SELECT * FROM financial_commitment_payments")
+    suspend fun getAll(): List<FinancialCommitmentPaymentEntity>
+
     @Query("SELECT * FROM financial_commitment_payments WHERE commitmentId = :commitmentId ORDER BY dateValue, createdAt")
     suspend fun getForCommitment(commitmentId: String): List<FinancialCommitmentPaymentEntity>
 
@@ -368,6 +374,9 @@ interface FinancialCommitmentBatchPaymentDao {
     @Query("SELECT * FROM financial_commitment_batch_payments ORDER BY dateValue DESC, createdAt DESC")
     fun observeAll(): Flow<List<FinancialCommitmentBatchPaymentEntity>>
 
+    @Query("SELECT * FROM financial_commitment_batch_payments")
+    suspend fun getAll(): List<FinancialCommitmentBatchPaymentEntity>
+
     @Query("SELECT * FROM financial_commitment_batch_payments WHERE id = :id LIMIT 1")
     suspend fun get(id: String): FinancialCommitmentBatchPaymentEntity?
 
@@ -385,6 +394,9 @@ interface FinancialCommitmentBatchPaymentDao {
 interface FinancialCommitmentPaymentAllocationDao {
     @Query("SELECT * FROM financial_commitment_payment_allocations")
     fun observeAll(): Flow<List<FinancialCommitmentPaymentAllocationEntity>>
+
+    @Query("SELECT * FROM financial_commitment_payment_allocations")
+    suspend fun getAll(): List<FinancialCommitmentPaymentAllocationEntity>
 
     @Query("SELECT * FROM financial_commitment_payment_allocations WHERE paymentId = :paymentId")
     suspend fun getForPayment(paymentId: String): List<FinancialCommitmentPaymentAllocationEntity>
@@ -407,6 +419,9 @@ interface FinancialCommitmentPlanAdvanceDao {
     @Query("SELECT * FROM financial_commitment_plan_advances")
     fun observeAll(): Flow<List<FinancialCommitmentPlanAdvanceEntity>>
 
+    @Query("SELECT * FROM financial_commitment_plan_advances")
+    suspend fun getAll(): List<FinancialCommitmentPlanAdvanceEntity>
+
     @Query("SELECT * FROM financial_commitment_plan_advances WHERE groupId = :groupId LIMIT 1")
     suspend fun get(groupId: String): FinancialCommitmentPlanAdvanceEntity?
 
@@ -427,6 +442,9 @@ interface FinancialCommitmentDao {
 
     @Query("SELECT * FROM financial_commitments ORDER BY dueDate, createdAt")
     fun observeAll(): Flow<List<FinancialCommitmentEntity>>
+
+    @Query("SELECT * FROM financial_commitments WHERE kind = 'installment' ORDER BY dueDate, createdAt")
+    suspend fun getAllInstallments(): List<FinancialCommitmentEntity>
 
     @Query("SELECT * FROM financial_commitments WHERE id = :id LIMIT 1")
     suspend fun get(id: String): FinancialCommitmentEntity?
