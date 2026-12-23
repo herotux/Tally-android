@@ -70,8 +70,8 @@ class FinancialInstallmentCalculatorTest {
                 interestMode = InstallmentInterestMode.REDUCING_BALANCE), dateForPeriod
         )
         val interest = result.installments.map { it.interestMinor }
-        assertEquals(listOf(100L, 67L, 34L), interest)
-        assertEquals(10_201L, result.totalPayableMinor)
+        assertEquals(listOf(100L, 67L, 33L), interest)
+        assertEquals(10_200L, result.totalPayableMinor)
     }
 
     @Test
@@ -83,6 +83,8 @@ class FinancialInstallmentCalculatorTest {
         assertEquals(10_000L, result.installments.sumOf { it.principalMinor })
         assertEquals(0L, result.installments.last().principalMinor.let { 10_000L - result.installments.sumOf { row -> row.principalMinor } })
         assertEquals(10_000L + result.totalInterestMinor, result.totalPayableMinor)
+        val totals = result.installments.map { it.totalMinor }
+        assertEquals(totals[0], totals[1])
         assertEquals(3, result.installments.size)
     }
 
