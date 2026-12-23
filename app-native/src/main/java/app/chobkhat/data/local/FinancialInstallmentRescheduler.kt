@@ -54,11 +54,7 @@ suspend fun rescheduleInstallmentPlan(
         val usedParts = completedRows.map { it.part }.toSet()
         val openParts = (1..newTotalCount).filterNot { it in usedParts }
         require(openParts.size == newOpenCount)
-        val shares = if (newOpenCount == 0) emptyList() else {
-            val base = remainingTotal / newOpenCount
-            val remainder = (remainingTotal % newOpenCount).toInt()
-            List(newOpenCount) { index -> base + if (index < remainder) 1L else 0L }
-        }
+        val shares = distributeRemainingInstallmentBalance(remainingTotal, newOpenCount)
         val template = currentRows.first()
         val firstDue = openRows.minByOrNull { it.dueDate }?.dueDate ?: template.dueDate
         val intervalDays = JSONObject(template.payloadJson).optInt("frequencyDays", 0).coerceAtLeast(0)
