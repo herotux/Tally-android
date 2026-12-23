@@ -2,6 +2,7 @@ package app.chobkhat.data.local
 
 import androidx.room.withTransaction
 import app.chobkhat.core.date.financeDateMillis
+import app.chobkhat.core.date.financeTodayDate
 import app.chobkhat.core.date.normalizeFinanceDate
 import java.util.UUID
 import org.json.JSONObject
@@ -30,6 +31,8 @@ suspend fun saveBatchInstallmentPayment(
         require(amountMinor > 0L) { "مبلغ پرداخت باید بیشتر از صفر باشد." }
         val normalizedDate = normalizeFinanceDate(dateValue)
         require(normalizedDate.isNotBlank()) { "تاریخ پرداخت معتبر نیست." }
+        require((financeDateMillis(normalizedDate) ?: Long.MAX_VALUE) <=
+            (financeDateMillis(financeTodayDate()) ?: Long.MIN_VALUE)) { "تاریخ پرداخت نمی‌تواند در آینده باشد." }
         val oldHeader = existingPaymentId?.let { db.financialCommitmentBatchPayments().get(it) }
         val oldAllocations = existingPaymentId?.let { db.financialCommitmentPaymentAllocations().getForPayment(it) }.orEmpty()
         if (existingPaymentId != null) require(oldHeader != null) { "پرداخت چندقسطی پیدا نشد." }
