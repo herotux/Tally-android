@@ -11,7 +11,8 @@ suspend fun rescheduleInstallmentPlan(
     db: ChobKhatDatabase,
     planRows: List<FinancialCommitmentEntity>,
     newTotalCount: Int,
-    dueDateForPeriod: (firstDate: String, periodIndex: Int, intervalDays: Int) -> String
+    dueDateForPeriod: (firstDate: String, periodIndex: Int, intervalDays: Int) -> String,
+    newFirstDueDate: String? = null
 ) {
     db.withTransaction {
         require(newTotalCount in 1..360) { "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد." }
@@ -68,8 +69,11 @@ suspend fun rescheduleInstallmentPlan(
         val template = openRows.firstOrNull() ?: currentRows.first()
         val planGroupId = template.groupId.ifBlank { UUID.randomUUID().toString() }
         val earliestDue = openRows.minByOrNull { it.dueDate }?.dueDate ?: template.dueDate
-        val firstDue = if ((financeDateMillis(earliestDue) ?: Long.MIN_VALUE) <
+        val firstDue = newFirstDueDate?.takeIf { it.isNotBlank() } ?: if ((financeDateMillis(earliestDue) ?: Long.MIN_VALUE) <
             (financeDateMillis(today) ?: Long.MAX_VALUE)) today else earliestDue
+        require(financeDateMillis(firstDue) != null && firstDue.financeLatinDigits() >= today.financeLatinDigits()) {
+            "تاریخ اولین قسط جدید معتبر نیست یا در گذشته قرار دارد."
+        }
         val intervalDays = JSONObject(template.payloadJson).optInt("frequencyDays", 0).coerceAtLeast(0)
         val partialPaidTotal = partiallyPaidRows.fold(0L) { total, row ->
             Math.addExact(total, paidById[row.id] ?: 0L)
