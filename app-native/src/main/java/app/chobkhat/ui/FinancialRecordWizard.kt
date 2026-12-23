@@ -286,14 +286,10 @@ internal fun FinancialRecordWizardSheet(
                                 modifier = Modifier.fillMaxWidth(), label = { Text("واحد پول") }, singleLine = true)
                         }
                         if (isLoan) {
-                            OutlinedTextField(recordDate, { recordDate = it.take(10); error = "" }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("تاریخ ثبت (شمسی)") }, supportingText = { Text("به شکل سال-ماه-روز") }, singleLine = true)
-                            OutlinedTextField(due, { due = it.take(10); error = "" }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("سررسید اختیاری (شمسی)") }, supportingText = { Text("در صورت نداشتن سررسید خالی بگذار") }, singleLine = true)
+                            JalaliDatePickerField(recordDate, { recordDate = it; error = "" }, "تاریخ ثبت (شمسی)")
+                            JalaliDatePickerField(due, { due = it; error = "" }, "سررسید اختیاری (شمسی)", allowEmpty = true)
                         } else {
-                            OutlinedTextField(due, { due = it.take(10); error = "" }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("تاریخ سررسید (شمسی)") },
-                                supportingText = { Text("به شکل سال-ماه-روز") }, singleLine = true)
+                            JalaliDatePickerField(due, { due = it; error = "" }, "تاریخ سررسید (شمسی)")
                         }
                         if (isLoan) {
                             Box {
