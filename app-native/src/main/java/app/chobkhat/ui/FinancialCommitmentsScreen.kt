@@ -803,7 +803,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         text = { Text(it) }, confirmButton = { TextButton(onClick = { notice = null }) { Text("باشه") } }) }
 }
 
-private fun financeInstallmentDate(start: String, index: Int, intervalDays: Int): String {
+internal fun financeInstallmentDate(start: String, index: Int, intervalDays: Int): String {
     if (index == 0) return start
     if (intervalDays == 0) return financeNextMonth(start, index)
     val millis = financeDateMillis(start) ?: return start
