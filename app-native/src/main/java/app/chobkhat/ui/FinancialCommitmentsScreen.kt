@@ -121,11 +121,14 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             val kind = if (tab == 0) "installment" else "check"
             val allRows = commitments
             val normalizedPersonQuery = personQuery.trim()
-            val filteredRows = remember(allRows, directionFilter, statusFilter, normalizedPersonQuery, today) {
+            val filteredRows = remember(allRows, commitmentPayments, directionFilter, statusFilter, normalizedPersonQuery, today) {
                 allRows.asSequence().filter { row ->
                     val directionOk = directionFilter == "all" || row.direction == directionFilter
+                    val paidForRow = commitmentPayments.asSequence().filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
+                    val partialForRow = row.kind == "installment" && paidForRow > 0L && paidForRow < row.amountMinor
                     val statusOk = when (statusFilter) {
-                        "open" -> row.status == "open" && !financeIsOverdue(row.dueDate, today)
+                        "open" -> row.status == "open" && paidForRow == 0L && !financeIsOverdue(row.dueDate, today)
+                        "partial" -> partialForRow
                         "overdue" -> row.status == "open" && financeIsOverdue(row.dueDate, today)
                         "done" -> row.status == "done"
                         "returned" -> row.status == "returned"
@@ -181,7 +184,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 FilterChip(directionFilter == "pay", { directionFilter = "pay" }, label = { Text("پرداختنی") })
                 FilterChip(directionFilter == "receive", { directionFilter = "receive" }, label = { Text("دریافتنی") })
                 FilterChip(statusFilter == "all", { statusFilter = "all" }, label = { Text("همه وضعیت‌ها") })
-                FilterChip(statusFilter == "open", { statusFilter = "open" }, label = { Text("باز") })
+                FilterChip(statusFilter == "open", { statusFilter = "open" }, label = { Text("پرداخت‌نشده") })
+                if (tab == 0) FilterChip(statusFilter == "partial", { statusFilter = "partial" }, label = { Text("پرداخت ناقص") })
                 FilterChip(statusFilter == "overdue", { statusFilter = "overdue" }, label = { Text("معوق") })
                 FilterChip(statusFilter == "done", { statusFilter = "done" }, label = { Text("تسویه‌شده") })
                 if (tab == 1) FilterChip(statusFilter == "returned", { statusFilter = "returned" }, label = { Text("برگشت‌خورده") })
@@ -211,7 +215,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     else items(dueRows, key = { "due-" + it.id }) { row -> CommitmentCard(row, today, commitmentPayments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }) { selectedCommitment = row } }
                     item { Text("اقساط معوق", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     if (overdueRows.isEmpty()) item { FinanceEmpty("قسط معوقی وجود ندارد.") }
-                    else items(overdueRows, key = { "late-" + it.id }) { row -> CommitmentCard(row, today) { selectedCommitment = row } }
+                    else items(overdueRows, key = { "late-" + it.id }) { row -> CommitmentCard(row, today, commitmentPayments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }) { selectedCommitment = row } }
                 } else {
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
