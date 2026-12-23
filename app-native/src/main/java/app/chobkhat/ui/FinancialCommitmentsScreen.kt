@@ -69,6 +69,16 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         else flowOf(emptyList<FinancialCommitmentPaymentEntity>())
     }
     val commitmentPayments by commitmentPaymentsFlow.collectAsState(initial = emptyList())
+    val batchPaymentsFlow = remember(db, tab) {
+        if (tab == 0) db.financialCommitmentBatchPayments().observeAll()
+        else flowOf(emptyList<FinancialCommitmentBatchPaymentEntity>())
+    }
+    val paymentAllocationsFlow = remember(db, tab) {
+        if (tab == 0) db.financialCommitmentPaymentAllocations().observeAll()
+        else flowOf(emptyList<FinancialCommitmentPaymentAllocationEntity>())
+    }
+    val batchPayments by batchPaymentsFlow.collectAsState(initial = emptyList())
+    val paymentAllocations by paymentAllocationsFlow.collectAsState(initial = emptyList())
     val loans by loansFlow.collectAsState(initial = emptyList())
     val loanEntries by loanEntriesFlow.collectAsState(initial = emptyList())
     val loanEntriesByLoan = remember(loanEntries) { loanEntries.groupBy { it.loanId } }
@@ -80,6 +90,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     val loanOutstandingById = remember(loanBalancesById) {
         loanBalancesById.mapValues { it.value.remainingMinor }
     }
+    fun paidForCommitment(commitmentId: String): Long =
+        commitmentPayments.asSequence().filter { it.commitmentId == commitmentId }.sumOf { it.amountMinor } +
+            paymentAllocations.asSequence().filter { it.commitmentId == commitmentId }.sumOf { it.amountMinor }
     var showEditor by remember { mutableStateOf(false) }
     var editCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var selectedCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
@@ -121,10 +134,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             val kind = if (tab == 0) "installment" else "check"
             val allRows = commitments
             val normalizedPersonQuery = personQuery.trim()
-            val filteredRows = remember(allRows, commitmentPayments, directionFilter, statusFilter, normalizedPersonQuery, today) {
+            val filteredRows = remember(allRows, commitmentPayments, paymentAllocations, directionFilter, statusFilter, normalizedPersonQuery, today) {
                 allRows.asSequence().filter { row ->
                     val directionOk = directionFilter == "all" || row.direction == directionFilter
-                    val paidForRow = commitmentPayments.asSequence().filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
+                    val paidForRow = paidForCommitment(row.id)
                     val partialForRow = row.kind == "installment" && paidForRow > 0L && paidForRow < row.amountMinor
                     val statusOk = when (statusFilter) {
                         "open" -> row.status == "open" && paidForRow == 0L && !financeIsOverdue(row.dueDate, today)
@@ -201,7 +214,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 Text("برنامه‌های اقساط", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                     items(plans, key = { group -> group.first().groupId.ifBlank { group.first().id } }) { group ->
-                        InstallmentPlanCard(group, commitmentPayments) {
+                        InstallmentPlanCard(group, commitmentPayments, paymentAllocations) {
                             selectedCommitment = group.firstOrNull { it.status == "open" } ?: group.first()
                         }
                     }
@@ -212,10 +225,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 if (tab == 0) {
                     item { Text("سررسیدهای بازه انتخابی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     if (dueRows.isEmpty()) item { FinanceEmpty("در این بازه سررسیدی وجود ندارد.") }
-                    else items(dueRows, key = { "due-" + it.id }) { row -> CommitmentCard(row, today, commitmentPayments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }) { selectedCommitment = row } }
+                    else items(dueRows, key = { "due-" + it.id }) { row -> CommitmentCard(row, today, paidForCommitment(row.id)) { selectedCommitment = row } }
                     item { Text("اقساط معوق", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     if (overdueRows.isEmpty()) item { FinanceEmpty("قسط معوقی وجود ندارد.") }
-                    else items(overdueRows, key = { "late-" + it.id }) { row -> CommitmentCard(row, today, commitmentPayments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }) { selectedCommitment = row } }
+                    else items(overdueRows, key = { "late-" + it.id }) { row -> CommitmentCard(row, today, paidForCommitment(row.id)) { selectedCommitment = row } }
                 } else {
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -314,10 +327,11 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             val openRows = commitments.filter { it.groupId == old.groupId && it.status == "open" }
                             require(openRows.isNotEmpty()) { "قسط بازی برای ویرایش وجود ندارد." }
                             require(currency == old.currencyCode || openRows.none { row ->
-                                commitmentPayments.any { it.commitmentId == row.id }
+                                commitmentPayments.any { it.commitmentId == row.id } ||
+                                    paymentAllocations.any { it.commitmentId == row.id }
                             }) { "واحد پول برنامه‌ای که پرداخت دارد قابل تغییر نیست." }
                             val updatedRows = openRows.map { row ->
-                                val paidForRow = commitmentPayments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
+                                val paidForRow = paidForCommitment(row.id)
                                 require(amount >= paidForRow) { "مبلغ هر قسط نمی‌تواند از پرداخت‌های ثبت‌شده کمتر باشد." }
                                 val offset = row.part - old.part
                                 val shiftedDue = financeInstallmentDate(due, offset, intervalDays)
@@ -406,7 +420,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
 
     selectedCommitment?.let { item ->
         val itemPayments = commitmentPayments.filter { it.commitmentId == item.id }
-        val paidMinor = itemPayments.sumOf { it.amountMinor }
+        val paidMinor = paidForCommitment(item.id)
         CommitmentActions(item, paidMinor, itemPayments, onDismiss = { selectedCommitment = null },
             onSettle = { settleCommitment = item; selectedCommitment = null },
             onReturn = { scope.launch { db.financialCommitments().upsert(item.copy(status = "returned")) }; selectedCommitment = null },
@@ -457,7 +471,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     }
 
     editingCommitmentPayment?.let { (item, payment) ->
-        val paidExcludingEdited = commitmentPayments.filter { it.commitmentId == item.id && it.id != payment.id }.sumOf { it.amountMinor }
+        val paidExcludingEdited = commitmentPayments.filter { it.commitmentId == item.id && it.id != payment.id }.sumOf { it.amountMinor } +
+            paymentAllocations.filter { it.commitmentId == item.id }.sumOf { it.amountMinor }
         val allowedMaximum = (item.amountMinor - paidExcludingEdited).coerceAtLeast(0L)
         CommitmentPaymentDialog(item, accounts, allowedMaximum, initialPayment = payment,
             onDismiss = { editingCommitmentPayment = null }) { account, amount, date, note ->
@@ -498,7 +513,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
 
     settleCommitment?.let { item ->
         if (item.kind == "installment") {
-            val paid = commitmentPayments.filter { it.commitmentId == item.id }.sumOf { it.amountMinor }
+            val paid = paidForCommitment(item.id)
             val remaining = (item.amountMinor - paid).coerceAtLeast(0L)
             CommitmentPaymentDialog(item, accounts, remaining, onDismiss = { settleCommitment = null }) { account, amount, date, note ->
                 scope.launch {
@@ -510,7 +525,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             require(amount > 0L)
                             require(financeDateMillis(date) != null)
                             val existing = db.financialCommitmentPayments().getForCommitment(item.id)
-                            val paidBefore = existing.sumOf { it.amountMinor }
+                            val paidBefore = existing.sumOf { it.amountMinor } +
+                                db.financialCommitmentPaymentAllocations().getForCommitment(item.id).sumOf { it.amountMinor }
                             require(amount <= current.amountMinor - paidBefore) { "مبلغ پرداخت از مانده قسط بیشتر است." }
                             val paymentId = UUID.randomUUID().toString()
                             val txnId = UUID.randomUUID().toString()
