@@ -39,6 +39,7 @@ data class InstallmentScheduleSpec(
     val steppedRegularMinor: Long = 0L,
     val steppedFirstAnnualMinor: Long = 0L,
     val steppedAnnualDecreaseMinor: Long = 0L,
+    val steppedInterval: Int = 12,
     val steppedFinalMinor: Long = 0L
 )
 
@@ -201,13 +202,14 @@ object FinancialInstallmentCalculator {
         require(spec.steppedFirstAnnualMinor > 0L) { "مبلغ قسط ویژه سال اول باید بیشتر از صفر باشد." }
         require(spec.steppedAnnualDecreaseMinor >= 0L) { "میزان کاهش سالانه معتبر نیست." }
         require(spec.steppedFinalMinor >= 0L) { "مبلغ قسط پایانی معتبر نیست." }
+        require(spec.steppedInterval in 1..spec.installmentCount) { "فاصله اقساط ویژه معتبر نیست." }
         return List(spec.installmentCount) { index ->
             when {
                 index == spec.installmentCount - 1 && spec.steppedFinalMinor > 0L -> spec.steppedFinalMinor
-                index % 12 == 0 -> {
+                index % spec.steppedInterval == 0 -> {
                     val amount = BigDecimal(spec.steppedFirstAnnualMinor)
                         .subtract(BigDecimal(spec.steppedAnnualDecreaseMinor)
-                            .multiply(BigDecimal(index / 12)))
+                            .multiply(BigDecimal(index / spec.steppedInterval)))
                     require(amount > BigDecimal.ZERO) { "مبلغ قسط ویژه در یکی از سال‌ها صفر یا منفی می‌شود." }
                     amount.longValueExact()
                 }
