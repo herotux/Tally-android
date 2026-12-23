@@ -117,8 +117,12 @@ internal fun FinancialRecordWizardSheet(
     val parsedStep = stepAmount.financeLatinDigits().toLongOrNull() ?: 0L
     val parsedBalloon = balloonAmount.financeLatinDigits().toLongOrNull() ?: 0L
     val parsedInterestBps = if (interestMode == "none") 0 else (interestPercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
-    val customPrincipalParts = customAmounts.split(',', '،', ';', '؛').mapNotNull { it.trim().financeLatinDigits().toLongOrNull() }.filter { it > 0L }
-    val customDueDates = customDates.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() }
+    val customAmountTokens = customAmounts.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }
+    val customPrincipalParts = customAmountTokens.mapNotNull { it.toLongOrNull() }.filter { it > 0L }
+    val customAmountsValid = customAmountTokens.size == parsedCount && customAmountTokens.all { it.toLongOrNull()?.let { value -> value > 0L } == true }
+    val customDateTokens = customDates.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }
+    val customDueDates = customDateTokens.filter { it.isNotBlank() }
+    val customDatesValid = customDateTokens.size == parsedCount && customDateTokens.all { it.isNotBlank() }
     val validDate = Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due.financeLatinDigits())
     val installmentTotal = when (amountMode) {
         "each" -> parsedAmount?.takeIf { parsedCount in 1..360 && it <= Long.MAX_VALUE / parsedCount }?.times(parsedCount)
@@ -185,10 +189,10 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.INCREASING && parsedStep <= 0L -> "مبلغ افزایش هر قسط را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.DECREASING && parsedStep <= 0L -> "مبلغ کاهش هر قسط را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.FINAL_BALLOON && parsedBalloon <= 0L -> "مبلغ قسط نهایی را وارد کن."
-                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && customPrincipalParts.size != parsedCount -> "مبلغ تمام اقساط را با ویرگول جدا کن."
-                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && customDueDates.size != parsedCount -> "تاریخ سررسید تمام اقساط را وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && !customAmountsValid -> "مبلغ تمام اقساط را به ترتیب و با ویرگول وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && !customDatesValid -> "تاریخ سررسید تمام اقساط را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && customDueDates.any { financeDateMillis(it) == null } -> "یکی از تاریخ‌های سررسید معتبر نیست."
-                type == FinancialWizardType.INSTALLMENT && initial != null && installmentPattern == "custom" && customDueDates.size != initial.parts -> "تاریخ تمام اقساط نامنظم را وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial != null && installmentPattern == "custom" && !customDatesValid -> "تاریخ تمام اقساط نامنظم را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial != null && installmentPattern == "custom" && customDueDates.any { financeDateMillis(it) == null } -> "یکی از تاریخ‌های سررسید معتبر نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && generatedSchedule == null -> "ترکیب مبلغ‌ها و روش محاسبه اقساط معتبر نیست."
                 isLoan && account == null -> "حساب را انتخاب کن."
