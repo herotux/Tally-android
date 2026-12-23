@@ -308,7 +308,12 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             val intervalDays = frequencyDays.coerceAtLeast(0)
                             val openRows = commitments.filter { it.groupId == old.groupId && it.status == "open" }
                             require(openRows.isNotEmpty()) { "قسط بازی برای ویرایش وجود ندارد." }
+                            require(currency == old.currencyCode || openRows.none { row ->
+                                commitmentPayments.any { it.commitmentId == row.id }
+                            }) { "واحد پول برنامه‌ای که پرداخت دارد قابل تغییر نیست." }
                             val updatedRows = openRows.map { row ->
+                                val paidForRow = commitmentPayments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
+                                require(amount >= paidForRow) { "مبلغ هر قسط نمی‌تواند از پرداخت‌های ثبت‌شده کمتر باشد." }
                                 val offset = row.part - old.part
                                 val shiftedDue = financeInstallmentDate(due, offset, intervalDays)
                                 row.copy(
