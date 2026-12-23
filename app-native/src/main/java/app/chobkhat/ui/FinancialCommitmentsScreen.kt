@@ -301,7 +301,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     }
 
     if (showEditor) CommitmentWizardSheet(editCommitment, if (tab == 0) "installment" else "check",
-        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, amountMode, frequencyDays, checkNo, bank, note, pattern, stepMinor, balloonMinor, customAmounts, interestRateBps, interestMode ->
+        onDismiss = { showEditor = false; editCommitment = null }) { title, direction, person, amount, currency, due, count, amountMode, frequencyDays, checkNo, bank, note, pattern, stepMinor, balloonMinor, customAmounts, customDates, interestRateBps, interestMode ->
         scope.launch {
             runCatching {
                 db.withTransaction {
@@ -369,6 +369,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     finalBalloonMinor = balloonMinor,
                                     customPrincipalAmounts = customAmounts.split(',', '،', ';', '؛')
                                         .mapNotNull { it.trim().financeLatinDigits().toLongOrNull() }.filter { it > 0L },
+                                    customDueDates = customDates.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() },
                                     interestRateBasisPoints = interestRateBps,
                                     interestMode = selectedInterest
                                 ),
@@ -390,7 +391,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("interestMinor", calculated?.interestMinor ?: 0L)
                                     .put("contractAmount", contractAmount).put("totalPayable", schedule?.totalPayableMinor ?: amount)
                                     .put("schedulePattern", pattern).put("interestRateBasisPoints", interestRateBps)
-                                    .put("interestMode", interestMode).put("amountMode", amountMode).put("frequencyDays", frequencyDays)
+                                    .put("interestMode", interestMode).put("customDates", customDates)
+                                    .put("amountMode", amountMode).put("frequencyDays", frequencyDays)
                                     .put("currency", currency).put("due", dueDate)
                                     .put("checkNo", checkNo).put("bank", bank).put("note", note).toString())
                         }
