@@ -2,6 +2,7 @@ package app.chobkhat.data.local
 
 import androidx.room.withTransaction
 import app.chobkhat.core.date.financeDateMillis
+import app.chobkhat.core.date.normalizeFinanceDate
 import java.util.UUID
 import org.json.JSONObject
 
@@ -26,6 +27,8 @@ suspend fun saveBatchInstallmentPayment(
 ) {
     db.withTransaction {
         require(amountMinor > 0L) { "مبلغ پرداخت باید بیشتر از صفر باشد." }
+        val normalizedDate = normalizeFinanceDate(dateValue)
+        require(normalizedDate.isNotBlank()) { "تاریخ پرداخت معتبر نیست." }
         val oldHeader = existingPaymentId?.let { db.financialCommitmentBatchPayments().get(it) }
         val oldAllocations = existingPaymentId?.let { db.financialCommitmentPaymentAllocations().getForPayment(it) }.orEmpty()
         if (existingPaymentId != null) require(oldHeader != null) { "پرداخت چندقسطی پیدا نشد." }
@@ -74,9 +77,9 @@ suspend fun saveBatchInstallmentPayment(
             account.id,
             if (first.direction == "receive") "دریافت چند قسط: ${first.title}" else "پرداخت چند قسط: ${first.title}",
             signed,
-            financeDateMillis(dateValue) ?: error("تاریخ پرداخت معتبر نیست."),
+            financeDateMillis(normalizedDate) ?: error("تاریخ پرداخت معتبر نیست."),
             if (signed > 0L) "income" else "expense",
-            JSONObject().put("installmentBatchPaymentId", paymentId).put("date", dateValue).toString()
+            JSONObject().put("installmentBatchPaymentId", paymentId).put("date", normalizedDate).toString()
         ))
         db.accounts().adjustBalance(account.id, signed)
         db.financialCommitmentBatchPayments().upsert(
@@ -84,7 +87,7 @@ suspend fun saveBatchInstallmentPayment(
                 id = paymentId,
                 amountMinor = amountMinor,
                 accountId = account.id,
-                dateValue = dateValue,
+                dateValue = normalizedDate,
                 note = note,
                 transactionId = transactionId,
                 createdAt = oldHeader?.createdAt ?: System.currentTimeMillis()
