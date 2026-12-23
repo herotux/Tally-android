@@ -462,6 +462,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         CommitmentActions(
             item, paidMinor, itemPayments,
             batchAllocations = paymentAllocations.filter { it.commitmentId == item.id },
+            allPaymentAllocations = paymentAllocations,
             batchPayments = batchPayments,
             onEditBatchPayment = { paymentId ->
                 val header = batchPayments.firstOrNull { it.id == paymentId }
@@ -1178,6 +1179,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
 private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
     payments: List<FinancialCommitmentPaymentEntity>,
     batchAllocations: List<FinancialCommitmentPaymentAllocationEntity>,
+    allPaymentAllocations: List<FinancialCommitmentPaymentAllocationEntity>,
     batchPayments: List<FinancialCommitmentBatchPaymentEntity>,
     onEditBatchPayment: (String) -> Unit,
     onDeleteBatchPayment: (String) -> Unit,
@@ -1235,6 +1237,10 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
                                 Text(financeDateLabel(batch.dateValue), style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (batch.note.isNotBlank()) Text(batch.note, style = MaterialTheme.typography.labelSmall)
+                                val allocatedTotal = allPaymentAllocations.filter { it.paymentId == batch.id }.sumOf { it.amountMinor }
+                                val credit = (batch.amountMinor - allocatedTotal).coerceAtLeast(0L)
+                                if (credit > 0L) Text("اعتبار باقی‌مانده: ${formatAmount(credit)}",
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                             Row {
                                 TextButton(onClick = { onEditBatchPayment(batch.id) }) { Text("ویرایش") }
@@ -1389,7 +1395,9 @@ private fun BatchInstallmentPaymentDialog(
     var note by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment?.note.orEmpty()) }
     var policy by remember(rows.firstOrNull()?.groupId) { mutableStateOf(InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST) }
     var manualMode by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(initialPayment != null) }
-    var allowCredit by remember(rows.firstOrNull()?.groupId, initialPayment?.id) { mutableStateOf(false) }
+    var allowCredit by remember(rows.firstOrNull()?.groupId, initialPayment?.id) {
+        mutableStateOf(initialPayment != null && initialPayment.amountMinor > initialAllocations.sumOf { it.amountMinor })
+    }
     var manualAmounts by remember(rows.firstOrNull()?.groupId, initialPayment?.id) {
         mutableStateOf(rows.sortedBy { it.part }.joinToString(",") { row ->
             initialAllocations.firstOrNull { it.commitmentId == row.id }?.amountMinor?.toString() ?: "0"
