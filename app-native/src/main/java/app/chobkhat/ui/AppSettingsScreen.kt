@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TallyBackupImporter
+import app.chobkhat.data.local.InstallmentBackupManager
+import app.chobkhat.data.local.InstallmentBackupReport
 import app.chobkhat.data.local.TallyRestoreReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,6 +59,41 @@ fun AppSettingsScreen(
     var pendingJson by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<TallyRestoreReport?>(null) }
     var restoreError by remember { mutableStateOf<String?>(null) }
+    var pendingInstallmentJson by remember { mutableStateOf<String?>(null) }
+    var installmentPreview by remember { mutableStateOf<InstallmentBackupReport?>(null) }
+    val installmentExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val json = withContext(Dispatchers.IO) { InstallmentBackupManager.export(db) }
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
+                            ?: error("فایل پشتیبان برای نوشتن باز نشد.")
+                    }
+                    onRestoreFinished("پشتیبان اقساط با موفقیت ذخیره شد.")
+                } catch (e: Exception) {
+                    restoreError = e.message ?: "ساخت پشتیبان اقساط ناموفق بود."
+                }
+            }
+        }
+    }
+    val installmentImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val json = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                            ?: error("فایل پشتیبان قابل خواندن نیست.")
+                    }
+                    installmentPreview = withContext(Dispatchers.Default) { InstallmentBackupManager.inspect(json) }
+                    pendingInstallmentJson = json
+                    restoreError = null
+                } catch (e: Exception) {
+                    restoreError = e.message ?: "فایل پشتیبان اقساط معتبر نیست."
+                }
+            }
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -132,9 +169,44 @@ fun AppSettingsScreen(
 
         SettingsSectionHeading("پشتیبان و اطلاعات", "بازیابی اطلاعات ذخیره‌شده در نسخه تالی")
         SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
+            "ذخیره پشتیبان اقساط", "ذخیره برنامه‌ها، پرداخت‌های ناقص و چندقسطی، پیش‌پرداخت‌ها و تراکنش‌های مرتبط",
+            onClick = { installmentExportPicker.launch("chobkhat-installments-backup.json") })
+        SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
+            "بازیابی پشتیبان اقساط", "ادغام سوابق اقساط با اطلاعات موجود؛ حساب‌های مرتبط باید از قبل وجود داشته باشند",
+            onClick = { installmentImportPicker.launch(arrayOf("application/json", "text/plain", "*/*")) })
+        SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
             "بازیابی پشتیبان تالی", "جایگزینی اطلاعات فعلی با اطلاعات موجود در فایل پشتیبان",
             onClick = { picker.launch(arrayOf("application/json", "text/plain", "*/*")) })
         restoreError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+
+    val installmentDetails = installmentPreview
+    if (pendingInstallmentJson != null && installmentDetails != null) {
+        AlertDialog(
+            onDismissRequest = { pendingInstallmentJson = null; installmentPreview = null },
+            title = { Text("بازیابی پشتیبان اقساط") },
+            text = {
+                Text("این عملیات سوابق را با شناسه‌های اصلی در اطلاعات فعلی ادغام می‌کند و تراکنش‌های حسابی را که وجود ندارند، یک‌بار ثبت می‌کند. حساب‌های مرتبط باید از قبل در برنامه موجود باشند.\n\nبرنامه‌ها: ${installmentDetails.plans}\nاقساط: ${installmentDetails.installments}\nپرداخت‌های تکی: ${installmentDetails.individualPayments}\nپرداخت‌های چندقسطی: ${installmentDetails.batchPayments}\nتخصیص‌ها: ${installmentDetails.allocations}\nپیش‌پرداخت‌ها: ${installmentDetails.advances}\nتراکنش‌های مرتبط: ${installmentDetails.transactions}")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val json = pendingInstallmentJson ?: return@TextButton
+                    pendingInstallmentJson = null
+                    installmentPreview = null
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) { InstallmentBackupManager.restore(db, json) }
+                            onRestoreFinished("${result.installments} قسط، ${result.individualPayments} پرداخت تکی و ${result.batchPayments} پرداخت چندقسطی بازیابی شد.")
+                        } catch (e: Exception) {
+                            restoreError = e.message ?: "بازیابی پشتیبان اقساط ناموفق بود."
+                        }
+                    }
+                }) { Text("ادغام و بازیابی") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingInstallmentJson = null; installmentPreview = null }) { Text("انصراف") }
+            }
+        )
     }
 
     val details = preview
