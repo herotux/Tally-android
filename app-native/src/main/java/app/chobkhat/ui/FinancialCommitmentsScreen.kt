@@ -525,6 +525,15 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             }
                             db.financialCommitmentPayments().deleteForCommitment(item.id)
                             db.financialCommitments().delete(item.id)
+                            if (item.groupId.isNotBlank() && db.financialCommitments().getByGroupId(item.groupId).isEmpty()) {
+                                val advance = db.financialCommitmentPlanAdvances().get(item.groupId)
+                                if (advance != null) {
+                                    val signedAdvance = if (item.direction == "receive") advance.amountMinor else -advance.amountMinor
+                                    db.accounts().adjustBalance(advance.accountId, -signedAdvance)
+                                    if (advance.transactionId.isNotBlank()) db.transactions().delete(advance.transactionId)
+                                    db.financialCommitmentPlanAdvances().delete(item.groupId)
+                                }
+                            }
                         }
                     }.onFailure { notice = it.message ?: "حذف قسط ناموفق بود." }
                 }
