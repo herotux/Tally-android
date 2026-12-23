@@ -3,6 +3,7 @@ package app.chobkhat.data.local
 import java.math.BigDecimal
 import java.math.RoundingMode
 import app.chobkhat.core.date.financeDateMillis
+import app.chobkhat.core.date.financeDaysBetween
 import org.json.JSONObject
 
 enum class InstallmentLateFeeMode {
@@ -57,9 +58,8 @@ fun installmentLateFeeForRow(
 ): Long {
     val payload = runCatching { JSONObject(row.payloadJson) }.getOrDefault(JSONObject())
     val effectiveToday = if (row.status == "done" && !includeSettled) row.settledAt.ifBlank { today } else today
-    val dueMillis = financeDateMillis(row.dueDate) ?: return 0L
-    val todayMillis = financeDateMillis(effectiveToday) ?: return 0L
-    val overdueDays = ((todayMillis - dueMillis) / 86_400_000L).toInt().coerceAtLeast(0)
+    val overdueDays = financeDaysBetween(row.dueDate, effectiveToday) ?: return 0L
+    val nonNegativeOverdueDays = overdueDays.coerceAtLeast(0)
     val mode = when (payload.optString("lateFeeMode", "none")) {
         "fixed" -> InstallmentLateFeeMode.FIXED_PER_INSTALLMENT
         "monthly" -> InstallmentLateFeeMode.PERCENT_PER_STARTED_MONTH
@@ -67,7 +67,7 @@ fun installmentLateFeeForRow(
     }
     return calculateInstallmentLateFeeMinor(
         scheduledAmountMinor = row.amountMinor,
-        overdueDays = overdueDays,
+        overdueDays = nonNegativeOverdueDays,
         graceDays = payload.optInt("lateFeeGraceDays", 0).coerceAtLeast(0),
         mode = mode,
         fixedFeeMinor = payload.optLong("lateFeeFixedMinor", 0L).coerceAtLeast(0L),
@@ -84,9 +84,7 @@ fun installmentTotalDueMinor(
 
 fun installmentIsOverdue(row: FinancialCommitmentEntity, today: String): Boolean {
     if (row.status == "done" || row.status == "cancelled" || row.status == "returned") return false
-    val dueMillis = financeDateMillis(row.dueDate) ?: return false
-    val todayMillis = financeDateMillis(today) ?: return false
-    val overdueDays = ((todayMillis - dueMillis) / 86_400_000L).toInt().coerceAtLeast(0)
+    val overdueDays = (financeDaysBetween(row.dueDate, today) ?: return false).coerceAtLeast(0)
     val graceDays = runCatching { JSONObject(row.payloadJson).optInt("lateFeeGraceDays", 0) }
         .getOrDefault(0).coerceAtLeast(0)
     return overdueDays > graceDays
