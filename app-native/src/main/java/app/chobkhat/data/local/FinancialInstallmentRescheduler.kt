@@ -56,7 +56,8 @@ suspend fun rescheduleInstallmentPlan(
         val openParts = (1..newTotalCount).filterNot { it in usedParts }
         require(openParts.size == newOpenCount)
         val shares = distributeRemainingInstallmentBalance(remainingTotal, newOpenCount)
-        val template = currentRows.first()
+        val template = openRows.firstOrNull() ?: currentRows.first()
+        val planGroupId = template.groupId.ifBlank { UUID.randomUUID().toString() }
         val firstDue = openRows.minByOrNull { it.dueDate }?.dueDate ?: template.dueDate
         val intervalDays = JSONObject(template.payloadJson).optInt("frequencyDays", 0).coerceAtLeast(0)
         val newPlanTotal = Math.addExact(completedRows.fold(0L) { total, row -> Math.addExact(total, row.amountMinor) }, remainingTotal)
@@ -84,6 +85,7 @@ suspend fun rescheduleInstallmentPlan(
                     dueDate = newDue,
                     part = part,
                     parts = newTotalCount,
+                    groupId = planGroupId,
                     payloadJson = payload.toString()
                 )
             } else {
@@ -96,7 +98,7 @@ suspend fun rescheduleInstallmentPlan(
                     amountMinor = newAmount,
                     currencyCode = template.currencyCode,
                     dueDate = newDue,
-                    groupId = template.groupId,
+                    groupId = planGroupId,
                     part = part,
                     parts = newTotalCount,
                     note = template.note,
@@ -106,7 +108,7 @@ suspend fun rescheduleInstallmentPlan(
         }
 
         db.financialCommitments().upsertAll(
-            completedRows.map { it.copy(parts = newTotalCount) } + updatedOpenRows
+            completedRows.map { it.copy(parts = newTotalCount, groupId = planGroupId) } + updatedOpenRows
         )
         removedRows.forEach { db.financialCommitments().delete(it.id) }
     }
