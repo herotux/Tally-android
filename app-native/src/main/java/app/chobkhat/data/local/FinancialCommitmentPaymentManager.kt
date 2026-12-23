@@ -54,8 +54,10 @@ suspend fun saveBatchInstallmentPayment(
             val individualPaid = db.financialCommitmentPayments().getForCommitment(row.id).sumOf { it.amountMinor }
             val allocatedPaid = db.financialCommitmentPaymentAllocations().getForCommitment(row.id).sumOf { it.amountMinor }
             val wasInEditedPayment = oldAllocations.any { it.commitmentId == row.id }
+            val paymentDateForTarget = if (row.status == "done" && wasInEditedPayment)
+                row.settledAt.ifBlank { financeTodayDate() } else financeTodayDate()
             val eligibleTotal = if (row.status == "done" && !wasInEditedPayment) 0L
-                else installmentTotalDueMinor(row, financeTodayDate(), includeSettled = true)
+                else installmentTotalDueMinor(row, paymentDateForTarget, includeSettled = true)
             InstallmentPaymentTarget(
                 commitmentId = row.id,
                 part = row.part,
@@ -149,11 +151,20 @@ suspend fun refreshInstallmentSettlement(db: ChobKhatDatabase, commitmentId: Str
         }
     }
     val latest = stamps.maxWithOrNull(compareBy<CommitmentSettlementStamp> { it.dateValue }.thenBy { it.createdAt })
-    val totalDue = installmentTotalDueMinor(row, financeTodayDate(), includeSettled = true)
-    val fullyPaid = paid >= totalDue
+    val today = financeTodayDate()
+    val candidateSettlementDate = latest?.dateValue?.takeIf { it.isNotBlank() }
+        ?: row.settledAt.takeIf { it.isNotBlank() } ?: today
+    val wasSettled = row.status == "done"
+    val settledTotalDue = if (wasSettled)
+        installmentTotalDueMinor(row, candidateSettlementDate, includeSettled = true)
+    else Long.MAX_VALUE
+    val remainsSettled = wasSettled && paid >= settledTotalDue
+    val totalDueNow = if (remainsSettled) settledTotalDue
+        else installmentTotalDueMinor(row, today, includeSettled = true)
+    val fullyPaid = remainsSettled || paid >= totalDueNow
     db.financialCommitments().upsert(row.copy(
         status = if (fullyPaid) "done" else "open",
-        settledAt = if (fullyPaid) latest?.dateValue.orEmpty() else "",
+        settledAt = if (fullyPaid) candidateSettlementDate else "",
         settlementAccountId = if (fullyPaid) latest?.accountId.orEmpty() else "",
         transactionId = if (fullyPaid) latest?.transactionId.orEmpty() else ""
     ))
