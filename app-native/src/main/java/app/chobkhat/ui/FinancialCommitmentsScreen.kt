@@ -298,12 +298,33 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     val old = editCommitment
                     if (old != null) {
                         require(old.status == "open")
-                        db.financialCommitments().upsert(old.copy(title = title, direction = direction, person = person,
-                            amountMinor = amount, currencyCode = currency, dueDate = due, checkNumber = checkNo,
-                            bankName = bank, note = note,
-                            payloadJson = JSONObject(old.payloadJson).put("title", title).put("direction", direction)
-                                .put("person", person).put("amount", amount).put("currency", currency)
-                                .put("due", due).put("checkNo", checkNo).put("bank", bank).put("note", note).toString()))
+                        if (old.kind == "installment" && old.groupId.isNotBlank()) {
+                            val schedule = JSONObject(old.payloadJson)
+                            val intervalDays = frequencyDays.coerceAtLeast(0)
+                            val openRows = commitments.filter { it.groupId == old.groupId && it.status == "open" }
+                            require(openRows.isNotEmpty()) { "قسط بازی برای ویرایش وجود ندارد." }
+                            val updatedRows = openRows.map { row ->
+                                val offset = row.part - old.part
+                                val shiftedDue = financeInstallmentDate(due, offset, intervalDays)
+                                row.copy(
+                                    title = title, direction = direction, person = person,
+                                    amountMinor = amount, currencyCode = currency, dueDate = shiftedDue,
+                                    note = note,
+                                    payloadJson = JSONObject(row.payloadJson)
+                                        .put("title", title).put("direction", direction).put("person", person)
+                                        .put("amount", amount).put("currency", currency).put("due", shiftedDue)
+                                        .put("frequencyDays", intervalDays).put("note", note).toString()
+                                )
+                            }
+                            db.financialCommitments().upsertAll(updatedRows)
+                        } else {
+                            db.financialCommitments().upsert(old.copy(title = title, direction = direction, person = person,
+                                amountMinor = amount, currencyCode = currency, dueDate = due, checkNumber = checkNo,
+                                bankName = bank, note = note,
+                                payloadJson = JSONObject(old.payloadJson).put("title", title).put("direction", direction)
+                                    .put("person", person).put("amount", amount).put("currency", currency)
+                                    .put("due", due).put("checkNo", checkNo).put("bank", bank).put("note", note).toString()))
+                        }
                     } else {
                         val group = if (tab == 0) UUID.randomUUID().toString() else ""
                         val number = if (tab == 0) count.coerceIn(1, 360) else 1
@@ -613,7 +634,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
 }
 
 private fun financeInstallmentDate(start: String, index: Int, intervalDays: Int): String {
-    if (index <= 0) return start
+    if (index == 0) return start
     if (intervalDays == 0) return financeNextMonth(start, index)
     val millis = financeDateMillis(start) ?: return start
     val calendar = Calendar.getInstance(ULocale("en_US@calendar=persian"))
