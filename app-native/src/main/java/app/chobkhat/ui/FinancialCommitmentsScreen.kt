@@ -521,6 +521,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                 "custom" -> InstallmentPattern.CUSTOM
                                 "balloon" -> InstallmentPattern.FINAL_BALLOON
                                 "annuity" -> InstallmentPattern.ANNUITY
+                                "stepped" -> InstallmentPattern.STEPPED
                                 else -> InstallmentPattern.EQUAL
                             }
                             val selectedInterest = when (interestMode) {
@@ -538,6 +539,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     pattern = selectedPattern,
                                     stepMinor = stepMinor,
                                     finalBalloonMinor = balloonMinor,
+                                    steppedRegularMinor = lateFeeSettings.optLong("steppedRegularMinor", 0L),
+                                    steppedFirstAnnualMinor = lateFeeSettings.optLong("steppedFirstAnnualMinor", 0L),
+                                    steppedAnnualDecreaseMinor = lateFeeSettings.optLong("steppedAnnualDecreaseMinor", 0L),
+                                    steppedFinalMinor = lateFeeSettings.optLong("steppedFinalMinor", 0L),
                                     customPrincipalAmounts = customAmounts.split(',', '،', ';', '؛')
                                         .mapNotNull { it.trim().financeLatinDigits().toLongOrNull() }.filter { it > 0L },
                                     customDueDates = customDates.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() },
@@ -575,6 +580,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("holidayDates", lateFeeSettings.optString("holidayDates", ""))
                                     .put("schedulePattern", pattern).put("interestRateBasisPoints", interestRateBps)
                                     .put("interestMode", interestMode).put("customDates", customDates)
+                                    .put("steppedRegularMinor", lateFeeSettings.optLong("steppedRegularMinor", 0L))
+                                    .put("steppedFirstAnnualMinor", lateFeeSettings.optLong("steppedFirstAnnualMinor", 0L))
+                                    .put("steppedAnnualDecreaseMinor", lateFeeSettings.optLong("steppedAnnualDecreaseMinor", 0L))
+                                    .put("steppedFinalMinor", lateFeeSettings.optLong("steppedFinalMinor", 0L))
                                     .put("amountMode", amountMode).put("frequencyDays", frequencyDays)
                                     .put("currency", currency).put("due", dueDate)
                                     .put("checkNo", checkNo).put("bank", bank).put("note", note).toString())
@@ -1398,6 +1407,7 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
                     "custom" -> "نامنظم"
                     "balloon" -> "قسط نهایی متفاوت"
                     "annuity" -> "اقساط مساوی با سود مانده"
+                    "stepped" -> "اقساط پلکانی"
                     else -> "مساوی"
                 })
                 val principalPart = schedulePayload.optLong("principalMinor", item.amountMinor)
