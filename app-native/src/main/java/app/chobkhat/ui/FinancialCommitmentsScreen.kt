@@ -90,9 +90,12 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     val loanOutstandingById = remember(loanBalancesById) {
         loanBalancesById.mapValues { it.value.remainingMinor }
     }
-    fun paidForCommitment(commitmentId: String): Long =
-        commitmentPayments.asSequence().filter { it.commitmentId == commitmentId }.sumOf { it.amountMinor } +
+    fun paidForCommitment(commitmentId: String): Long {
+        val recorded = commitmentPayments.asSequence().filter { it.commitmentId == commitmentId }.sumOf { it.amountMinor } +
             paymentAllocations.asSequence().filter { it.commitmentId == commitmentId }.sumOf { it.amountMinor }
+        val row = commitments.firstOrNull { it.id == commitmentId }
+        return if (row?.status == "done") maxOf(recorded, row.amountMinor) else recorded
+    }
     var showEditor by remember { mutableStateOf(false) }
     var editCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var selectedCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
@@ -433,7 +436,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 val allocationsForPayment = paymentAllocations.filter { it.paymentId == paymentId }
                 if (header != null && allocationsForPayment.isNotEmpty()) {
                     val affectedIds = allocationsForPayment.map { it.commitmentId }.toSet()
-                    val planRows = commitments.filter { it.groupId == item.groupId }.ifEmpty { listOf(item) }
+                    val planRows = if (item.groupId.isBlank()) listOf(item)
+                        else commitments.filter { it.groupId == item.groupId }.ifEmpty { listOf(item) }
                     editingBatchPayment = Triple(planRows, header, allocationsForPayment)
                     selectedCommitment = null
                 }
@@ -948,10 +952,9 @@ private fun InstallmentPlanCard(
     val open = rows.filter { it.status == "open" }
     val paid = rows.filter { it.status == "done" }
     val paidByInstallment = rows.associate { row ->
-        row.id to (
-            payments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor } +
-                allocations.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
-            )
+        val recorded = payments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor } +
+            allocations.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
+        row.id to if (row.status == "done") maxOf(recorded, row.amountMinor) else recorded
     }
     val remaining = rows.sumOf { (it.amountMinor - (paidByInstallment[it.id] ?: if (it.status == "done") it.amountMinor else 0L)).coerceAtLeast(0L) }
     val total = rows.sumOf { it.amountMinor }
