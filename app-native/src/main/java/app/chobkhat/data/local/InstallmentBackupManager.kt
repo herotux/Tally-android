@@ -11,7 +11,8 @@ data class InstallmentBackupReport(
     val batchPayments: Int,
     val allocations: Int,
     val advances: Int,
-    val transactions: Int
+    val transactions: Int,
+    val accounts: Int
 )
 
 object InstallmentBackupManager {
@@ -33,10 +34,21 @@ object InstallmentBackupManager {
         require(transactions.map { it.id }.toSet() == transactionIds) {
             "یکی از تراکنش‌های مرتبط با اقساط در دفتر حساب پیدا نشد؛ پشتیبان کامل ساخته نشد."
         }
+        val accountIds = (payments.map { it.accountId } + batchPayments.map { it.accountId } +
+            advances.map { it.accountId } + transactions.map { it.accountId }).toSet()
+        val accounts = accountIds.mapNotNull { db.accounts().get(it) }
+        require(accounts.map { it.id }.toSet() == accountIds) { "یکی از حساب‌های مرتبط با اقساط پیدا نشد؛ پشتیبان کامل ساخته نشد." }
         val root = JSONObject()
             .put("format", FORMAT)
             .put("version", VERSION)
             .put("createdAt", System.currentTimeMillis())
+            .put("accounts", JSONArray().apply {
+                accounts.forEach { account ->
+                    put(JSONObject().put("id", account.id).put("name", account.name)
+                        .put("balanceMinor", account.balanceMinor).put("currencyCode", account.currencyCode)
+                        .put("archived", account.archived).put("payloadJson", account.payloadJson))
+                }
+            })
             .put("commitments", JSONArray().apply {
                 commitments.forEach { row ->
                     put(JSONObject()
@@ -99,6 +111,7 @@ object InstallmentBackupManager {
         val allocations = root.optJSONArray("allocations") ?: JSONArray()
         val advances = root.optJSONArray("advances") ?: JSONArray()
         val transactions = root.optJSONArray("transactions") ?: JSONArray()
+        val accounts = root.optJSONArray("accounts") ?: JSONArray()
         return InstallmentBackupReport(
             plans = commitments.toObjects().map { it.optString("groupId") }.filter { it.isNotBlank() }.distinct().size,
             installments = commitments.length(),
@@ -106,7 +119,8 @@ object InstallmentBackupManager {
             batchPayments = batch.length(),
             allocations = allocations.length(),
             advances = advances.length(),
-            transactions = transactions.length()
+            transactions = transactions.length(),
+            accounts = accounts.length()
         )
     }
 
@@ -177,6 +191,16 @@ object InstallmentBackupManager {
                 createdAt = item.optLong("createdAt", System.currentTimeMillis())
             ).also { require(it.amountMinor > 0L) { "مبلغ یکی از پیش‌پرداخت‌ها معتبر نیست." } }
         }
+        val accounts = (root.optJSONArray("accounts") ?: JSONArray()).toObjects().map { item ->
+            AccountEntity(
+                id = item.requiredString("id"),
+                name = item.optString("name", "حساب بازیابی‌شده"),
+                balanceMinor = item.optLong("balanceMinor", 0L),
+                currencyCode = item.optString("currencyCode", "IRR"),
+                archived = item.optBoolean("archived", false),
+                payloadJson = item.optString("payloadJson", "{}")
+            )
+        }
         val transactions = (root.optJSONArray("transactions") ?: JSONArray()).toObjects().map { item ->
             TransactionEntity(
                 id = item.requiredString("id"),
@@ -200,9 +224,14 @@ object InstallmentBackupManager {
         }) { "جمع تخصیص‌های یک پرداخت چندقسطی از مبلغ همان پرداخت بیشتر است." }
         val accountIds = (payments.map { it.accountId } + batchPayments.map { it.accountId } + advances.map { it.accountId } +
             transactions.map { it.accountId }).toSet()
-        accountIds.forEach { id ->
-            require(db.accounts().get(id) != null) {
-                "حساب موردنیاز برای بازیابی پیدا نشد (شناسه: $id). ابتدا حساب‌های همان نسخه پشتیبان را بازیابی کن."
+        val backupAccounts = accounts.associateBy { it.id }
+        require(accountIds.all { id -> id in backupAccounts || db.accounts().get(id) != null }) {
+            "یکی از حساب‌های مرتبط با این پشتیبان وجود ندارد."
+        }
+        accounts.forEach { saved ->
+            val existing = db.accounts().get(saved.id)
+            require(existing == null || existing.currencyCode == saved.currencyCode) {
+                "واحد پول حساب موجود با نسخه پشتیبان متفاوت است: ${saved.name}"
             }
         }
         val transactionById = transactions.associateBy { it.id }
@@ -213,11 +242,13 @@ object InstallmentBackupManager {
         }
 
         db.withTransaction {
+            accounts.forEach { saved ->
+                if (db.accounts().get(saved.id) == null) db.accounts().upsert(saved)
+            }
             transactions.forEach { saved ->
                 val existing = db.transactions().get(saved.id)
                 if (existing == null) {
                     db.transactions().upsert(saved)
-                    db.accounts().adjustBalance(saved.accountId, saved.amountMinor)
                 } else {
                     require(existing.accountId == saved.accountId && existing.amountMinor == saved.amountMinor &&
                         existing.kind == saved.kind && existing.occurredAtEpochMillis == saved.occurredAtEpochMillis) {
