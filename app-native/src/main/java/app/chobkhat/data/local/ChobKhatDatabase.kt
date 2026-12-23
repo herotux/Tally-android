@@ -16,9 +16,10 @@ import androidx.room.RoomDatabase
         FinancialLoanEntity::class,
         FinancialLoanEntryEntity::class,
         CounterpartyEntity::class,
-        FinancialCommitmentEntity::class
+        FinancialCommitmentEntity::class,
+        FinancialCommitmentPaymentEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 abstract class ChobKhatDatabase : RoomDatabase() {
@@ -32,4 +33,5 @@ abstract class ChobKhatDatabase : RoomDatabase() {
     abstract fun financialLoanEntries(): FinancialLoanEntryDao
     abstract fun counterparties(): CounterpartyDao
     abstract fun financialCommitments(): FinancialCommitmentDao
+    abstract fun financialCommitmentPayments(): FinancialCommitmentPaymentDao
 }
