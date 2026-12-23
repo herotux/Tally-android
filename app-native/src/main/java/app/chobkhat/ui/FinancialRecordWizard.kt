@@ -451,6 +451,8 @@ internal fun FinancialRecordWizardSheet(
                                         label = "مبلغ قسط پایانی (اختیاری؛ صفر یعنی محاسبه عادی)", currency = steppedCurrency)
                                     Text("قسط ویژه در شماره‌های ۱، ۱۳، ۲۵ و به همین ترتیب محاسبه می‌شود؛ قسط‌های بین آن‌ها مبلغ عادی دارند.",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("اختلاف جمع اقساط با اصل قرارداد به‌عنوان سود یا هزینه افزوده برنامه محاسبه می‌شود.",
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (installmentPattern == "custom") {
                                     OutlinedTextField(customAmounts, { customAmounts = it; error = "" }, modifier = Modifier.fillMaxWidth(),
