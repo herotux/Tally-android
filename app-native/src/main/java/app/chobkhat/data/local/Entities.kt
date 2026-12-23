@@ -185,6 +185,17 @@ data class FinancialCommitmentPaymentAllocationEntity(
     val amountMinor: Long
 )
 
+/** Contract-level upfront payment made when an installment plan is created. */
+@Entity(tableName = "financial_commitment_plan_advances", indices = [Index(value = ["accountId"]), Index(value = ["dateValue"])])
+data class FinancialCommitmentPlanAdvanceEntity(
+    @PrimaryKey val groupId: String,
+    val amountMinor: Long,
+    val accountId: String,
+    val dateValue: String,
+    val transactionId: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 /** Planned installments and checks remain outside the account ledger until settlement is confirmed. */
 @Entity(tableName = "financial_commitments", indices = [Index(value = ["dueDate"]), Index(value = ["groupId"]), Index(value = ["kind", "dueDate"])])
 data class FinancialCommitmentEntity(
