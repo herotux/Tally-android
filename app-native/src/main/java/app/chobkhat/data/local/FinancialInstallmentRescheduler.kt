@@ -114,5 +114,40 @@ suspend fun rescheduleInstallmentPlan(
             completedRows.map { it.copy(parts = newTotalCount, groupId = planGroupId) } + updatedOpenRows
         )
         removedRows.forEach { db.financialCommitments().delete(it.id) }
+
+        // Any previously unapplied batch-payment credit is automatically applied to the new open schedule.
+        val existingBatchIds = currentRows.flatMap { row ->
+            db.financialCommitmentPaymentAllocations().getForCommitment(row.id)
+        }.map { it.paymentId }.distinct()
+        existingBatchIds.forEach { paymentId ->
+            val batch = db.financialCommitmentBatchPayments().get(paymentId) ?: return@forEach
+            val allocatedSoFar = db.financialCommitmentPaymentAllocations().getForPayment(paymentId)
+                .sumOf { it.amountMinor }
+            val credit = (batch.amountMinor - allocatedSoFar).coerceAtLeast(0L)
+            if (credit > 0L) {
+                val targets = updatedOpenRows.mapNotNull { db.financialCommitments().get(it.id) }.map { row ->
+                    val individualPaid = db.financialCommitmentPayments().getForCommitment(row.id).sumOf { it.amountMinor }
+                    val batchPaid = db.financialCommitmentPaymentAllocations().getForCommitment(row.id).sumOf { it.amountMinor }
+                    InstallmentPaymentTarget(
+                        row.id, row.part, row.dueDate,
+                        (row.amountMinor - individualPaid - batchPaid).coerceAtLeast(0L)
+                    )
+                }
+                val creditAllocation = allocateInstallmentPayment(
+                    credit, targets, InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST
+                )
+                if (creditAllocation.allocations.isNotEmpty()) {
+                    db.financialCommitmentPaymentAllocations().upsertAll(
+                        creditAllocation.allocations.map { allocation ->
+                            FinancialCommitmentPaymentAllocationEntity(
+                                UUID.randomUUID().toString(), paymentId, allocation.commitmentId, allocation.amountMinor
+                            )
+                        }
+                    )
+                    creditAllocation.allocations.map { it.commitmentId }.distinct()
+                        .forEach { refreshInstallmentSettlement(db, it) }
+                }
+            }
+        }
     }
 }
