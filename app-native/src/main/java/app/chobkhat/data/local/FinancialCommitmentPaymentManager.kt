@@ -146,7 +146,7 @@ suspend fun refreshInstallmentSettlement(db: ChobKhatDatabase, commitmentId: Str
         }
     }
     val latest = stamps.maxWithOrNull(compareBy<CommitmentSettlementStamp> { it.dateValue }.thenBy { it.createdAt })
-    val totalDue = installmentTotalDueMinor(row, financeTodayDate())
+    val totalDue = installmentTotalDueMinor(row, financeTodayDate(), includeSettled = true)
     val fullyPaid = paid >= totalDue
     db.financialCommitments().upsert(row.copy(
         status = if (fullyPaid) "done" else "open",
