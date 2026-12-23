@@ -496,15 +496,33 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         val currentLoan = db.financialLoans().get(loan.id) ?: error("پرونده پیدا نشد.")
                         val current = db.financialLoanEntries().getForLoan(loan.id).firstOrNull { it.id == entry.id }
                             ?: error("گردش پیدا نشد.")
-                        val signed = financialLoanAccountImpact(
-                            currentLoan.kind, current.entryKind, current.amountMinor, current.feeMinor, current.extraMinor
-                        )
-                        db.accounts().adjustBalance(current.accountId, -signed)
-                        db.transactions().delete(current.id)
-                        db.financialLoanEntries().delete(current.id)
-                        val remainingEntries = db.financialLoanEntries().getForLoan(loan.id)
-                        val balance = FinancialLoanCalculator.calculate(remainingEntries, financeTodayDate())
-                        db.financialLoans().setStatus(loan.id, if (balance.remainingMinor == 0L) "cleared" else "open")
+                        val allEntries = db.financialLoanEntries().getForLoan(loan.id)
+                        val remainingEntries = allEntries.filterNot { it.id == current.id }
+                        if (current.entryKind == "draw" && remainingEntries.none { it.entryKind == "draw" }) {
+                            allEntries.forEach { row ->
+                                val impact = financialLoanAccountImpact(
+                                    currentLoan.kind, row.entryKind, row.amountMinor, row.feeMinor, row.extraMinor
+                                )
+                                db.accounts().adjustBalance(row.accountId, -impact)
+                                db.transactions().delete(row.id)
+                            }
+                            db.financialLoanEntries().deleteForLoan(loan.id)
+                            db.financialLoans().delete(loan.id)
+                        } else {
+                            val afterDelete = FinancialLoanCalculator.calculate(remainingEntries, financeTodayDate())
+                            require(afterDelete.unappliedPaymentMinor == 0L) {
+                                "با حذف این گردش، مبلغ پرداخت‌شده از کل قرض بیشتر می‌شود."
+                            }
+                            val impact = financialLoanAccountImpact(
+                                currentLoan.kind, current.entryKind, current.amountMinor, current.feeMinor, current.extraMinor
+                            )
+                            db.accounts().adjustBalance(current.accountId, -impact)
+                            db.transactions().delete(current.id)
+                            db.financialLoanEntries().delete(current.id)
+                            db.financialLoans().setStatus(
+                                loan.id, if (afterDelete.remainingMinor == 0L) "cleared" else "open"
+                            )
+                        }
                     }
                 }.onSuccess { editingLoanEntry = null }
                     .onFailure { notice = it.message ?: "حذف گردش ناموفق بود." }
@@ -529,6 +547,19 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                 require(updated.dueDate.isBlank() || updated.dueDate >= updated.dateValue) {
                                     "سررسید نمی‌تواند پیش از تاریخ ثبت مبلغ باشد."
                                 }
+                            }
+                            val beforeEntries = db.financialLoanEntries().getForLoan(loan.id)
+                            val candidateEntries = beforeEntries.map { if (it.id == current.id) updated else it }
+                            val firstDrawDate = candidateEntries.filter { it.entryKind == "draw" }
+                                .minOfOrNull { it.dateValue }
+                            val firstPaymentDate = candidateEntries.filter { it.entryKind == "payment" }
+                                .minOfOrNull { it.dateValue }
+                            require(firstDrawDate == null || firstPaymentDate == null || firstPaymentDate >= firstDrawDate) {
+                                "تاریخ پرداخت نمی‌تواند پیش از نخستین دریافت قرض باشد."
+                            }
+                            val candidateBalance = FinancialLoanCalculator.calculate(candidateEntries, financeTodayDate())
+                            require(candidateBalance.unappliedPaymentMinor == 0L) {
+                                "مجموع پرداخت‌ها نمی‌تواند از کل مبلغ بدهی بیشتر شود."
                             }
                             fun signed(row: FinancialLoanEntryEntity): Long = financialLoanAccountImpact(
                                 currentLoan.kind, row.entryKind, row.amountMinor, row.feeMinor, row.extraMinor
