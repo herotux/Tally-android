@@ -403,7 +403,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             val remainingPayments = db.financialCommitmentPayments().getForCommitment(item.id)
                             val paid = remainingPayments.sumOf { it.amountMinor }
                             val fullyPaid = paid >= current.amountMinor
-                            val latestPayment = remainingPayments.maxByOrNull { it.dateValue to it.createdAt }
+                            val latestPayment = remainingPayments.maxWithOrNull(compareBy<FinancialCommitmentPaymentEntity> { it.dateValue }.thenBy { it.createdAt })
                             db.financialCommitments().upsert(current.copy(
                                 status = if (fullyPaid) "done" else "open",
                                 settledAt = if (fullyPaid) latestPayment?.dateValue.orEmpty() else "",
@@ -444,7 +444,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         val allPayments = db.financialCommitmentPayments().getForCommitment(current.id)
                         val paid = allPayments.sumOf { it.amountMinor }
                         val fullyPaid = paid >= current.amountMinor
-                        val latestPayment = allPayments.maxByOrNull { it.dateValue to it.createdAt }
+                        val latestPayment = allPayments.maxWithOrNull(compareBy<FinancialCommitmentPaymentEntity> { it.dateValue }.thenBy { it.createdAt })
                         db.financialCommitments().upsert(current.copy(
                             status = if (fullyPaid) "done" else "open",
                             settledAt = if (fullyPaid) latestPayment?.dateValue.orEmpty() else "",
