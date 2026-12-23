@@ -141,6 +141,10 @@ suspend fun rescheduleInstallmentPlan(
             }
         }
 
+        require(updatedOpenRows.zipWithNext().all { (first, next) -> next.dueDate > first.dueDate }) {
+            "پس از اعمال تعطیلات، تاریخ اقساط جدید تکراری یا نامرتب شده است."
+        }
+
         db.financialCommitments().upsertAll(
             completedRows.map { it.copy(parts = newTotalCount, groupId = planGroupId) } + updatedOpenRows
         )
