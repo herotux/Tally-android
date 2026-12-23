@@ -1,0 +1,116 @@
+package app.chobkhat.data.local
+
+import androidx.room.withTransaction
+import java.util.UUID
+import org.json.JSONObject
+
+/** Rebalances only unpaid balances; settled rows and their payment history remain untouched. */
+suspend fun rescheduleInstallmentPlan(
+    db: ChobKhatDatabase,
+    planRows: List<FinancialCommitmentEntity>,
+    newTotalCount: Int,
+    dueDateForPeriod: (firstDate: String, periodIndex: Int, intervalDays: Int) -> String
+) {
+    db.withTransaction {
+        require(newTotalCount in 1..360) { "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد." }
+        val currentRows = planRows.mapNotNull { db.financialCommitments().get(it.id) }
+            .filter { it.status == "open" || it.status == "done" }
+            .sortedBy { it.part }
+        require(currentRows.isNotEmpty()) { "برنامه اقساط پیدا نشد." }
+        val completedRows = currentRows.filter { it.status == "done" }
+        val openRows = currentRows.filter { it.status == "open" }
+        val paidById = openRows.associate { row ->
+            val individual = db.financialCommitmentPayments().getForCommitment(row.id).sumOf { it.amountMinor }
+            val allocated = db.financialCommitmentPaymentAllocations().getForCommitment(row.id).sumOf { it.amountMinor }
+            row.id to Math.addExact(individual, allocated)
+        }
+        val partiallyPaidRows = openRows.filter { (paidById[it.id] ?: 0L) > 0L }
+        val newOpenCount = newTotalCount - completedRows.size
+        require(newOpenCount >= partiallyPaidRows.size) {
+            "تعداد جدید نمی‌تواند از تعداد اقساط تسویه‌شده و دارای پرداخت ناقص کمتر باشد."
+        }
+        val remainingTotal = openRows.fold(0L) { total, row ->
+            Math.addExact(total, (row.amountMinor - (paidById[row.id] ?: 0L)).coerceAtLeast(0L))
+        }
+        require(newOpenCount == 0 || remainingTotal >= newOpenCount.toLong()) {
+            "مانده اقساط برای این تعداد قسط کافی نیست."
+        }
+        require(newOpenCount > 0 || remainingTotal == 0L) {
+            "برای مانده بدهی، حداقل یک قسط باز لازم است."
+        }
+
+        val unpaidRows = openRows.filter { (paidById[it.id] ?: 0L) == 0L }
+            .sortedWith(compareBy<FinancialCommitmentEntity> { it.dueDate }.thenBy { it.part })
+        val keptRows = (partiallyPaidRows.sortedBy { it.part } +
+            unpaidRows.take((newOpenCount - partiallyPaidRows.size).coerceAtLeast(0)))
+        val removedRows = openRows.filter { row -> keptRows.none { it.id == row.id } }
+        removedRows.forEach { row ->
+            require(db.financialCommitmentPayments().getForCommitment(row.id).isEmpty() &&
+                db.financialCommitmentPaymentAllocations().getForCommitment(row.id).isEmpty()) {
+                "قسطی که پرداخت دارد قابل حذف نیست."
+            }
+        }
+
+        val usedParts = completedRows.map { it.part }.toSet()
+        val openParts = (1..newTotalCount).filterNot { it in usedParts }
+        require(openParts.size == newOpenCount)
+        val shares = if (newOpenCount == 0) emptyList() else {
+            val base = remainingTotal / newOpenCount
+            val remainder = (remainingTotal % newOpenCount).toInt()
+            List(newOpenCount) { index -> base + if (index < remainder) 1L else 0L }
+        }
+        val template = currentRows.first()
+        val firstDue = openRows.minByOrNull { it.dueDate }?.dueDate ?: template.dueDate
+        val intervalDays = JSONObject(template.payloadJson).optInt("frequencyDays", 0).coerceAtLeast(0)
+        val newPlanTotal = Math.addExact(completedRows.fold(0L) { total, row -> Math.addExact(total, row.amountMinor) }, remainingTotal)
+
+        val updatedOpenRows = (0 until newOpenCount).map { index ->
+            val existing = keptRows.getOrNull(index)
+            val paid = existing?.let { paidById[it.id] ?: 0L } ?: 0L
+            val newAmount = Math.addExact(paid, shares[index])
+            val newDue = dueDateForPeriod(firstDue, index, intervalDays)
+            val part = openParts[index]
+            val payload = JSONObject(existing?.payloadJson ?: template.payloadJson)
+                .put("schedulePattern", "equal")
+                .put("interestMode", "none")
+                .put("interestRateBasisPoints", 0)
+                .put("principalMinor", newAmount)
+                .put("interestMinor", 0L)
+                .put("amount", newAmount)
+                .put("contractAmount", newPlanTotal)
+                .put("totalPayable", newPlanTotal)
+                .put("frequencyDays", intervalDays)
+                .put("due", newDue)
+            if (existing != null) {
+                existing.copy(
+                    amountMinor = newAmount,
+                    dueDate = newDue,
+                    part = part,
+                    parts = newTotalCount,
+                    payloadJson = payload.toString()
+                )
+            } else {
+                FinancialCommitmentEntity(
+                    id = UUID.randomUUID().toString(),
+                    kind = "installment",
+                    direction = template.direction,
+                    title = template.title,
+                    person = template.person,
+                    amountMinor = newAmount,
+                    currencyCode = template.currencyCode,
+                    dueDate = newDue,
+                    groupId = template.groupId,
+                    part = part,
+                    parts = newTotalCount,
+                    note = template.note,
+                    payloadJson = payload.toString()
+                )
+            }
+        }
+
+        db.financialCommitments().upsertAll(
+            completedRows.map { it.copy(parts = newTotalCount) } + updatedOpenRows
+        )
+        removedRows.forEach { db.financialCommitments().delete(it.id) }
+    }
+}
