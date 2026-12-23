@@ -41,6 +41,10 @@ import app.chobkhat.core.format.formatAmount
 import app.chobkhat.core.date.financeLatinDigits
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.ChobKhatDatabase
+import app.chobkhat.data.local.FinancialInstallmentCalculator
+import app.chobkhat.data.local.InstallmentInterestMode
+import app.chobkhat.data.local.InstallmentPattern
+import app.chobkhat.data.local.InstallmentScheduleSpec
 import org.json.JSONObject
 
 internal enum class FinancialWizardType { INSTALLMENT, CHECK, LEND, BORROW }
@@ -53,7 +57,7 @@ internal fun FinancialRecordWizardSheet(
     accounts: List<AccountEntity> = emptyList(),
     database: ChobKhatDatabase? = null,
     onDismiss: () -> Unit,
-    onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String) -> Unit)? = null,
+    onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String) -> Unit)? = null,
     onLoanSave: ((String, Long, AccountEntity, String, String, String, Long, Long, String?) -> Unit)? = null
 ) {
     val isLoan = type == FinancialWizardType.LEND || type == FinancialWizardType.BORROW
@@ -84,6 +88,12 @@ internal fun FinancialRecordWizardSheet(
     var count by remember(initial?.id) { mutableStateOf((initial?.parts?.takeIf { it > 0 } ?: 12).toString()) }
     var amountMode by remember(initial?.id) { mutableStateOf(if (initial != null && type == FinancialWizardType.INSTALLMENT) "each" else "total") }
     var frequencyDays by remember(initial?.id) { mutableIntStateOf(runCatching { JSONObject(initial?.payloadJson ?: "{}").optInt("frequencyDays", 0) }.getOrDefault(0)) }
+    var installmentPattern by remember(initial?.id) { mutableStateOf("equal") }
+    var stepAmount by remember(initial?.id) { mutableStateOf("0") }
+    var balloonAmount by remember(initial?.id) { mutableStateOf("0") }
+    var customAmounts by remember(initial?.id) { mutableStateOf("") }
+    var interestPercent by remember(initial?.id) { mutableStateOf("0") }
+    var interestMode by remember(initial?.id) { mutableStateOf("none") }
     var checkNo by remember(initial?.id) { mutableStateOf(initial?.checkNumber.orEmpty()) }
     var bank by remember(initial?.id) { mutableStateOf(initial?.bankName.orEmpty()) }
     var note by remember(initial?.id) { mutableStateOf(initial?.note.orEmpty()) }
@@ -97,12 +107,49 @@ internal fun FinancialRecordWizardSheet(
     val parsedCount = count.financeLatinDigits().toIntOrNull() ?: 0
     val parsedFee = transferFee.financeLatinDigits().toLongOrNull()
     val parsedExtra = extraAmount.financeLatinDigits().toLongOrNull()
+    val parsedStep = stepAmount.financeLatinDigits().toLongOrNull() ?: 0L
+    val parsedBalloon = balloonAmount.financeLatinDigits().toLongOrNull() ?: 0L
+    val parsedInterestBps = (interestPercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
+    val customPrincipalParts = customAmounts.split(',', '،', ';', '؛').mapNotNull { it.trim().financeLatinDigits().toLongOrNull() }.filter { it > 0L }
     val validDate = Regex("\\d{4,}-\\d{2}-\\d{2}").matches(due.financeLatinDigits())
     val installmentTotal = when (amountMode) {
         "each" -> parsedAmount?.takeIf { parsedCount in 1..360 && it <= Long.MAX_VALUE / parsedCount }?.times(parsedCount)
         else -> parsedAmount
     }
     val baseAmount = if (amountMode == "total" && parsedCount > 0) (parsedAmount ?: 0L) / parsedCount else parsedAmount ?: 0L
+    val selectedPattern = when (installmentPattern) {
+        "increasing" -> InstallmentPattern.INCREASING
+        "decreasing" -> InstallmentPattern.DECREASING
+        "custom" -> InstallmentPattern.CUSTOM
+        "balloon" -> InstallmentPattern.FINAL_BALLOON
+        "annuity" -> InstallmentPattern.ANNUITY
+        else -> InstallmentPattern.EQUAL
+    }
+    val selectedInterestMode = when (interestMode) {
+        "flat" -> InstallmentInterestMode.FLAT_PER_PERIOD
+        "reducing" -> InstallmentInterestMode.REDUCING_BALANCE
+        else -> InstallmentInterestMode.NONE
+    }
+    val generatedSchedule = if (type == FinancialWizardType.INSTALLMENT && initial == null &&
+        installmentTotal != null && parsedCount in 1..360 && validDate) {
+        runCatching {
+            FinancialInstallmentCalculator.calculate(
+                InstallmentScheduleSpec(
+                    principalMinor = installmentTotal,
+                    installmentCount = parsedCount,
+                    firstDueDate = due.financeLatinDigits(),
+                    intervalDays = frequencyDays,
+                    pattern = selectedPattern,
+                    stepMinor = parsedStep,
+                    finalBalloonMinor = parsedBalloon,
+                    customPrincipalAmounts = customPrincipalParts,
+                    interestRateBasisPoints = parsedInterestBps,
+                    interestMode = selectedInterestMode
+                ),
+                ::financeInstallmentDate
+            )
+        }.getOrNull()
+    } else null
     val stepCount = stepTitles.size
 
     fun validateCurrentStep(): Boolean {
@@ -124,6 +171,13 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && initial == null && parsedCount !in 1..360 -> "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && amountMode == "total" && parsedAmount < parsedCount.toLong() -> "مبلغ کل باید حداقل به اندازه تعداد اقساط باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && amountMode == "each" && installmentTotal == null -> "مبلغ کل برنامه بیش از حد مجاز است."
+                type == FinancialWizardType.INSTALLMENT && initial == null && parsedInterestBps < 0 -> "نرخ سود معتبر نیست."
+                type == FinancialWizardType.INSTALLMENT && initial == null && interestMode != "none" && parsedInterestBps <= 0 -> "برای محاسبه سود، نرخ مثبت وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.INCREASING && parsedStep <= 0L -> "مبلغ افزایش هر قسط را وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.DECREASING && parsedStep <= 0L -> "مبلغ کاهش هر قسط را وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.FINAL_BALLOON && parsedBalloon <= 0L -> "مبلغ قسط نهایی را وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && customPrincipalParts.size != parsedCount -> "مبلغ تمام اقساط را با ویرگول جدا کن."
+                type == FinancialWizardType.INSTALLMENT && initial == null && generatedSchedule == null -> "ترکیب مبلغ‌ها و روش محاسبه اقساط معتبر نیست."
                 isLoan && account == null -> "حساب را انتخاب کن."
                 isLoan && account?.currencyCode != currency -> "واحد پول حساب با پرونده هماهنگ نیست."
                 else -> ""
@@ -243,9 +297,48 @@ internal fun FinancialRecordWizardSheet(
                                 FilterChip(selected = frequencyDays == 14, onClick = { frequencyDays = 14 }, label = { Text("دو هفته") })
                                 FilterChip(selected = frequencyDays == 0, onClick = { frequencyDays = 0 }, label = { Text("ماهانه") })
                             }
-                            if (parsedAmount != null && parsedAmount > 0 && parsedCount in 1..360 && installmentTotal != null) {
-                                Text("مبلغ کل برنامه: ${formatAmount(installmentTotal)} · مبلغ پایه هر قسط: ${formatAmount(baseAmount)}",
+                            if (initial == null) {
+                                Text("روش قسط‌بندی", style = MaterialTheme.typography.labelLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(installmentPattern == "equal", { installmentPattern = "equal" }, label = { Text("مساوی") })
+                                    FilterChip(installmentPattern == "increasing", { installmentPattern = "increasing" }, label = { Text("افزایشی") })
+                                    FilterChip(installmentPattern == "decreasing", { installmentPattern = "decreasing" }, label = { Text("کاهشی") })
+                                    FilterChip(installmentPattern == "custom", { installmentPattern = "custom" }, label = { Text("نامنظم") })
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(installmentPattern == "balloon", { installmentPattern = "balloon" }, label = { Text("قسط نهایی متفاوت") })
+                                    FilterChip(installmentPattern == "annuity", { installmentPattern = "annuity" }, label = { Text("سود اقساط مساوی") })
+                                }
+                                if (installmentPattern == "increasing" || installmentPattern == "decreasing") {
+                                    AmountField(stepAmount, { stepAmount = it; error = "" },
+                                        label = if (installmentPattern == "increasing") "میزان افزایش هر قسط" else "میزان کاهش هر قسط",
+                                        currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                                }
+                                if (installmentPattern == "balloon") {
+                                    AmountField(balloonAmount, { balloonAmount = it; error = "" }, label = "مبلغ قسط پایانی",
+                                        currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                                }
+                                if (installmentPattern == "custom") {
+                                    OutlinedTextField(customAmounts, { customAmounts = it; error = "" }, modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("مبالغ اقساط به ترتیب، جداشده با ویرگول") },
+                                        supportingText = { Text("جمع مبالغ باید برابر مبلغ کل باشد.") }, minLines = 2)
+                                }
+                                Text("روش محاسبه سود", style = MaterialTheme.typography.labelLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(interestMode == "none", { interestMode = "none" }, label = { Text("بدون سود") })
+                                    FilterChip(interestMode == "flat", { interestMode = "flat" }, label = { Text("سود ثابت") })
+                                    FilterChip(interestMode == "reducing", { interestMode = "reducing" }, label = { Text("سود مانده") })
+                                }
+                                if (interestMode != "none") {
+                                    OutlinedTextField(interestPercent, { interestPercent = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
+                                        modifier = Modifier.fillMaxWidth(), label = { Text("نرخ سود هر دوره (درصد)") }, singleLine = true)
+                                }
+                            }
+                            generatedSchedule?.let { schedule ->
+                                Text("مبلغ کل اقساط: ${formatAmount(schedule.installments.sumOf { it.totalMinor })} · سود: ${formatAmount(schedule.totalInterestMinor)}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                Text("نمونه مبلغ قسط اول: ${formatAmount(schedule.installments.firstOrNull()?.totalMinor ?: 0L)}",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (type == FinancialWizardType.CHECK) {
@@ -281,7 +374,12 @@ internal fun FinancialRecordWizardSheet(
                                 }
                                 if (type == FinancialWizardType.INSTALLMENT && initial == null) {
                                     WizardDetailLine("تعداد اقساط", parsedCount.toString())
-                                    WizardDetailLine("مبلغ کل برنامه", formatAmount(installmentTotal ?: 0L))
+                                    WizardDetailLine("مبلغ کل قرارداد", formatAmount(installmentTotal ?: 0L))
+                                    WizardDetailLine("روش قسط‌بندی", when (installmentPattern) {
+                                        "increasing" -> "افزایشی"; "decreasing" -> "کاهشی"; "custom" -> "نامنظم"
+                                        "balloon" -> "قسط نهایی متفاوت"; "annuity" -> "اقساط مساوی با سود مانده"; else -> "مساوی"
+                                    })
+                                    WizardDetailLine("سود کل", formatAmount(generatedSchedule?.totalInterestMinor ?: 0L))
                                     WizardDetailLine("دوره", when (frequencyDays) { 7 -> "هفتگی"; 14 -> "هر دو هفته"; else -> "ماهانه" })
                                 }
                                 if (type == FinancialWizardType.CHECK) {
@@ -317,7 +415,8 @@ internal fun FinancialRecordWizardSheet(
                         } else {
                             val parts = if (type == FinancialWizardType.INSTALLMENT && initial == null) parsedCount else (initial?.parts ?: 1)
                             onCommitmentSave?.invoke(title.trim(), direction, person.trim(), n, currency, due.financeLatinDigits(),
-                                if (parts == 0) 1 else parts, amountMode, frequencyDays, checkNo.trim(), bank.trim(), note.trim())
+                                if (parts == 0) 1 else parts, amountMode, frequencyDays, checkNo.trim(), bank.trim(), note.trim(),
+                                installmentPattern, parsedStep, parsedBalloon, customAmounts, parsedInterestBps, interestMode)
                         }
                     }
                 }, modifier = Modifier.weight(1f)) {
