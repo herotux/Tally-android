@@ -326,8 +326,14 @@ internal fun FinancialRecordWizardSheet(
                         }
                         if (isLoan) {
                             Box {
-                                OutlinedButton(onClick = { accountMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(account?.name ?: "انتخاب حساب")
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("حساب", style = MaterialTheme.typography.labelLarge)
+                                    OutlinedButton(onClick = { accountMenuExpanded = true }, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text(account?.name ?: "انتخاب حساب")
+                                            Text("⌄", style = MaterialTheme.typography.titleMedium)
+                                        }
+                                    }
                                 }
                                 DropdownMenu(expanded = accountMenuExpanded, onDismissRequest = { accountMenuExpanded = false }) {
                                     accounts.forEach { item ->
@@ -350,8 +356,14 @@ internal fun FinancialRecordWizardSheet(
                                     label = "پیش‌پرداخت", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
                                 if (parsedDownPayment > 0L) {
                                     Box {
-                                        OutlinedButton(onClick = { advanceAccountMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                                            Text(advanceAccount?.name ?: "انتخاب حساب پیش‌پرداخت")
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("حساب پیش‌پرداخت", style = MaterialTheme.typography.labelLarge)
+                                            OutlinedButton(onClick = { advanceAccountMenuExpanded = true }, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(advanceAccount?.name ?: "انتخاب حساب")
+                                                    Text("⌄", style = MaterialTheme.typography.titleMedium)
+                                                }
+                                            }
                                         }
                                         DropdownMenu(expanded = advanceAccountMenuExpanded, onDismissRequest = { advanceAccountMenuExpanded = false }) {
                                             accounts.filter { it.currencyCode == currency }.forEach { item ->
