@@ -58,7 +58,7 @@ internal fun FinancialRecordWizardSheet(
     accounts: List<AccountEntity> = emptyList(),
     database: ChobKhatDatabase? = null,
     onDismiss: () -> Unit,
-    onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String) -> Unit)? = null,
+    onCommitmentSave: ((String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String, Long, AccountEntity?) -> Unit)? = null,
     onLoanSave: ((String, Long, AccountEntity, String, String, String, Long, Long, String?) -> Unit)? = null
 ) {
     val isLoan = type == FinancialWizardType.LEND || type == FinancialWizardType.BORROW
@@ -96,6 +96,9 @@ internal fun FinancialRecordWizardSheet(
     var customDates by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optString("customDates", "")) }
     var interestPercent by remember(initial?.id) { mutableStateOf("0") }
     var interestMode by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optString("interestMode", "none")) }
+    var downPayment by remember(initial?.id) { mutableStateOf("0") }
+    var advanceAccountId by remember(type, accounts) { mutableStateOf(accounts.firstOrNull { it.currencyCode == currency }?.id ?: accounts.firstOrNull()?.id.orEmpty()) }
+    var advanceAccountMenuExpanded by remember { mutableStateOf(false) }
     var checkNo by remember(initial?.id) { mutableStateOf(initial?.checkNumber.orEmpty()) }
     var bank by remember(initial?.id) { mutableStateOf(initial?.bankName.orEmpty()) }
     var note by remember(initial?.id) { mutableStateOf(initial?.note.orEmpty()) }
@@ -117,6 +120,8 @@ internal fun FinancialRecordWizardSheet(
     val parsedStep = stepAmount.financeLatinDigits().toLongOrNull() ?: 0L
     val parsedBalloon = balloonAmount.financeLatinDigits().toLongOrNull() ?: 0L
     val parsedInterestBps = if (interestMode == "none") 0 else (interestPercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
+    val parsedDownPayment = downPayment.financeLatinDigits().toLongOrNull() ?: 0L
+    val advanceAccount = accounts.firstOrNull { it.id == advanceAccountId }
     val customAmountTokens = customAmounts.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }
     val customPrincipalParts = customAmountTokens.mapNotNull { it.toLongOrNull() }.filter { it > 0L }
     val customAmountsValid = customAmountTokens.size == parsedCount && customAmountTokens.all { it.toLongOrNull()?.let { value -> value > 0L } == true }
@@ -148,6 +153,7 @@ internal fun FinancialRecordWizardSheet(
             FinancialInstallmentCalculator.calculate(
                 InstallmentScheduleSpec(
                     principalMinor = installmentTotal,
+                    downPaymentMinor = parsedDownPayment,
                     installmentCount = parsedCount,
                     firstDueDate = due.financeLatinDigits(),
                     intervalDays = frequencyDays,
@@ -184,6 +190,8 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && initial == null && parsedCount !in 1..360 -> "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && amountMode == "total" && parsedAmount < parsedCount.toLong() -> "مبلغ کل باید حداقل به اندازه تعداد اقساط باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && amountMode == "each" && installmentTotal == null -> "مبلغ کل برنامه بیش از حد مجاز است."
+                type == FinancialWizardType.INSTALLMENT && initial == null && (parsedDownPayment < 0L || parsedDownPayment >= (installmentTotal ?: 0L)) -> "پیش‌پرداخت باید کمتر از مبلغ کل قرارداد باشد."
+                type == FinancialWizardType.INSTALLMENT && initial == null && parsedDownPayment > 0L && (advanceAccount == null || advanceAccount.currencyCode != currency) -> "برای پیش‌پرداخت، حسابی با واحد پول یکسان انتخاب کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && parsedInterestBps < 0 -> "نرخ سود معتبر نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && interestMode != "none" && parsedInterestBps <= 0 -> "برای محاسبه سود، نرخ مثبت وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.INCREASING && parsedStep <= 0L -> "مبلغ افزایش هر قسط را وارد کن."
@@ -296,6 +304,25 @@ internal fun FinancialRecordWizardSheet(
                         }
                         if (type == FinancialWizardType.INSTALLMENT) {
                             if (initial == null) {
+                                AmountField(downPayment, { downPayment = it.financeLatinDigits().filter(Char::isDigit); error = "" },
+                                    label = "پیش‌پرداخت", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                                if (parsedDownPayment > 0L) {
+                                    Box {
+                                        OutlinedButton(onClick = { advanceAccountMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                            Text(advanceAccount?.name ?: "انتخاب حساب پیش‌پرداخت")
+                                        }
+                                        DropdownMenu(expanded = advanceAccountMenuExpanded, onDismissRequest = { advanceAccountMenuExpanded = false }) {
+                                            accounts.filter { it.currencyCode == currency }.forEach { item ->
+                                                DropdownMenuItem(text = { Text(item.name) }, onClick = {
+                                                    advanceAccountId = item.id
+                                                    advanceAccountMenuExpanded = false
+                                                })
+                                            }
+                                        }
+                                    }
+                                    Text("پیش‌پرداخت همین حالا در گردش حساب ثبت می‌شود و از اصل مبلغ قسط‌بندی‌شده کم خواهد شد.",
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                                 Text("مبلغ واردشده مربوط به چیست؟", style = MaterialTheme.typography.labelLarge)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(selected = amountMode == "total", onClick = { amountMode = "total" }, label = { Text("کل قرارداد") })
@@ -363,6 +390,8 @@ internal fun FinancialRecordWizardSheet(
                                 }
                             }
                             generatedSchedule?.let { schedule ->
+                                if (schedule.downPaymentMinor > 0L) Text("پیش‌پرداخت: ${formatAmount(schedule.downPaymentMinor)} · اصل باقی‌مانده: ${formatAmount(schedule.financedPrincipalMinor)}",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("مبلغ کل اقساط: ${formatAmount(schedule.installments.sumOf { it.totalMinor })} · سود: ${formatAmount(schedule.totalInterestMinor)}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 Text("نمونه مبلغ قسط اول: ${formatAmount(schedule.installments.firstOrNull()?.totalMinor ?: 0L)}",
@@ -403,6 +432,8 @@ internal fun FinancialRecordWizardSheet(
                                 if (type == FinancialWizardType.INSTALLMENT && initial == null) {
                                     WizardDetailLine("تعداد اقساط", parsedCount.toString())
                                     WizardDetailLine("مبلغ کل قرارداد", formatAmount(installmentTotal ?: 0L))
+                                    WizardDetailLine("پیش‌پرداخت", formatAmount(parsedDownPayment))
+                                    WizardDetailLine("اصل باقی‌مانده برای اقساط", formatAmount((installmentTotal ?: 0L) - parsedDownPayment))
                                     WizardDetailLine("روش قسط‌بندی", when (installmentPattern) {
                                         "increasing" -> "افزایشی"; "decreasing" -> "کاهشی"; "custom" -> "نامنظم"
                                         "balloon" -> "قسط نهایی متفاوت"; "annuity" -> "اقساط مساوی با سود مانده"; else -> "مساوی"
@@ -444,7 +475,8 @@ internal fun FinancialRecordWizardSheet(
                             val parts = if (type == FinancialWizardType.INSTALLMENT && initial == null) parsedCount else (initial?.parts ?: 1)
                             onCommitmentSave?.invoke(title.trim(), direction, person.trim(), n, currency, due.financeLatinDigits(),
                                 if (parts == 0) 1 else parts, amountMode, frequencyDays, checkNo.trim(), bank.trim(), note.trim(),
-                                installmentPattern, parsedStep, parsedBalloon, customAmounts, customDates, parsedInterestBps, interestMode)
+                                installmentPattern, parsedStep, parsedBalloon, customAmounts, customDates, parsedInterestBps, interestMode,
+                                 parsedDownPayment, advanceAccount)
                         }
                     }
                 }, modifier = Modifier.weight(1f)) {
@@ -468,7 +500,7 @@ internal fun CommitmentWizardSheet(
     initial: app.chobkhat.data.local.FinancialCommitmentEntity?,
     kind: String,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String) -> Unit
+    onSave: (String, String, String, Long, String, String, Int, String, Int, String, String, String, String, Long, Long, String, String, Int, String, Long, AccountEntity?) -> Unit
 ) {
     FinancialRecordWizardSheet(
         type = if (kind == "installment") FinancialWizardType.INSTALLMENT else FinancialWizardType.CHECK,
