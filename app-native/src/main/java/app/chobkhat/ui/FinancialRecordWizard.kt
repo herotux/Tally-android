@@ -188,6 +188,8 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && customPrincipalParts.size != parsedCount -> "مبلغ تمام اقساط را با ویرگول جدا کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && customDueDates.size != parsedCount -> "تاریخ سررسید تمام اقساط را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && customDueDates.any { financeDateMillis(it) == null } -> "یکی از تاریخ‌های سررسید معتبر نیست."
+                type == FinancialWizardType.INSTALLMENT && initial != null && installmentPattern == "custom" && customDueDates.size != initial.parts -> "تاریخ تمام اقساط نامنظم را وارد کن."
+                type == FinancialWizardType.INSTALLMENT && initial != null && installmentPattern == "custom" && customDueDates.any { financeDateMillis(it) == null } -> "یکی از تاریخ‌های سررسید معتبر نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && generatedSchedule == null -> "ترکیب مبلغ‌ها و روش محاسبه اقساط معتبر نیست."
                 isLoan && account == null -> "حساب را انتخاب کن."
                 isLoan && account?.currencyCode != currency -> "واحد پول حساب با پرونده هماهنگ نیست."
