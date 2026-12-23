@@ -648,10 +648,10 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         RescheduleInstallmentPlanDialog(
             currentCount = planRows.count { it.status == "open" || it.status == "done" },
             onDismiss = { reschedulePlan = null }
-        ) { newCount ->
+        ) { newCount, firstDueDate ->
             scope.launch {
                 runCatching {
-                    rescheduleInstallmentPlan(db, planRows, newCount, ::financeInstallmentDate)
+                    rescheduleInstallmentPlan(db, planRows, newCount, ::financeInstallmentDate, firstDueDate)
                 }.onSuccess { reschedulePlan = null }
                     .onFailure { notice = it.message ?: "تغییر تعداد اقساط ناموفق بود." }
             }
@@ -1472,15 +1472,17 @@ private fun CommitmentPaymentDialog(item: FinancialCommitmentEntity, accounts: L
 private fun RescheduleInstallmentPlanDialog(
     currentCount: Int,
     onDismiss: () -> Unit,
-    onConfirm: (Int) -> Unit
+    onConfirm: (Int, String) -> Unit
 ) {
     var count by remember(currentCount) { mutableStateOf(currentCount.toString()) }
+    var firstDueDate by remember(currentCount) { mutableStateOf(financeTodayDate()) }
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("تغییر تعداد اقساط") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                JalaliDatePickerField(firstDueDate, { firstDueDate = it; error = "" }, "تاریخ اولین قسط جدید")
                 OutlinedTextField(
                     value = count,
                     onValueChange = { count = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
@@ -1500,7 +1502,9 @@ private fun RescheduleInstallmentPlanDialog(
             TextButton(onClick = {
                 val parsed = count.toIntOrNull()
                 if (parsed == null || parsed !in 1..360) error = "تعداد اقساط باید بین ۱ تا ۳۶۰ باشد."
-                else onConfirm(parsed)
+                else if (financeDateMillis(firstDueDate) == null || firstDueDate.financeLatinDigits() < financeTodayDate().financeLatinDigits())
+                    error = "تاریخ اولین قسط جدید باید امروز یا بعد از آن باشد."
+                else onConfirm(parsed, firstDueDate)
             }) { Text("بازقسط‌بندی") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
