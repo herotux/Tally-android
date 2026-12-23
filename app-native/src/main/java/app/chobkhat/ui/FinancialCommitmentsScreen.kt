@@ -750,7 +750,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     editingCommitmentPayment?.let { (item, payment) ->
         val paidExcludingEdited = commitmentPayments.filter { it.commitmentId == item.id && it.id != payment.id }.sumOf { it.amountMinor } +
             paymentAllocations.filter { it.commitmentId == item.id }.sumOf { it.amountMinor }
-        val allowedMaximum = (installmentTotalDueMinor(item, today, includeSettled = true) - paidExcludingEdited).coerceAtLeast(0L)
+        val paymentDateForMaximum = if (item.status == "done") item.settledAt.ifBlank { today } else today
+        val allowedMaximum = (installmentTotalDueMinor(item, paymentDateForMaximum, includeSettled = true) - paidExcludingEdited).coerceAtLeast(0L)
         CommitmentPaymentDialog(item, accounts, allowedMaximum, initialPayment = payment,
             onDismiss = { editingCommitmentPayment = null }) { account, amount, date, note ->
             scope.launch {
@@ -1560,8 +1561,10 @@ private fun BatchInstallmentPaymentDialog(
     val targets = rows.map { row ->
         val paid = payments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor } +
             allocations.filter { it.commitmentId == row.id && it.paymentId != initialPayment?.id }.sumOf { it.amountMinor }
+        val targetDate = if (row.status == "done" && initialPayment != null)
+            row.settledAt.ifBlank { financeTodayDate() } else financeTodayDate()
         val eligibleTotal = if (row.status == "done" && initialAllocations.none { it.commitmentId == row.id }) 0L
-            else installmentTotalDueMinor(row, financeTodayDate(), includeSettled = initialPayment != null)
+            else installmentTotalDueMinor(row, targetDate, includeSettled = initialPayment != null)
         InstallmentPaymentTarget(row.id, row.part, row.dueDate, (eligibleTotal - paid).coerceAtLeast(0L))
     }
     val totalRemaining = targets.sumOf { it.remainingMinor }
