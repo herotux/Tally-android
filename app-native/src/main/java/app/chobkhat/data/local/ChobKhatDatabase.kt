@@ -19,9 +19,10 @@ import androidx.room.RoomDatabase
         FinancialCommitmentEntity::class,
         FinancialCommitmentPaymentEntity::class,
         FinancialCommitmentBatchPaymentEntity::class,
-        FinancialCommitmentPaymentAllocationEntity::class
+        FinancialCommitmentPaymentAllocationEntity::class,
+        FinancialCommitmentPlanAdvanceEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 abstract class ChobKhatDatabase : RoomDatabase() {
@@ -38,4 +39,5 @@ abstract class ChobKhatDatabase : RoomDatabase() {
     abstract fun financialCommitmentPayments(): FinancialCommitmentPaymentDao
     abstract fun financialCommitmentBatchPayments(): FinancialCommitmentBatchPaymentDao
     abstract fun financialCommitmentPaymentAllocations(): FinancialCommitmentPaymentAllocationDao
+    abstract fun financialCommitmentPlanAdvances(): FinancialCommitmentPlanAdvanceDao
 }
