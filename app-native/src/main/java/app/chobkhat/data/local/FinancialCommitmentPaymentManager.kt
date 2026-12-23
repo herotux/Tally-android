@@ -1,6 +1,7 @@
 package app.chobkhat.data.local
 
 import androidx.room.withTransaction
+import app.chobkhat.core.date.financeDateMillis
 import java.util.UUID
 import org.json.JSONObject
 
@@ -73,7 +74,7 @@ suspend fun saveBatchInstallmentPayment(
             account.id,
             if (first.direction == "receive") "دریافت چند قسط: ${first.title}" else "پرداخت چند قسط: ${first.title}",
             signed,
-            parseFinanceDateMillis(dateValue),
+            financeDateMillis(dateValue) ?: error("تاریخ پرداخت معتبر نیست."),
             if (signed > 0L) "income" else "expense",
             JSONObject().put("installmentBatchPaymentId", paymentId).put("date", dateValue).toString()
         ))
@@ -142,19 +143,4 @@ suspend fun refreshInstallmentSettlement(db: ChobKhatDatabase, commitmentId: Str
         settlementAccountId = if (fullyPaid) latest?.accountId.orEmpty() else "",
         transactionId = if (fullyPaid) latest?.transactionId.orEmpty() else ""
     ))
-}
-
-private fun parseFinanceDateMillis(value: String): Long {
-    val digits = value.filter { it.isDigit() }
-    require(digits.length >= 8) { "تاریخ پرداخت معتبر نیست." }
-    // The UI passes a validated Jalali date; the shared date converter is kept in the UI layer.
-    // Parse the same canonical date via ICU's Persian calendar for the account transaction timestamp.
-    val formatter = android.icu.text.SimpleDateFormat(
-        "yyyy-MM-dd",
-        android.icu.util.ULocale("en_US@calendar=persian")
-    ).apply {
-        isLenient = false
-        timeZone = java.util.TimeZone.getTimeZone("UTC")
-    }
-    return formatter.parse(value)?.time ?: error("تاریخ پرداخت معتبر نیست.")
 }
