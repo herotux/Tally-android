@@ -329,6 +329,12 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         require(old.status == "open")
                         if (old.kind == "installment" && old.groupId.isNotBlank()) {
                             val schedule = JSONObject(old.payloadJson)
+                            val schedulePattern = schedule.optString("schedulePattern", "equal")
+                            val interestMode = schedule.optString("interestMode", "none")
+                            val canChangeAmount = schedulePattern == "equal" && interestMode == "none"
+                            require(canChangeAmount || amount == old.amountMinor) {
+                                "برای تغییر مبلغ این نوع برنامه، بازقسط‌بندی جداگانه لازم است."
+                            }
                             val intervalDays = frequencyDays.coerceAtLeast(0)
                             val openRows = commitments.filter { it.groupId == old.groupId && it.status == "open" }
                             require(openRows.isNotEmpty()) { "قسط بازی برای ویرایش وجود ندارد." }
@@ -336,19 +342,27 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                 commitmentPayments.any { it.commitmentId == row.id } ||
                                     paymentAllocations.any { it.commitmentId == row.id }
                             }) { "واحد پول برنامه‌ای که پرداخت دارد قابل تغییر نیست." }
+                            val customDueDates = schedule.optString("customDates", "")
+                                .split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() }
                             val updatedRows = openRows.map { row ->
                                 val paidForRow = paidForCommitment(row.id)
-                                require(amount >= paidForRow) { "مبلغ هر قسط نمی‌تواند از پرداخت‌های ثبت‌شده کمتر باشد." }
+                                val updatedAmount = if (canChangeAmount) amount else row.amountMinor
+                                require(updatedAmount >= paidForRow) { "مبلغ هر قسط نمی‌تواند از پرداخت‌های ثبت‌شده کمتر باشد." }
                                 val offset = row.part - old.part
-                                val shiftedDue = financeInstallmentDate(due, offset, intervalDays)
+                                val shiftedDue = if (schedulePattern == "custom") {
+                                    customDueDates.getOrNull(row.part - 1) ?: row.dueDate
+                                } else financeInstallmentDate(due, offset, intervalDays)
+                                val payload = JSONObject(row.payloadJson)
+                                    .put("title", title).put("direction", direction).put("person", person)
+                                    .put("amount", updatedAmount).put("currency", currency).put("due", shiftedDue)
+                                    .put("frequencyDays", intervalDays).put("note", note)
+                                if (canChangeAmount) {
+                                    payload.put("principalMinor", updatedAmount).put("interestMinor", 0L)
+                                }
                                 row.copy(
                                     title = title, direction = direction, person = person,
-                                    amountMinor = amount, currencyCode = currency, dueDate = shiftedDue,
-                                    note = note,
-                                    payloadJson = JSONObject(row.payloadJson)
-                                        .put("title", title).put("direction", direction).put("person", person)
-                                        .put("amount", amount).put("currency", currency).put("due", shiftedDue)
-                                        .put("frequencyDays", intervalDays).put("note", note).toString()
+                                    amountMinor = updatedAmount, currencyCode = currency, dueDate = shiftedDue,
+                                    note = note, payloadJson = payload.toString()
                                 )
                             }
                             db.financialCommitments().upsertAll(updatedRows)
