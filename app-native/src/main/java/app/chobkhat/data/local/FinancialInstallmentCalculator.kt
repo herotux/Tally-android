@@ -179,6 +179,20 @@ object FinancialInstallmentCalculator {
 }
 
 
+/** Splits a remaining balance exactly; no minor unit is lost. */
+fun distributeRemainingInstallmentBalance(totalMinor: Long, installmentCount: Int): List<Long> {
+    require(totalMinor >= 0L) { "مانده بدهی نمی‌تواند منفی باشد." }
+    require(installmentCount in 0..360) { "تعداد اقساط معتبر نیست." }
+    if (installmentCount == 0) {
+        require(totalMinor == 0L) { "برای مانده بدهی، حداقل یک قسط لازم است." }
+        return emptyList()
+    }
+    require(totalMinor >= installmentCount.toLong()) { "مانده بدهی برای این تعداد قسط کافی نیست." }
+    return List(installmentCount) { index ->
+        totalMinor / installmentCount + if (index < (totalMinor % installmentCount).toInt()) 1L else 0L
+    }
+}
+
 enum class InstallmentPaymentAllocationPolicy {
     OLDEST_DUE_FIRST,
     INSTALLMENT_ORDER
