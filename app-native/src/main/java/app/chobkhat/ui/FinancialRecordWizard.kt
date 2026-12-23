@@ -148,7 +148,7 @@ internal fun FinancialRecordWizardSheet(
             finalMinor = parsedSteppedFinal
         )
     }.getOrDefault(emptyList())
-    val steppedTotal = steppedAmounts.takeIf { it.size == parsedCount }?.fold(0L, Math::addExact) ?: 0L
+    val steppedTotal = steppedAmounts.takeIf { it.size == parsedCount }?.fold(0L) { total, value -> Math.addExact(total, value) } ?: 0L
     val parsedInterestBps = if (interestMode == "none") 0 else (interestPercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
     val parsedDownPayment = downPayment.financeLatinDigits().toLongOrNull() ?: 0L
     val advanceAccount = accounts.firstOrNull { it.id == advanceAccountId }
