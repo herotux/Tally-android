@@ -56,6 +56,35 @@ class FinancialInstallmentCalculatorTest {
     }
 
     @Test
+    fun upfrontPaymentReducesThePrincipalBeforeFlatInterestIsCalculated() {
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(
+                principalMinor = 10_000L,
+                installmentCount = 2,
+                firstDueDate = "D",
+                intervalDays = 30,
+                downPaymentMinor = 1_000L,
+                interestRateBasisPoints = 100,
+                interestMode = InstallmentInterestMode.FLAT_PER_PERIOD
+            ), dateForPeriod
+        )
+        assertEquals(9_000L, result.financedPrincipalMinor)
+        assertEquals(listOf(4_590L, 4_590L), result.installments.map { it.totalMinor })
+        assertEquals(180L, result.totalInterestMinor)
+        assertEquals(10_180L, result.totalPayableMinor)
+    }
+
+    @Test
+    fun fullUpfrontPaymentCannotCreateZeroValueInstallments() {
+        assertThrows(IllegalArgumentException::class.java) {
+            FinancialInstallmentCalculator.calculate(
+                InstallmentScheduleSpec(1_000L, 1, "D", 30, downPaymentMinor = 1_000L),
+                dateForPeriod
+            )
+        }
+    }
+
+    @Test
     fun finalBalloonAndCustomSchedulesAreRespected() {
         val balloon = FinancialInstallmentCalculator.calculate(
             InstallmentScheduleSpec(1_000L, 3, "D", 30, InstallmentPattern.FINAL_BALLOON, finalBalloonMinor = 400L), dateForPeriod
