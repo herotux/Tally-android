@@ -473,6 +473,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     note = note, payloadJson = payload.toString()
                                 )
                             }
+                            require(updatedRows.zipWithNext().all { (first, next) -> next.dueDate > first.dueDate }) {
+                                "تاریخ سررسیدها پس از اعمال تعطیلات باید یکتا و به ترتیب باشند."
+                            }
                             val finalizedRows = if (canChangeAmount) {
                                 val updatedById = updatedRows.associateBy { it.id }
                                 val newScheduledTotal = commitments.filter { it.groupId == old.groupId }
