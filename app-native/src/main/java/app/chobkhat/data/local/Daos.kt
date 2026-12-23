@@ -431,6 +431,9 @@ interface FinancialCommitmentDao {
     @Query("SELECT * FROM financial_commitments WHERE id = :id LIMIT 1")
     suspend fun get(id: String): FinancialCommitmentEntity?
 
+    @Query("SELECT * FROM financial_commitments WHERE kind = :kind AND status = :status ORDER BY dueDate")
+    suspend fun getByKindAndStatus(kind: String, status: String): List<FinancialCommitmentEntity>
+
     @Query("SELECT * FROM financial_commitments WHERE groupId = :groupId ORDER BY part")
     suspend fun getByGroupId(groupId: String): List<FinancialCommitmentEntity>
 
