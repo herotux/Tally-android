@@ -177,3 +177,87 @@ object FinancialInstallmentCalculator {
 
     private fun safeAdd(a: Long, b: Long): Long = Math.addExact(a, b)
 }
+
+
+enum class InstallmentPaymentAllocationPolicy {
+    OLDEST_DUE_FIRST,
+    INSTALLMENT_ORDER
+}
+
+data class InstallmentPaymentTarget(
+    val commitmentId: String,
+    val part: Int,
+    val dueDate: String,
+    val remainingMinor: Long
+)
+
+data class InstallmentPaymentAllocation(
+    val commitmentId: String,
+    val amountMinor: Long
+)
+
+data class InstallmentPaymentAllocationResult(
+    val allocations: List<InstallmentPaymentAllocation>,
+    val unallocatedMinor: Long
+)
+
+/** Allocates one real payment across several scheduled installments without duplicating cash movement. */
+fun allocateInstallmentPayment(
+    amountMinor: Long,
+    targets: List<InstallmentPaymentTarget>,
+    policy: InstallmentPaymentAllocationPolicy = InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST
+): InstallmentPaymentAllocationResult {
+    require(amountMinor > 0L) { "مبلغ پرداخت باید بیشتر از صفر باشد." }
+    require(targets.all { it.commitmentId.isNotBlank() && it.remainingMinor >= 0L }) {
+        "اطلاعات اقساط برای تخصیص پرداخت معتبر نیست."
+    }
+    require(targets.map { it.commitmentId }.distinct().size == targets.size) {
+        "هر قسط باید فقط یک‌بار در فهرست تخصیص باشد."
+    }
+    val ordered = when (policy) {
+        InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST -> targets.sortedWith(
+            compareBy<InstallmentPaymentTarget> { it.dueDate.isBlank() }
+                .thenBy { it.dueDate }
+                .thenBy { it.part }
+                .thenBy { it.commitmentId }
+        )
+        InstallmentPaymentAllocationPolicy.INSTALLMENT_ORDER -> targets.sortedWith(
+            compareBy<InstallmentPaymentTarget> { it.part }
+                .thenBy { it.dueDate }
+                .thenBy { it.commitmentId }
+        )
+    }
+    var remaining = amountMinor
+    val allocations = mutableListOf<InstallmentPaymentAllocation>()
+    ordered.forEach { target ->
+        if (remaining > 0L && target.remainingMinor > 0L) {
+            val applied = minOf(remaining, target.remainingMinor)
+            allocations += InstallmentPaymentAllocation(target.commitmentId, applied)
+            remaining -= applied
+        }
+    }
+    return InstallmentPaymentAllocationResult(allocations, remaining)
+}
+
+/** Validates a user-selected allocation map before any account transaction is written. */
+fun validateManualInstallmentAllocations(
+    amountMinor: Long,
+    targets: List<InstallmentPaymentTarget>,
+    allocations: List<InstallmentPaymentAllocation>
+): List<InstallmentPaymentAllocation> {
+    require(amountMinor > 0L) { "مبلغ پرداخت باید بیشتر از صفر باشد." }
+    require(allocations.isNotEmpty()) { "حداقل یک قسط را برای تخصیص انتخاب کن." }
+    require(allocations.all { it.amountMinor > 0L }) { "مبلغ تخصیص هر قسط باید بیشتر از صفر باشد." }
+    require(allocations.map { it.commitmentId }.distinct().size == allocations.size) {
+        "یک قسط را دوبار انتخاب کرده‌ای."
+    }
+    val targetById = targets.associateBy { it.commitmentId }
+    allocations.forEach { allocation ->
+        val target = targetById[allocation.commitmentId] ?: error("یکی از اقساط انتخاب‌شده پیدا نشد.")
+        require(allocation.amountMinor <= target.remainingMinor) { "مبلغ تخصیص از مانده قسط بیشتر است." }
+    }
+    require(allocations.fold(0L) { total, item -> Math.addExact(total, item.amountMinor) } == amountMinor) {
+        "جمع مبالغ تخصیص باید دقیقاً برابر مبلغ پرداخت باشد."
+    }
+    return allocations.sortedBy { targetById[it.commitmentId]?.part ?: Int.MAX_VALUE }
+}
