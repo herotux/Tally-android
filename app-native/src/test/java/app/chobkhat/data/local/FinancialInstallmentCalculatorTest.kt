@@ -1,0 +1,98 @@
+package app.chobkhat.data.local
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class FinancialInstallmentCalculatorTest {
+    private val dateForPeriod: (String, Int, Int) -> String = { first, index, _ -> "$first+$index" }
+
+    @Test
+    fun equalInstallmentsDistributeRemainderWithoutLosingMoney() {
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(100L, 3, "1405-01-01", 30), dateForPeriod
+        )
+        assertEquals(listOf(34L, 33L, 33L), result.installments.map { it.principalMinor })
+        assertEquals(100L, result.installments.sumOf { it.totalMinor })
+        assertEquals("1405-01-01+2", result.installments.last().dueDate)
+    }
+
+    @Test
+    fun increasingAndDecreasingSchedulesHaveExactPrincipalTotals() {
+        val increasing = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(600L, 3, "D", 30, InstallmentPattern.INCREASING, stepMinor = 10L), dateForPeriod
+        )
+        val decreasing = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(600L, 3, "D", 30, InstallmentPattern.DECREASING, stepMinor = 10L), dateForPeriod
+        )
+        assertEquals(listOf(190L, 200L, 210L), increasing.installments.map { it.principalMinor })
+        assertEquals(listOf(210L, 200L, 190L), decreasing.installments.map { it.principalMinor })
+        assertEquals(600L, increasing.installments.sumOf { it.principalMinor })
+        assertEquals(600L, decreasing.installments.sumOf { it.principalMinor })
+    }
+
+    @Test
+    fun downPaymentIsRemovedBeforeInstallmentsAreCalculated() {
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(1_000L, 3, "D", 30, downPaymentMinor = 250L), dateForPeriod
+        )
+        assertEquals(750L, result.financedPrincipalMinor)
+        assertEquals(1_000L, result.totalPayableMinor)
+        assertEquals(750L, result.installments.sumOf { it.principalMinor })
+    }
+
+    @Test
+    fun finalBalloonAndCustomSchedulesAreRespected() {
+        val balloon = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(1_000L, 3, "D", 30, InstallmentPattern.FINAL_BALLOON, finalBalloonMinor = 400L), dateForPeriod
+        )
+        assertEquals(listOf(300L, 300L, 400L), balloon.installments.map { it.principalMinor })
+        val custom = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(1_000L, 3, "D", 30, InstallmentPattern.CUSTOM, customPrincipalAmounts = listOf(100L, 250L, 650L)), dateForPeriod
+        )
+        assertEquals(listOf(100L, 250L, 650L), custom.installments.map { it.principalMinor })
+    }
+
+    @Test
+    fun flatInterestIsAddedToEveryPeriodAndSummed() {
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(10_000L, 4, "D", 30, interestRateBasisPoints = 100,
+                interestMode = InstallmentInterestMode.FLAT_PER_PERIOD), dateForPeriod
+        )
+        assertEquals(400L, result.totalInterestMinor)
+        assertEquals(10_400L, result.totalPayableMinor)
+    }
+
+    @Test
+    fun reducingBalanceInterestFallsAsPrincipalIsRepaid() {
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(10_000L, 3, "D", 30, interestRateBasisPoints = 100,
+                interestMode = InstallmentInterestMode.REDUCING_BALANCE), dateForPeriod
+        )
+        val interest = result.installments.map { it.interestMinor }
+        assertEquals(listOf(100L, 67L, 34L), interest)
+        assertEquals(10_201L, result.totalPayableMinor)
+    }
+
+    @Test
+    fun annuityKeepsPaymentAmountsNearlyEqualAndSettlesPrincipal() {
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(10_000L, 3, "D", 30, InstallmentPattern.ANNUITY,
+                interestRateBasisPoints = 100, interestMode = InstallmentInterestMode.REDUCING_BALANCE), dateForPeriod
+        )
+        assertEquals(10_000L, result.installments.sumOf { it.principalMinor })
+        assertEquals(0L, result.installments.last().principalMinor.let { 10_000L - result.installments.sumOf { row -> row.principalMinor } })
+        assertEquals(10_000L + result.totalInterestMinor, result.totalPayableMinor)
+        assertEquals(3, result.installments.size)
+    }
+
+    @Test
+    fun customScheduleMustMatchFinancedPrincipal() {
+        assertThrows(IllegalArgumentException::class.java) {
+            FinancialInstallmentCalculator.calculate(
+                InstallmentScheduleSpec(1_000L, 2, "D", 30, InstallmentPattern.CUSTOM,
+                    customPrincipalAmounts = listOf(300L, 300L)), dateForPeriod
+            )
+        }
+    }
+}
