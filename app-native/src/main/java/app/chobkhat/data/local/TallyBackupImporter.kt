@@ -262,10 +262,24 @@ object TallyBackupImporter {
                 part = item.optInt("part", 0),
                 parts = item.optInt("parts", 0),
                 note = item.optString("note"),
+                settlementAccountId = transactions.firstOrNull { it.id == item.optString("txnId") }?.accountId.orEmpty(),
                 settledAt = normalizeFinanceDate(item.optString("settledDate")).ifBlank { item.optString("settledDate") },
                 transactionId = item.optString("txnId"),
                 payloadJson = item.toString(),
                 createdAt = item.optLong("ts", System.currentTimeMillis())
+            )
+        }
+
+        val commitmentPaymentRows = commitmentRows.mapNotNull { item ->
+            if (item.kind != "installment" || item.status != "done" || item.transactionId.isBlank() ||
+                item.settlementAccountId.isBlank() || item.settledAt.isBlank()) return@mapNotNull null
+            FinancialCommitmentPaymentEntity(
+                id = "legacy-import-${item.id}",
+                commitmentId = item.id,
+                amountMinor = item.amountMinor,
+                accountId = item.settlementAccountId,
+                dateValue = item.settledAt,
+                transactionId = item.transactionId
             )
         }
 
@@ -289,7 +303,9 @@ object TallyBackupImporter {
             loanRows.forEach { db.financialLoans().upsert(it) }
             db.financialLoanEntries().insertAll(loanEntryRows)
             db.financialCommitments().deleteAll()
+            db.financialCommitmentPayments().deleteAll()
             db.financialCommitments().upsertAll(commitmentRows)
+            commitmentPaymentRows.forEach { db.financialCommitmentPayments().upsert(it) }
             db.tallyBackup().saveArchive(
                 TallyBackupArchiveEntity(
                     rawJson = cleanJson,
