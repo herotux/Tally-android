@@ -196,7 +196,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 Text("برنامه‌های اقساط", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                     items(plans, key = { group -> group.first().groupId.ifBlank { group.first().id } }) { group ->
-                        InstallmentPlanCard(group) {
+                        InstallmentPlanCard(group, commitmentPayments) {
                             selectedCommitment = group.firstOrNull { it.status == "open" } ?: group.first()
                         }
                     }
@@ -207,7 +207,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 if (tab == 0) {
                     item { Text("سررسیدهای بازه انتخابی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     if (dueRows.isEmpty()) item { FinanceEmpty("در این بازه سررسیدی وجود ندارد.") }
-                    else items(dueRows, key = { "due-" + it.id }) { row -> CommitmentCard(row, today) { selectedCommitment = row } }
+                    else items(dueRows, key = { "due-" + it.id }) { row -> CommitmentCard(row, today, commitmentPayments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }) { selectedCommitment = row } }
                     item { Text("اقساط معوق", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     if (overdueRows.isEmpty()) item { FinanceEmpty("قسط معوقی وجود ندارد.") }
                     else items(overdueRows, key = { "late-" + it.id }) { row -> CommitmentCard(row, today) { selectedCommitment = row } }
@@ -779,13 +779,19 @@ private fun FinanceEmpty(label: String) {
     }
 }
 @Composable
-private fun InstallmentPlanCard(rows: List<FinancialCommitmentEntity>, onClick: () -> Unit) {
+private fun InstallmentPlanCard(
+    rows: List<FinancialCommitmentEntity>,
+    payments: List<FinancialCommitmentPaymentEntity>,
+    onClick: () -> Unit
+) {
     val first = rows.first()
     val open = rows.filter { it.status == "open" }
     val paid = rows.filter { it.status == "done" }
-    val remaining = open.sumOf { it.amountMinor }
+    val paidByInstallment = payments.filter { payment -> rows.any { it.id == payment.commitmentId } }
+        .groupBy { it.commitmentId }.mapValues { (_, entries) -> entries.sumOf { it.amountMinor } }
+    val remaining = rows.sumOf { (it.amountMinor - (paidByInstallment[it.id] ?: if (it.status == "done") it.amountMinor else 0L)).coerceAtLeast(0L) }
     val total = rows.sumOf { it.amountMinor }
-    val paidAmount = paid.sumOf { it.amountMinor }
+    val paidAmount = (total - remaining).coerceAtLeast(0L)
     val next = open.minByOrNull { financeDateMillis(it.dueDate) ?: Long.MAX_VALUE }
     Surface(
         Modifier.width(238.dp).clickable(onClick = onClick),
@@ -803,10 +809,10 @@ private fun InstallmentPlanCard(rows: List<FinancialCommitmentEntity>, onClick: 
             Text("کل برنامه: " + formatAmount(total) + " · پرداخت‌شده: " + formatAmount(paidAmount),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LinearProgressIndicator(
-                progress = if (rows.isEmpty()) 0f else (paid.size.toFloat() / rows.size.toFloat()).coerceIn(0f, 1f),
+                progress = if (total <= 0L) 0f else (paidAmount.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f),
                 modifier = Modifier.fillMaxWidth()
             )
-            Text("${paid.size} پرداخت‌شده از ${rows.size} قسط",
+            Text("${paid.size} قسط تسویه‌شده از ${rows.size} · ${formatAmount(paidAmount)} پرداخت‌شده",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(next?.let { "سررسید بعدی: ${financeDateLabel(it.dueDate)}" } ?: "همه اقساط تسویه شده‌اند",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -815,7 +821,7 @@ private fun InstallmentPlanCard(rows: List<FinancialCommitmentEntity>, onClick: 
 }
 
 @Composable
-private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, onClick: () -> Unit) {
+private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, paidMinor: Long = 0L, onClick: () -> Unit) {
     val late = item.status == "open" && financeIsOverdue(item.dueDate, today)
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp),
         color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -832,7 +838,9 @@ private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, onCli
                     style = MaterialTheme.typography.labelSmall)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(formatAmount(item.amountMinor), fontWeight = FontWeight.Bold)
+                Text(formatAmount((item.amountMinor - paidMinor).coerceAtLeast(0L)), fontWeight = FontWeight.Bold)
+                if (paidMinor > 0L) Text("پرداخت‌شده: ${formatAmount(paidMinor)}", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(if (item.direction == "pay") "پرداخت" else "دریافت", style = MaterialTheme.typography.labelSmall)
             }
         }
