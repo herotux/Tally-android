@@ -77,6 +77,31 @@ class FinancialInstallmentCalculatorTest {
     }
 
     @Test
+    fun steppedScheduleSupportsSingleOpeningSpecialInstallmentForMellatExample() {
+        val regular = 10_909_000L
+        val first = 48_000_000L
+        val total = first + regular * 119L
+        val result = FinancialInstallmentCalculator.calculate(
+            InstallmentScheduleSpec(
+                principalMinor = total,
+                installmentCount = 120,
+                firstDueDate = "D",
+                intervalDays = 30,
+                pattern = InstallmentPattern.STEPPED,
+                steppedRegularMinor = regular,
+                steppedFirstAnnualMinor = first,
+                steppedAnnualDecreaseMinor = 0L,
+                steppedInterval = 120
+            ), dateForPeriod
+        )
+        assertEquals(120, result.installments.size)
+        assertEquals(first, result.installments.first().totalMinor)
+        assertEquals(List(119) { regular }, result.installments.drop(1).map { it.totalMinor })
+        assertEquals(total, result.totalPayableMinor)
+        assertEquals(0L, result.totalInterestMinor)
+    }
+
+    @Test
     fun downPaymentIsRemovedBeforeInstallmentsAreCalculated() {
         val result = FinancialInstallmentCalculator.calculate(
             InstallmentScheduleSpec(1_000L, 3, "D", 30, downPaymentMinor = 250L), dateForPeriod
