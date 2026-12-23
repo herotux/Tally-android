@@ -105,6 +105,11 @@ internal fun FinancialRecordWizardSheet(
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val account = accounts.firstOrNull { it.id == accountId }
+    val initialSchedulePayload = remember(initial?.id) { JSONObject(initial?.payloadJson ?: "{}") }
+    val amountEditable = initial == null || (
+        initialSchedulePayload.optString("schedulePattern", "equal") == "equal" &&
+            initialSchedulePayload.optString("interestMode", "none") == "none"
+    )
     val parsedAmount = amount.financeLatinDigits().toLongOrNull()
     val parsedCount = count.financeLatinDigits().toIntOrNull() ?: 0
     val parsedFee = transferFee.financeLatinDigits().toLongOrNull()
@@ -247,7 +252,8 @@ internal fun FinancialRecordWizardSheet(
                     }
                     1 -> {
                         AmountField(value = amount, onValueChange = { amount = it; error = "" }, label = if (type == FinancialWizardType.INSTALLMENT && initial != null) "مبلغ هر قسط" else "مبلغ",
-                            currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                            currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency,
+                            enabled = amountEditable)
                         if (!isLoan) {
                             OutlinedTextField(currency, { currency = it.uppercase().take(8); error = "" },
                                 modifier = Modifier.fillMaxWidth(), label = { Text("واحد پول") }, singleLine = true)
@@ -294,7 +300,9 @@ internal fun FinancialRecordWizardSheet(
                             } else {
                                 OutlinedTextField(count, {}, modifier = Modifier.fillMaxWidth(),
                                     label = { Text("تعداد کل اقساط") }, singleLine = true, readOnly = true)
-                                Text("تغییرات مبلغ و فاصله زمانی روی اقساط باز اعمال می‌شود؛ اقساط تسویه‌شده دست‌نخورده می‌مانند.",
+                                Text(if (amountEditable)
+                                    "تغییر مبلغ و فاصله زمانی روی اقساط باز اعمال می‌شود؛ اقساط تسویه‌شده دست‌نخورده می‌مانند."
+                                    else "برای حفظ روش قسط‌بندی و سود محاسبه‌شده، مبلغ این برنامه از این بخش قابل تغییر نیست.",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text("فاصله پرداخت", style = MaterialTheme.typography.labelLarge)
