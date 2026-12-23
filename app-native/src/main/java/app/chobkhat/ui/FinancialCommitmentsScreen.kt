@@ -226,7 +226,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 Text("برنامه‌های اقساط", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                     items(plans, key = { group -> group.first().groupId.ifBlank { group.first().id } }) { group ->
-                        InstallmentPlanCard(group, commitmentPayments, paymentAllocations,
+                        InstallmentPlanCard(group, commitmentPayments, paymentAllocations, planAdvances,
                             onClick = { selectedCommitment = group.firstOrNull { it.status == "open" } ?: group.first() },
                             onBatchPayment = { batchPaymentPlan = group },
                             onReschedule = { reschedulePlan = group })
@@ -490,6 +490,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         val paidMinor = paidForCommitment(item.id)
         CommitmentActions(
             item, paidMinor, itemPayments,
+            planAdvance = planAdvances.firstOrNull { it.groupId == item.groupId },
             batchAllocations = paymentAllocations.filter { it.commitmentId == item.id },
             allPaymentAllocations = paymentAllocations,
             batchPayments = batchPayments,
@@ -1023,6 +1024,7 @@ private fun InstallmentPlanCard(
     rows: List<FinancialCommitmentEntity>,
     payments: List<FinancialCommitmentPaymentEntity>,
     allocations: List<FinancialCommitmentPaymentAllocationEntity>,
+    advances: List<FinancialCommitmentPlanAdvanceEntity>,
     onClick: () -> Unit,
     onBatchPayment: () -> Unit,
     onReschedule: () -> Unit
@@ -1054,6 +1056,10 @@ private fun InstallmentPlanCard(
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("کل برنامه: " + formatAmount(total) + " · پرداخت‌شده: " + formatAmount(paidAmount),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            advances.firstOrNull { it.groupId == first.groupId }?.let { advance ->
+                Text("پیش‌پرداخت: ${formatAmount(advance.amountMinor)}",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
             LinearProgressIndicator(
                 progress = if (total <= 0L) 0f else (paidAmount.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f),
                 modifier = Modifier.fillMaxWidth()
@@ -1207,6 +1213,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
 @Composable
 private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
     payments: List<FinancialCommitmentPaymentEntity>,
+    planAdvance: FinancialCommitmentPlanAdvanceEntity?,
     batchAllocations: List<FinancialCommitmentPaymentAllocationEntity>,
     allPaymentAllocations: List<FinancialCommitmentPaymentAllocationEntity>,
     batchPayments: List<FinancialCommitmentBatchPaymentEntity>,
@@ -1228,6 +1235,7 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
             if (item.kind == "installment") {
                 val schedulePayload = JSONObject(item.payloadJson)
                 val schedulePattern = schedulePayload.optString("schedulePattern", "equal")
+                planAdvance?.let { FinanceDetailLine("پیش‌پرداخت قرارداد", formatAmount(it.amountMinor)) }
                 FinanceDetailLine("روش قسط‌بندی", when (schedulePattern) {
                     "increasing" -> "افزایشی"
                     "decreasing" -> "کاهشی"
