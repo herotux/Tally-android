@@ -2,6 +2,7 @@ package app.chobkhat.data.local
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import app.chobkhat.core.date.financeAdjustInstallmentDueDate
 
 enum class InstallmentPattern {
     EQUAL,
@@ -31,7 +32,9 @@ data class InstallmentScheduleSpec(
     val customDueDates: List<String> = emptyList(),
     /** Interest rate in basis points per installment period; 100 bps = 1%. */
     val interestRateBasisPoints: Int = 0,
-    val interestMode: InstallmentInterestMode = InstallmentInterestMode.NONE
+    val interestMode: InstallmentInterestMode = InstallmentInterestMode.NONE,
+    val skipFridays: Boolean = false,
+    val holidayDates: Set<String> = emptySet()
 )
 
 data class CalculatedInstallment(
@@ -71,11 +74,14 @@ object FinancialInstallmentCalculator {
         if (spec.pattern == InstallmentPattern.CUSTOM) {
             require(spec.customDueDates.size == spec.installmentCount) { "برای هر قسط باید تاریخ سررسید تعیین شود." }
             require(spec.customDueDates.all { Regex("\\d{4,}-\\d{2}-\\d{2}").matches(it) }) { "تاریخ‌های اقساط معتبر نیستند." }
-            require(spec.customDueDates.zipWithNext().all { (a, b) -> b >= a }) { "تاریخ سررسیدها باید به ترتیب صعودی باشند." }
+            require(spec.customDueDates.zipWithNext().all { (a, b) -> b > a }) { "تاریخ سررسیدها باید به ترتیب صعودی و بدون تکرار باشند." }
         }
         val rows = mutableListOf<CalculatedInstallment>()
-        fun dueDate(index: Int): String = if (spec.pattern == InstallmentPattern.CUSTOM)
-            spec.customDueDates[index] else dueDateForPeriod(spec.firstDueDate, index, spec.intervalDays)
+        fun dueDate(index: Int): String {
+            val raw = if (spec.pattern == InstallmentPattern.CUSTOM)
+                spec.customDueDates[index] else dueDateForPeriod(spec.firstDueDate, index, spec.intervalDays)
+            return financeAdjustInstallmentDueDate(raw, spec.skipFridays, spec.holidayDates)
+        }
         var outstanding = financed
         var totalInterest = 0L
 
