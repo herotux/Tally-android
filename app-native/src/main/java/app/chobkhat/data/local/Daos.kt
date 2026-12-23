@@ -364,6 +364,45 @@ interface FinancialCommitmentPaymentDao {
 }
 
 @Dao
+interface FinancialCommitmentBatchPaymentDao {
+    @Query("SELECT * FROM financial_commitment_batch_payments ORDER BY dateValue DESC, createdAt DESC")
+    fun observeAll(): Flow<List<FinancialCommitmentBatchPaymentEntity>>
+
+    @Query("SELECT * FROM financial_commitment_batch_payments WHERE id = :id LIMIT 1")
+    suspend fun get(id: String): FinancialCommitmentBatchPaymentEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: FinancialCommitmentBatchPaymentEntity)
+
+    @Query("DELETE FROM financial_commitment_batch_payments WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM financial_commitment_batch_payments")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface FinancialCommitmentPaymentAllocationDao {
+    @Query("SELECT * FROM financial_commitment_payment_allocations")
+    fun observeAll(): Flow<List<FinancialCommitmentPaymentAllocationEntity>>
+
+    @Query("SELECT * FROM financial_commitment_payment_allocations WHERE paymentId = :paymentId")
+    suspend fun getForPayment(paymentId: String): List<FinancialCommitmentPaymentAllocationEntity>
+
+    @Query("SELECT * FROM financial_commitment_payment_allocations WHERE commitmentId = :commitmentId")
+    suspend fun getForCommitment(commitmentId: String): List<FinancialCommitmentPaymentAllocationEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<FinancialCommitmentPaymentAllocationEntity>)
+
+    @Query("DELETE FROM financial_commitment_payment_allocations WHERE paymentId = :paymentId")
+    suspend fun deleteForPayment(paymentId: String)
+
+    @Query("DELETE FROM financial_commitment_payment_allocations")
+    suspend fun deleteAll()
+}
+
+@Dao
 interface FinancialCommitmentDao {
     @Query("SELECT * FROM financial_commitments WHERE kind = :kind ORDER BY dueDate, createdAt")
     fun observeByKind(kind: String): Flow<List<FinancialCommitmentEntity>>
