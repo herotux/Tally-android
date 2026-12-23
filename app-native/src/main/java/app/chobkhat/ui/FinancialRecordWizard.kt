@@ -96,6 +96,7 @@ internal fun FinancialRecordWizardSheet(
     var steppedRegularAmount by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optLong("steppedRegularMinor", 0L).toString()) }
     var steppedFirstAnnualAmount by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optLong("steppedFirstAnnualMinor", 0L).toString()) }
     var steppedAnnualDecrease by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optLong("steppedAnnualDecreaseMinor", 0L).toString()) }
+    var steppedInterval by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optInt("steppedInterval", 12).toString()) }
     var steppedFinalAmount by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optLong("steppedFinalMinor", 0L).toString()) }
     var customAmounts by remember(initial?.id) { mutableStateOf("") }
     var customDates by remember(initial?.id) { mutableStateOf(JSONObject(initial?.payloadJson ?: "{}").optString("customDates", "")) }
@@ -134,6 +135,7 @@ internal fun FinancialRecordWizardSheet(
     val parsedSteppedRegular = steppedRegularAmount.financeLatinDigits().toLongOrNull() ?: 0L
     val parsedSteppedFirstAnnual = steppedFirstAnnualAmount.financeLatinDigits().toLongOrNull() ?: 0L
     val parsedSteppedAnnualDecrease = steppedAnnualDecrease.financeLatinDigits().toLongOrNull() ?: 0L
+    val parsedSteppedInterval = steppedInterval.financeLatinDigits().toIntOrNull() ?: 0
     val parsedSteppedFinal = steppedFinalAmount.financeLatinDigits().toLongOrNull() ?: 0L
     val parsedInterestBps = if (interestMode == "none") 0 else (interestPercent.financeLatinDigits().toIntOrNull() ?: 0) * 100
     val parsedDownPayment = downPayment.financeLatinDigits().toLongOrNull() ?: 0L
@@ -187,6 +189,7 @@ internal fun FinancialRecordWizardSheet(
                     steppedRegularMinor = parsedSteppedRegular,
                     steppedFirstAnnualMinor = parsedSteppedFirstAnnual,
                     steppedAnnualDecreaseMinor = parsedSteppedAnnualDecrease,
+                    steppedInterval = parsedSteppedInterval,
                     steppedFinalMinor = parsedSteppedFinal,
                     customPrincipalAmounts = customPrincipalParts,
                     customDueDates = customDueDates,
@@ -235,6 +238,7 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedRegular <= 0L -> "مبلغ قسط عادی را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedFirstAnnual <= 0L -> "مبلغ قسط ویژه سال اول را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedAnnualDecrease < 0L -> "میزان کاهش سالانه معتبر نیست."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedInterval !in 1..parsedCount -> "فاصله اقساط ویژه باید بین ۱ و تعداد کل اقساط باشد."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedFinal < 0L -> "مبلغ قسط پایانی معتبر نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && !customAmountsValid -> "مبلغ تمام اقساط را به ترتیب و با ویرگول وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && !customDatesValid -> "تاریخ سررسید تمام اقساط را وارد کن."
@@ -446,10 +450,12 @@ internal fun FinancialRecordWizardSheet(
                                     AmountField(steppedFirstAnnualAmount, { steppedFirstAnnualAmount = it; error = "" },
                                         label = "مبلغ قسط ویژه سال اول", currency = steppedCurrency)
                                     AmountField(steppedAnnualDecrease, { steppedAnnualDecrease = it; error = "" },
-                                        label = "میزان کاهش قسط ویژه در هر سال", currency = steppedCurrency)
+                                        label = "میزان کاهش قسط ویژه در هر دوره", currency = steppedCurrency)
+                                    OutlinedTextField(steppedInterval, { steppedInterval = it.financeLatinDigits().filter(Char::isDigit); error = "" },
+                                        modifier = Modifier.fillMaxWidth(), label = { Text("فاصله اقساط ویژه (تعداد قسط)") }, singleLine = true)
                                     AmountField(steppedFinalAmount, { steppedFinalAmount = it; error = "" },
                                         label = "مبلغ قسط پایانی (اختیاری؛ صفر یعنی محاسبه عادی)", currency = steppedCurrency)
-                                    Text("قسط ویژه در شماره‌های ۱، ۱۳، ۲۵ و به همین ترتیب محاسبه می‌شود؛ قسط‌های بین آن‌ها مبلغ عادی دارند.",
+                                    Text("قسط ویژه در شماره‌های ۱ و سپس به فاصله تعیین‌شده محاسبه می‌شود؛ قسط‌های بین آن‌ها مبلغ عادی دارند.",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text("اختلاف جمع اقساط با اصل قرارداد به‌عنوان سود یا هزینه افزوده برنامه محاسبه می‌شود.",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -573,6 +579,7 @@ internal fun FinancialRecordWizardSheet(
                                      .put("steppedRegularMinor", parsedSteppedRegular)
                                      .put("steppedFirstAnnualMinor", parsedSteppedFirstAnnual)
                                      .put("steppedAnnualDecreaseMinor", parsedSteppedAnnualDecrease)
+                                     .put("steppedInterval", parsedSteppedInterval)
                                      .put("steppedFinalMinor", parsedSteppedFinal).toString())
                         }
                     }
