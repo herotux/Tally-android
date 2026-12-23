@@ -245,7 +245,9 @@ internal fun FinancialRecordWizardSheet(
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && steppedCalculationMode == "manual" && parsedSteppedFirstAnnual <= 0L -> "مبلغ قسط ویژه سال اول را وارد کن."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && steppedCalculationMode == "manual" && parsedSteppedAnnualDecrease < 0L -> "میزان کاهش سالانه معتبر نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && steppedCalculationMode == "annualFee" && parsedSteppedAnnualFeeBps !in 1..10_000 -> "نرخ کارمزد سالانه باید بین ۱ تا ۱۰۰ درصد باشد."
-                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedInterval !in 2..parsedCount -> "فاصله اقساط ویژه باید بین ۲ و تعداد کل اقساط باشد."
+                type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED &&
+                    (if (steppedCalculationMode == "annualFee") parsedSteppedInterval !in 2..parsedCount else parsedSteppedInterval !in 1..parsedCount) ->
+                    "فاصله اقساط ویژه با تعداد اقساط سازگار نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && steppedCalculationMode == "annualFee" && parsedDownPayment != 0L -> "در محاسبه خودکار کارمزد دوره‌ای، پیش‌پرداخت فعلاً پشتیبانی نمی‌شود."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.STEPPED && parsedSteppedFinal < 0L -> "مبلغ قسط پایانی معتبر نیست."
                 type == FinancialWizardType.INSTALLMENT && initial == null && selectedPattern == InstallmentPattern.CUSTOM && !customAmountsValid -> "مبلغ تمام اقساط را به ترتیب و با ویرگول وارد کن."
@@ -359,8 +361,10 @@ internal fun FinancialRecordWizardSheet(
                         }
                         if (type == FinancialWizardType.INSTALLMENT) {
                             if (initial == null) {
-                                AmountField(downPayment, { downPayment = it.financeLatinDigits().filter(Char::isDigit); error = "" },
-                                    label = "پیش‌پرداخت", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                                if (installmentPattern != "stepped" || steppedCalculationMode != "annualFee") {
+                                    AmountField(downPayment, { downPayment = it.financeLatinDigits().filter(Char::isDigit); error = "" },
+                                        label = "پیش‌پرداخت", currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency)
+                                }
                                 if (parsedDownPayment > 0L) {
                                     Box {
                                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -384,12 +388,14 @@ internal fun FinancialRecordWizardSheet(
                                     Text("پیش‌پرداخت همین حالا در گردش حساب ثبت می‌شود و از اصل مبلغ قسط‌بندی‌شده کم خواهد شد.",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                WizardChoiceGrid(
-                                    label = "مبلغ واردشده مربوط به چیست؟",
-                                    options = listOf("total" to "کل قرارداد", "each" to "مبلغ هر قسط"),
-                                    selected = amountMode,
-                                    onSelected = { amountMode = it; error = "" }
-                                )
+                                if (installmentPattern != "stepped") {
+                                    WizardChoiceGrid(
+                                        label = "مبلغ واردشده مربوط به چیست؟",
+                                        options = listOf("total" to "کل قرارداد", "each" to "مبلغ هر قسط"),
+                                        selected = amountMode,
+                                        onSelected = { amountMode = it; error = "" }
+                                    )
+                                }
                                 OutlinedTextField(count, { count = it.financeLatinDigits().filter(Char::isDigit).take(3); error = "" },
                                     modifier = Modifier.fillMaxWidth(), label = { Text("تعداد اقساط") }, singleLine = true)
                             } else {
