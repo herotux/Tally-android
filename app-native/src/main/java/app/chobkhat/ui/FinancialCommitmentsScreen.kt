@@ -365,7 +365,16 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     note = note, payloadJson = payload.toString()
                                 )
                             }
-                            db.financialCommitments().upsertAll(updatedRows)
+                            val finalizedRows = if (canChangeAmount) {
+                                val updatedById = updatedRows.associateBy { it.id }
+                                val newTotal = commitments.filter { it.groupId == old.groupId }
+                                    .fold(0L) { total, row -> Math.addExact(total, updatedById[row.id]?.amountMinor ?: row.amountMinor) }
+                                updatedRows.map { row ->
+                                    row.copy(payloadJson = JSONObject(row.payloadJson)
+                                        .put("contractAmount", newTotal).put("totalPayable", newTotal).toString())
+                                }
+                            } else updatedRows
+                            db.financialCommitments().upsertAll(finalizedRows)
                         } else {
                             db.financialCommitments().upsert(old.copy(title = title, direction = direction, person = person,
                                 amountMinor = amount, currencyCode = currency, dueDate = due, checkNumber = checkNo,
