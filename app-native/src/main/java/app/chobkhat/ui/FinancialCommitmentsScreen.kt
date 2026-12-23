@@ -1056,6 +1056,7 @@ private fun InstallmentPlanCard(
     payments: List<FinancialCommitmentPaymentEntity>,
     allocations: List<FinancialCommitmentPaymentAllocationEntity>,
     advances: List<FinancialCommitmentPlanAdvanceEntity>,
+    lateFees: Map<String, Long>,
     onClick: () -> Unit,
     onBatchPayment: () -> Unit,
     onReschedule: () -> Unit
@@ -1068,8 +1069,9 @@ private fun InstallmentPlanCard(
             allocations.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
         row.id to if (row.status == "done") maxOf(recorded, row.amountMinor) else recorded
     }
-    val remaining = rows.sumOf { (it.amountMinor - (paidByInstallment[it.id] ?: if (it.status == "done") it.amountMinor else 0L)).coerceAtLeast(0L) }
-    val total = rows.sumOf { it.amountMinor }
+    val remaining = rows.sumOf { (it.amountMinor + (lateFees[it.id] ?: 0L) -
+        (paidByInstallment[it.id] ?: if (it.status == "done") it.amountMinor else 0L)).coerceAtLeast(0L) }
+    val total = rows.sumOf { it.amountMinor + (lateFees[it.id] ?: 0L) }
     val paidAmount = (total - remaining).coerceAtLeast(0L)
     val next = open.minByOrNull { financeDateMillis(it.dueDate) ?: Long.MAX_VALUE }
     Surface(
@@ -1112,9 +1114,10 @@ private fun InstallmentPlanCard(
 }
 
 @Composable
-private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, paidMinor: Long = 0L, onClick: () -> Unit) {
-    val partial = item.kind == "installment" && paidMinor > 0L && paidMinor < item.amountMinor
-    val late = item.status == "open" && financeIsOverdue(item.dueDate, today)
+private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, paidMinor: Long = 0L, lateFeeMinor: Long = 0L, onClick: () -> Unit) {
+    val totalDue = item.amountMinor + lateFeeMinor
+    val partial = item.kind == "installment" && paidMinor > 0L && paidMinor < totalDue
+    val late = item.status == "open" && (if (item.kind == "installment") installmentIsOverdue(item, today) else financeIsOverdue(item.dueDate, today))
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp),
         color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1137,7 +1140,9 @@ private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, paidM
                     style = MaterialTheme.typography.labelSmall)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(formatAmount((item.amountMinor - paidMinor).coerceAtLeast(0L)), fontWeight = FontWeight.Bold)
+                Text(formatAmount((totalDue - paidMinor).coerceAtLeast(0L)), fontWeight = FontWeight.Bold)
+                if (lateFeeMinor > 0L) Text("جریمه: ${formatAmount(lateFeeMinor)}", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error)
                 if (paidMinor > 0L) Text("پرداخت‌شده: ${formatAmount(paidMinor)}", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(if (item.direction == "pay") "پرداخت" else "دریافت", style = MaterialTheme.typography.labelSmall)
