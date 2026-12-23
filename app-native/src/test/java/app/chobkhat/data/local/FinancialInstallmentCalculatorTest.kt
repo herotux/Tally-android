@@ -166,6 +166,20 @@ class FinancialInstallmentCalculatorTest {
     }
 
     @Test
+    fun manualAllocationCanKeepTheRemainderAsFutureCredit() {
+        val targets = listOf(
+            InstallmentPaymentTarget("one", 1, "1405-01-01", 500L),
+            InstallmentPaymentTarget("two", 2, "1405-02-01", 700L)
+        )
+        val allocations = validateManualInstallmentAllocations(
+            1_000L, targets, listOf(InstallmentPaymentAllocation("one", 500L)),
+            allowUnallocated = true
+        )
+        assertEquals(500L, allocations.sumOf { it.amountMinor })
+        assertEquals(500L, 1_000L - allocations.sumOf { it.amountMinor })
+    }
+
+    @Test
     fun customScheduleMustMatchFinancedPrincipal() {
         assertThrows(IllegalArgumentException::class.java) {
             FinancialInstallmentCalculator.calculate(
