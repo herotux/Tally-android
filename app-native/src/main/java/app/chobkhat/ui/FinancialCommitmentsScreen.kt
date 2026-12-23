@@ -299,7 +299,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                         FinanceSummary("مانده با جریمه", reportRemaining, Modifier.weight(1f), MaterialTheme.colorScheme.error)
                         FinanceSummary("جریمه دیرکرد", reportLate, Modifier.weight(1f), MaterialTheme.colorScheme.error)
                     }
-                    Text("سود ثبت‌شده در برنامه‌ها: $reportInterest",
+                    Text("سود و مبالغ افزوده ثبت‌شده در برنامه‌ها: $reportInterest",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -539,14 +539,13 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     pattern = selectedPattern,
                                     stepMinor = stepMinor,
                                     finalBalloonMinor = balloonMinor,
+                                    steppedRegularMinor = lateFeeSettings.optLong("steppedRegularMinor", 0L),
+                                    steppedFirstAnnualMinor = lateFeeSettings.optLong("steppedFirstAnnualMinor", 0L),
+                                    steppedAnnualDecreaseMinor = lateFeeSettings.optLong("steppedAnnualDecreaseMinor", 0L),
+                                    steppedFinalMinor = lateFeeSettings.optLong("steppedFinalMinor", 0L),
                                     customPrincipalAmounts = customAmounts.split(',', '،', ';', '؛')
                                         .mapNotNull { it.trim().financeLatinDigits().toLongOrNull() }.filter { it > 0L },
                                     customDueDates = customDates.split(',', '،', ';', '؛').map { it.trim().financeLatinDigits() }.filter { it.isNotBlank() },
-                                    steppedRegularMinor = lateFeeSettings.optLong("steppedRegularMinor", 0L),
-                                    steppedFirstMinor = lateFeeSettings.optLong("steppedFirstMinor", 0L),
-                                    steppedAnnualDecreaseMinor = lateFeeSettings.optLong("steppedAnnualDecreaseMinor", 0L),
-                                    steppedInterval = lateFeeSettings.optInt("steppedInterval", 12),
-                                    steppedFinalMinor = lateFeeSettings.optLong("steppedFinalMinor", 0L),
                                     interestRateBasisPoints = interestRateBps,
                                     interestMode = selectedInterest,
                                     skipFridays = lateFeeSettings.optBoolean("skipFridays", false),
@@ -582,9 +581,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("schedulePattern", pattern).put("interestRateBasisPoints", interestRateBps)
                                     .put("interestMode", interestMode).put("customDates", customDates)
                                     .put("steppedRegularMinor", lateFeeSettings.optLong("steppedRegularMinor", 0L))
-                                    .put("steppedFirstMinor", lateFeeSettings.optLong("steppedFirstMinor", 0L))
+                                    .put("steppedFirstAnnualMinor", lateFeeSettings.optLong("steppedFirstAnnualMinor", 0L))
                                     .put("steppedAnnualDecreaseMinor", lateFeeSettings.optLong("steppedAnnualDecreaseMinor", 0L))
-                                    .put("steppedInterval", lateFeeSettings.optInt("steppedInterval", 12))
                                     .put("steppedFinalMinor", lateFeeSettings.optLong("steppedFinalMinor", 0L))
                                     .put("amountMode", amountMode).put("frequencyDays", frequencyDays)
                                     .put("currency", currency).put("due", dueDate)
@@ -1414,8 +1412,11 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
                 })
                 val principalPart = schedulePayload.optLong("principalMinor", item.amountMinor)
                 val interestPart = schedulePayload.optLong("interestMinor", 0L)
-                FinanceDetailLine(if (schedulePattern == "stepped") "مبلغ قسط" else "اصل قسط", formatAmount(principalPart))
-                if (interestPart > 0L) FinanceDetailLine("سود قسط", formatAmount(interestPart))
+                FinanceDetailLine("اصل قسط", formatAmount(principalPart))
+                if (interestPart > 0L) FinanceDetailLine(
+                    if (schedulePattern == "stepped") "مبلغ افزوده قسط" else "سود قسط",
+                    formatAmount(interestPart)
+                )
                 FinanceDetailLine("پرداخت‌شده", formatAmount(paidMinor))
                 if (lateFeeMinor > 0L) FinanceDetailLine("جریمه دیرکرد", formatAmount(lateFeeMinor))
                 FinanceDetailLine("مانده قسط با جریمه", formatAmount((item.amountMinor + lateFeeMinor - paidMinor).coerceAtLeast(0L)))
