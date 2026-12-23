@@ -217,12 +217,19 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
             val dueRows = remember(filteredRows, selectedRange, today) {
                 filteredRows.filter { row ->
                     val date = financeDateMillis(row.dueDate)
-                    date != null && (selectedRange == null || (date >= selectedRange.start && date < selectedRange.end)) &&
+                    row.status != "done" && date != null &&
+                        (selectedRange == null || (date >= selectedRange.start && date < selectedRange.end)) &&
                         !(row.status == "open" && overdueForCommitment(row))
                 }
             }
             val overdueRows = remember(filteredRows, today) {
                 filteredRows.filter { it.status == "open" && financeIsOverdue(it.dueDate, today) }
+            }
+            val paidRows = remember(filteredRows) {
+                filteredRows.filter { it.status == "done" }
+                    .sortedWith(compareByDescending<FinancialCommitmentEntity> {
+                        financeDateMillis(it.settledAt.ifBlank { it.dueDate }) ?: Long.MIN_VALUE
+                    }.thenByDescending { it.part })
             }
             val plans = remember(allRows, directionFilter, normalizedPersonQuery, tab) {
                 if (tab != 0) emptyList()
@@ -328,6 +335,18 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     item { Text("اقساط معوق", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     if (overdueRows.isEmpty()) item { FinanceEmpty("قسط معوقی وجود ندارد.") }
                     else items(overdueRows, key = { "late-" + it.id }) { row -> CommitmentCard(row, today, paidForCommitment(row.id)) { selectedCommitment = row } }
+                    item {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("اقساط پرداخت‌شده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f))
+                            Text(paidRows.size.toString(), style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    if (paidRows.isEmpty()) item { FinanceEmpty("هنوز قسطی به‌طور کامل تسویه نشده است.") }
+                    else items(paidRows, key = { "paid-" + it.id }) { row ->
+                        PaidInstallmentCard(row, paidForCommitment(row.id)) { selectedCommitment = row }
+                    }
                 } else {
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1280,6 +1299,44 @@ private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, paidM
         }
     }
 }
+@Composable
+private fun PaidInstallmentCard(
+    item: FinancialCommitmentEntity,
+    paidMinor: Long,
+    onClick: () -> Unit
+) {
+    Surface(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.Event, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(item.title, fontWeight = FontWeight.SemiBold)
+                Text(
+                    listOf(
+                        item.person,
+                        if (item.part > 0) "قسط ${item.part} از ${item.parts}" else "",
+                        "پرداخت در ${financeDateLabel(item.settledAt.ifBlank { item.dueDate })}"
+                    ).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(formatAmount(paidMinor), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("تسویه‌شده", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
 @Composable
 private fun LoanCard(loan: FinancialLoanEntity, remaining: Long, count: Int, overdue: Boolean, partiallyPaid: Boolean, onClick: () -> Unit) {
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp),
