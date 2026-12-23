@@ -304,6 +304,7 @@ object TallyBackupImporter {
             db.financialLoanEntries().insertAll(loanEntryRows)
             db.financialCommitmentPaymentAllocations().deleteAll()
             db.financialCommitmentBatchPayments().deleteAll()
+            db.financialCommitmentPlanAdvances().deleteAll()
             db.financialCommitments().deleteAll()
             db.financialCommitmentPayments().deleteAll()
             db.financialCommitments().upsertAll(commitmentRows)
