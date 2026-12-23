@@ -542,6 +542,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     steppedRegularMinor = lateFeeSettings.optLong("steppedRegularMinor", 0L),
                                     steppedFirstAnnualMinor = lateFeeSettings.optLong("steppedFirstAnnualMinor", 0L),
                                     steppedAnnualDecreaseMinor = lateFeeSettings.optLong("steppedAnnualDecreaseMinor", 0L),
+                                    steppedInterval = lateFeeSettings.optInt("steppedInterval", 12),
                                     steppedFinalMinor = lateFeeSettings.optLong("steppedFinalMinor", 0L),
                                     customPrincipalAmounts = customAmounts.split(',', '،', ';', '؛')
                                         .mapNotNull { it.trim().financeLatinDigits().toLongOrNull() }.filter { it > 0L },
@@ -583,6 +584,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                                     .put("steppedRegularMinor", lateFeeSettings.optLong("steppedRegularMinor", 0L))
                                     .put("steppedFirstAnnualMinor", lateFeeSettings.optLong("steppedFirstAnnualMinor", 0L))
                                     .put("steppedAnnualDecreaseMinor", lateFeeSettings.optLong("steppedAnnualDecreaseMinor", 0L))
+                                    .put("steppedInterval", lateFeeSettings.optInt("steppedInterval", 12))
                                     .put("steppedFinalMinor", lateFeeSettings.optLong("steppedFinalMinor", 0L))
                                     .put("amountMode", amountMode).put("frequencyDays", frequencyDays)
                                     .put("currency", currency).put("due", dueDate)
