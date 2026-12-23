@@ -114,6 +114,49 @@ class FinancialInstallmentCalculatorTest {
     }
 
     @Test
+    fun onePaymentAllocatesAcrossOldestDueInstallmentsFirst() {
+        val result = allocateInstallmentPayment(
+            1_400L,
+            listOf(
+                InstallmentPaymentTarget("later", 2, "1405-02-01", 1_000L),
+                InstallmentPaymentTarget("oldest", 1, "1405-01-01", 1_000L),
+                InstallmentPaymentTarget("undated", 3, "", 500L)
+            )
+        )
+        assertEquals(listOf(
+            InstallmentPaymentAllocation("oldest", 1_000L),
+            InstallmentPaymentAllocation("later", 400L)
+        ), result.allocations)
+        assertEquals(0L, result.unallocatedMinor)
+    }
+
+    @Test
+    fun paymentExcessIsReturnedAsUnallocatedCredit() {
+        val result = allocateInstallmentPayment(
+            1_500L,
+            listOf(InstallmentPaymentTarget("one", 1, "1405-01-01", 1_000L))
+        )
+        assertEquals(500L, result.unallocatedMinor)
+    }
+
+    @Test
+    fun manualAllocationMustExactlyMatchPaymentAndCannotOverpay() {
+        val targets = listOf(
+            InstallmentPaymentTarget("one", 1, "1405-01-01", 500L),
+            InstallmentPaymentTarget("two", 2, "1405-02-01", 700L)
+        )
+        val result = validateManualInstallmentAllocations(
+            900L, targets,
+            listOf(InstallmentPaymentAllocation("one", 500L), InstallmentPaymentAllocation("two", 400L))
+        )
+        assertEquals(900L, result.sumOf { it.amountMinor })
+        assertThrows(IllegalArgumentException::class.java) {
+            validateManualInstallmentAllocations(900L, targets,
+                listOf(InstallmentPaymentAllocation("one", 600L), InstallmentPaymentAllocation("two", 300L)))
+        }
+    }
+
+    @Test
     fun customScheduleMustMatchFinancedPrincipal() {
         assertThrows(IllegalArgumentException::class.java) {
             FinancialInstallmentCalculator.calculate(
