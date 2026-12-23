@@ -3,6 +3,7 @@ package app.chobkhat.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -423,17 +424,29 @@ internal fun FinancialRecordWizardSheet(
                             }
                             if (initial == null) {
                                 Text("روش قسط‌بندی", style = MaterialTheme.typography.labelLarge)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(installmentPattern == "equal", { installmentPattern = "equal" }, label = { Text("مساوی") })
-                                    FilterChip(installmentPattern == "increasing", { installmentPattern = "increasing" }, label = { Text("افزایشی") })
-                                    FilterChip(installmentPattern == "decreasing", { installmentPattern = "decreasing" }, label = { Text("کاهشی") })
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    maxItemsInEachRow = 2
+                                ) {
+                                    FilterChip(selected = installmentPattern == "equal", onClick = { installmentPattern = "equal"; error = "" }, label = { Text("مساوی") })
+                                    FilterChip(selected = installmentPattern == "increasing", onClick = { installmentPattern = "increasing"; error = "" }, label = { Text("افزایشی") })
+                                    FilterChip(selected = installmentPattern == "decreasing", onClick = { installmentPattern = "decreasing"; error = "" }, label = { Text("کاهشی") })
+                                    FilterChip(selected = installmentPattern == "custom", onClick = { installmentPattern = "custom"; error = "" }, label = { Text("نامنظم") })
+                                    FilterChip(selected = installmentPattern == "balloon", onClick = { installmentPattern = "balloon"; error = "" }, label = { Text("قسط نهایی متفاوت") })
+                                    FilterChip(selected = installmentPattern == "annuity", onClick = { installmentPattern = "annuity"; error = "" }, label = { Text("سود اقساط مساوی") })
+                                    FilterChip(
+                                        selected = installmentPattern == "stepped",
+                                        onClick = { installmentPattern = "stepped"; amountMode = "total"; interestMode = "none"; error = "" },
+                                        label = { Text("اقساط پلکانی") }
+                                    )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(installmentPattern == "custom", { installmentPattern = "custom" }, label = { Text("نامنظم") })
-                                    FilterChip(installmentPattern == "balloon", { installmentPattern = "balloon" }, label = { Text("قسط نهایی متفاوت") })
-                                    FilterChip(installmentPattern == "annuity", { installmentPattern = "annuity" }, label = { Text("سود اقساط مساوی") })
-                                    FilterChip(installmentPattern == "stepped", { installmentPattern = "stepped"; amountMode = "total"; interestMode = "none"; error = "" }, label = { Text("اقساط پلکانی") })
-                                }
+                                Text(
+                                    "یک روش را انتخاب کن؛ گزینه‌های مربوط به همان روش در ادامه نمایش داده می‌شوند.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 if (installmentPattern == "increasing" || installmentPattern == "decreasing") {
                                     AmountField(stepAmount, { stepAmount = it; error = "" },
                                         label = if (installmentPattern == "increasing") "میزان افزایش هر قسط" else "میزان کاهش هر قسط",
