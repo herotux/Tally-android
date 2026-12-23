@@ -94,7 +94,7 @@ fun financeAdjustInstallmentDueDate(
     var current = normalizeFinanceDate(rawDate)
     if (current.isBlank()) return ""
     val normalizedHolidays = holidayDates.mapNotNull { normalizeFinanceDate(it).takeIf(String::isNotBlank) }.toSet()
-    repeat(14) {
+    repeat(366) {
         val millis = financeDateMillis(current) ?: return current
         val dayOfWeek = Calendar.getInstance(persianIsoLocale).apply { timeInMillis = millis }
             .get(Calendar.DAY_OF_WEEK)
@@ -106,7 +106,7 @@ fun financeAdjustInstallmentDueDate(
         }
         current = SimpleDateFormat("yyyy-MM-dd", persianIsoLocale).format(calendar.time)
     }
-    return current
+    error("برای این تاریخ، روز کاری در محدوده یک سال آینده پیدا نشد.")
 }
 
 fun financeIsOverdue(rawDueDate: String, rawToday: String = financeTodayDate()): Boolean {
