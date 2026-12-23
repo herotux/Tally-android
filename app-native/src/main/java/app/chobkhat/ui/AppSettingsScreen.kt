@@ -172,7 +172,7 @@ fun AppSettingsScreen(
             "ذخیره پشتیبان اقساط", "ذخیره برنامه‌ها، پرداخت‌های ناقص و چندقسطی، پیش‌پرداخت‌ها و تراکنش‌های مرتبط",
             onClick = { installmentExportPicker.launch("chobkhat-installments-backup.json") })
         SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
-            "بازیابی پشتیبان اقساط", "ادغام سوابق اقساط با اطلاعات موجود؛ حساب‌های مرتبط باید از قبل وجود داشته باشند",
+            "بازیابی پشتیبان اقساط", "ادغام سوابق اقساط؛ حساب‌های غایب از روی تصویر پشتیبان ساخته می‌شوند",
             onClick = { installmentImportPicker.launch(arrayOf("application/json", "text/plain", "*/*")) })
         SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
             "بازیابی پشتیبان تالی", "جایگزینی اطلاعات فعلی با اطلاعات موجود در فایل پشتیبان",
@@ -186,7 +186,7 @@ fun AppSettingsScreen(
             onDismissRequest = { pendingInstallmentJson = null; installmentPreview = null },
             title = { Text("بازیابی پشتیبان اقساط") },
             text = {
-                Text("این عملیات سوابق را با شناسه‌های اصلی در اطلاعات فعلی ادغام می‌کند و تراکنش‌های حسابی را که وجود ندارند، یک‌بار ثبت می‌کند. حساب‌های مرتبط باید از قبل در برنامه موجود باشند.\n\nبرنامه‌ها: ${installmentDetails.plans}\nاقساط: ${installmentDetails.installments}\nپرداخت‌های تکی: ${installmentDetails.individualPayments}\nپرداخت‌های چندقسطی: ${installmentDetails.batchPayments}\nتخصیص‌ها: ${installmentDetails.allocations}\nپیش‌پرداخت‌ها: ${installmentDetails.advances}\nتراکنش‌های مرتبط: ${installmentDetails.transactions}")
+                Text("این عملیات سوابق را با شناسه‌های اصلی ادغام می‌کند. حساب‌های غایب از روی پشتیبان ساخته می‌شوند؛ مانده حساب‌های موجود تغییر نمی‌کند و تراکنش‌های موجود دوباره ثبت نمی‌شوند.\n\nحساب‌های مرتبط: ${installmentDetails.accounts}\nبرنامه‌ها: ${installmentDetails.plans}\nاقساط: ${installmentDetails.installments}\nپرداخت‌های تکی: ${installmentDetails.individualPayments}\nپرداخت‌های چندقسطی: ${installmentDetails.batchPayments}\nتخصیص‌ها: ${installmentDetails.allocations}\nپیش‌پرداخت‌ها: ${installmentDetails.advances}\nتراکنش‌های مرتبط: ${installmentDetails.transactions}")
             },
             confirmButton = {
                 TextButton(onClick = {
