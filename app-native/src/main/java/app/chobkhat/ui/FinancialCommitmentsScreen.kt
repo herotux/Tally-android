@@ -180,7 +180,9 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
         if (tab == 0 && !notificationsAllowed) {
             OutlinedButton(
                 onClick = {
-                    if (Build.VERSION.SDK_INT >= 33) {
+                    val hasRuntimePermission = Build.VERSION.SDK_INT < 33 ||
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    if (Build.VERSION.SDK_INT >= 33 && !hasRuntimePermission) {
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
                         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
