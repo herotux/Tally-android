@@ -101,6 +101,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     var selectedCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var settleCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var batchPaymentPlan by remember { mutableStateOf<List<FinancialCommitmentEntity>?>(null) }
+    var reschedulePlan by remember { mutableStateOf<List<FinancialCommitmentEntity>?>(null) }
     var editingBatchPayment by remember { mutableStateOf<Triple<List<FinancialCommitmentEntity>, FinancialCommitmentBatchPaymentEntity, List<FinancialCommitmentPaymentAllocationEntity>>?>(null) }
     var deletingBatchPaymentId by remember { mutableStateOf<String?>(null) }
     var editingCommitmentPayment by remember { mutableStateOf<Pair<FinancialCommitmentEntity, FinancialCommitmentPaymentEntity>?>(null) }
@@ -222,7 +223,8 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                     items(plans, key = { group -> group.first().groupId.ifBlank { group.first().id } }) { group ->
                         InstallmentPlanCard(group, commitmentPayments, paymentAllocations,
                             onClick = { selectedCommitment = group.firstOrNull { it.status == "open" } ?: group.first() },
-                            onBatchPayment = { batchPaymentPlan = group })
+                            onBatchPayment = { batchPaymentPlan = group },
+                            onReschedule = { reschedulePlan = group })
                     }
                 }
             }
@@ -978,7 +980,8 @@ private fun InstallmentPlanCard(
     payments: List<FinancialCommitmentPaymentEntity>,
     allocations: List<FinancialCommitmentPaymentAllocationEntity>,
     onClick: () -> Unit,
-    onBatchPayment: () -> Unit
+    onBatchPayment: () -> Unit,
+    onReschedule: () -> Unit
 ) {
     val first = rows.first()
     val open = rows.filter { it.status == "open" }
@@ -1015,8 +1018,13 @@ private fun InstallmentPlanCard(
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(next?.let { "سررسید بعدی: ${financeDateLabel(it.dueDate)}" } ?: "همه اقساط تسویه شده‌اند",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            if (open.isNotEmpty()) OutlinedButton(onClick = onBatchPayment, modifier = Modifier.fillMaxWidth()) {
-                Text("ثبت پرداخت چندقسطی")
+            if (open.isNotEmpty()) {
+                OutlinedButton(onClick = onBatchPayment, modifier = Modifier.fillMaxWidth()) {
+                    Text("ثبت پرداخت چندقسطی")
+                }
+                TextButton(onClick = onReschedule, modifier = Modifier.fillMaxWidth()) {
+                    Text("تغییر تعداد اقساط")
+                }
             }
         }
     }
