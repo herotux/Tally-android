@@ -1251,6 +1251,105 @@ private fun CommitmentPaymentDialog(item: FinancialCommitmentEntity, accounts: L
 }
 
 @Composable
+private fun BatchInstallmentPaymentDialog(
+    rows: List<FinancialCommitmentEntity>,
+    accounts: List<AccountEntity>,
+    payments: List<FinancialCommitmentPaymentEntity>,
+    allocations: List<FinancialCommitmentPaymentAllocationEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (AccountEntity, Long, String, String, InstallmentPaymentAllocationPolicy) -> Unit
+) {
+    val currency = rows.firstOrNull()?.currencyCode ?: "IRR"
+    val matchingAccounts = accounts.filter { it.currencyCode == currency }
+    val targets = rows.map { row ->
+        val paid = payments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor } +
+            allocations.filter { it.commitmentId == row.id }.sumOf { it.amountMinor }
+        InstallmentPaymentTarget(row.id, row.part, row.dueDate, (row.amountMinor - paid).coerceAtLeast(0L))
+    }
+    val totalRemaining = targets.sumOf { it.remainingMinor }
+    val defaultAmount = targets.filter { it.remainingMinor > 0L }
+        .sortedWith(compareBy<InstallmentPaymentTarget> { it.dueDate.isBlank() }.thenBy { it.dueDate }.thenBy { it.part })
+        .firstOrNull()?.remainingMinor ?: 0L
+    var amount by remember(rows.firstOrNull()?.groupId) { mutableStateOf(defaultAmount.toString()) }
+    var accountId by remember(rows.firstOrNull()?.groupId) { mutableStateOf(matchingAccounts.firstOrNull()?.id.orEmpty()) }
+    var date by remember(rows.firstOrNull()?.groupId) { mutableStateOf(financeTodayDate()) }
+    var note by remember(rows.firstOrNull()?.groupId) { mutableStateOf("") }
+    var policy by remember(rows.firstOrNull()?.groupId) { mutableStateOf(InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST) }
+    var expanded by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val parsedAmount = amount.financeLatinDigits().toLongOrNull()
+    val preview = parsedAmount?.takeIf { it > 0L }?.let {
+        runCatching { allocateInstallmentPayment(it, targets, policy) }.getOrNull()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("پرداخت چند قسط با یک تراکنش") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("مانده کل برنامه: ${formatAmount(totalRemaining)}")
+                AmountField(
+                    value = amount,
+                    onValueChange = { amount = it; error = "" },
+                    label = "مبلغ پرداخت",
+                    currency = if (currency == "IRR") "ریال" else if (currency == "IRT") "تومان" else currency
+                )
+                Text("روش تخصیص", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    FilterChip(
+                        selected = policy == InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST,
+                        onClick = { policy = InstallmentPaymentAllocationPolicy.OLDEST_DUE_FIRST },
+                        label = { Text("قدیمی‌ترین سررسید") }
+                    )
+                    FilterChip(
+                        selected = policy == InstallmentPaymentAllocationPolicy.INSTALLMENT_ORDER,
+                        onClick = { policy = InstallmentPaymentAllocationPolicy.INSTALLMENT_ORDER },
+                        label = { Text("ترتیب اقساط") }
+                    )
+                }
+                if (preview != null) {
+                    Text("تخصیص این پرداخت", style = MaterialTheme.typography.labelLarge)
+                    preview.allocations.forEach { allocation ->
+                        val row = rows.firstOrNull { it.id == allocation.commitmentId }
+                        if (row != null) Text("قسط ${row.part}: ${formatAmount(allocation.amountMinor)}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (preview.unallocatedMinor > 0L) Text("مبلغ تخصیص‌نیافته: ${formatAmount(preview.unallocatedMinor)}", color = MaterialTheme.colorScheme.error)
+                }
+                OutlinedTextField(date, { date = it.take(10); error = "" }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("تاریخ پرداخت (شمسی)") }, singleLine = true)
+                OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("توضیحات (اختیاری)") }, singleLine = true)
+                Box {
+                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(matchingAccounts.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب")
+                    }
+                    DropdownMenu(expanded, { expanded = false }) {
+                        matchingAccounts.forEach { account ->
+                            DropdownMenuItem(text = { Text(account.name) }, onClick = { accountId = account.id; expanded = false })
+                        }
+                    }
+                }
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val parsed = amount.financeLatinDigits().toLongOrNull()
+                val account = matchingAccounts.firstOrNull { it.id == accountId }
+                when {
+                    parsed == null || parsed <= 0L -> error = "مبلغ پرداخت معتبر نیست."
+                    parsed > totalRemaining -> error = "مبلغ پرداخت از مجموع مانده اقساط بیشتر است."
+                    financeDateMillis(date) == null -> error = "تاریخ پرداخت معتبر نیست."
+                    account == null -> error = "حساب را انتخاب کن."
+                    preview == null || preview.unallocatedMinor != 0L -> error = "تخصیص مبلغ به اقساط کامل نیست."
+                    else -> onConfirm(account, parsed, date.financeLatinDigits(), note.trim(), policy)
+                }
+            }) { Text("ثبت پرداخت") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
+
+@Composable
 private fun AccountSettlement(item: FinancialCommitmentEntity, accounts: List<AccountEntity>, onDismiss: () -> Unit,
     onConfirm: (AccountEntity) -> Unit) {
     var accountId by remember { mutableStateOf(accounts.firstOrNull { it.currencyCode == item.currencyCode }?.id.orEmpty()) }
