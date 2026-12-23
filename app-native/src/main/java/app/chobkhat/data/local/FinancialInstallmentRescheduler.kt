@@ -19,6 +19,9 @@ suspend fun rescheduleInstallmentPlan(
         require(currentRows.isNotEmpty()) { "برنامه اقساط پیدا نشد." }
         require(newTotalCount != currentRows.size) { "تعداد جدید با تعداد فعلی یکسان است." }
         val completedRows = currentRows.filter { it.status == "done" }
+        require(completedRows.all { it.part <= newTotalCount }) {
+            "تعداد جدید نمی‌تواند از شماره بالاترین قسط تسویه‌شده کمتر باشد."
+        }
         val openRows = currentRows.filter { it.status == "open" }
         val paidById = openRows.associate { row ->
             val individual = db.financialCommitmentPayments().getForCommitment(row.id).sumOf { it.amountMinor }
