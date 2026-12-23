@@ -1460,7 +1460,7 @@ private fun BatchInstallmentPaymentDialog(
     val targets = rows.map { row ->
         val paid = payments.filter { it.commitmentId == row.id }.sumOf { it.amountMinor } +
             allocations.filter { it.commitmentId == row.id && it.paymentId != initialPayment?.id }.sumOf { it.amountMinor }
-        InstallmentPaymentTarget(row.id, row.part, row.dueDate, (row.amountMinor - paid).coerceAtLeast(0L))
+        InstallmentPaymentTarget(row.id, row.part, row.dueDate, (installmentTotalDueMinor(row, financeTodayDate()) - paid).coerceAtLeast(0L))
     }
     val totalRemaining = targets.sumOf { it.remainingMinor }
     val defaultAmount = targets.filter { it.remainingMinor > 0L }
