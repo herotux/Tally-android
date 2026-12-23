@@ -84,6 +84,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     var editCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var selectedCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
     var settleCommitment by remember { mutableStateOf<FinancialCommitmentEntity?>(null) }
+    var editingCommitmentPayment by remember { mutableStateOf<Pair<FinancialCommitmentEntity, FinancialCommitmentPaymentEntity>?>(null) }
     var selectedLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
     var editLoan by remember { mutableStateOf<FinancialLoanEntity?>(null) }
     var showLoanEditor by remember { mutableStateOf(false) }
@@ -387,6 +388,7 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                 }
                 selectedCommitment = null
             },
+            onEditPayment = { payment -> editingCommitmentPayment = item to payment },
             onDeletePayment = { payment ->
                 scope.launch {
                     runCatching {
@@ -400,16 +402,58 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
                             db.financialCommitmentPayments().delete(saved.id)
                             val remainingPayments = db.financialCommitmentPayments().getForCommitment(item.id)
                             val paid = remainingPayments.sumOf { it.amountMinor }
+                            val fullyPaid = paid >= current.amountMinor
+                            val latestPayment = remainingPayments.maxByOrNull { it.dateValue to it.createdAt }
                             db.financialCommitments().upsert(current.copy(
-                                status = if (paid >= current.amountMinor) "done" else "open",
-                                settledAt = if (paid >= current.amountMinor) current.settledAt else "",
-                                settlementAccountId = if (paid >= current.amountMinor) current.settlementAccountId else "",
-                                transactionId = remainingPayments.lastOrNull()?.transactionId.orEmpty()
+                                status = if (fullyPaid) "done" else "open",
+                                settledAt = if (fullyPaid) latestPayment?.dateValue.orEmpty() else "",
+                                settlementAccountId = if (fullyPaid) latestPayment?.accountId.orEmpty() else "",
+                                transactionId = if (fullyPaid) latestPayment?.transactionId.orEmpty() else ""
                             ))
                         }
                     }.onFailure { notice = it.message ?: "حذف پرداخت ناموفق بود." }
                 }
             })
+    }
+
+    editingCommitmentPayment?.let { (item, payment) ->
+        val paidExcludingEdited = commitmentPayments.filter { it.commitmentId == item.id && it.id != payment.id }.sumOf { it.amountMinor }
+        val allowedMaximum = (item.amountMinor - paidExcludingEdited).coerceAtLeast(0L)
+        CommitmentPaymentDialog(item, accounts, allowedMaximum, initialPayment = payment,
+            onDismiss = { editingCommitmentPayment = null }) { account, amount, date, note ->
+            scope.launch {
+                runCatching {
+                    db.withTransaction {
+                        val current = db.financialCommitments().get(item.id) ?: error("قسط پیدا نشد.")
+                        val saved = db.financialCommitmentPayments().getForCommitment(item.id).firstOrNull { it.id == payment.id } ?: error("پرداخت پیدا نشد.")
+                        require(account.currencyCode == current.currencyCode)
+                        require(amount > 0L && amount <= allowedMaximum)
+                        require(financeDateMillis(date) != null)
+                        val oldSigned = if (current.direction == "receive") saved.amountMinor else -saved.amountMinor
+                        db.accounts().adjustBalance(saved.accountId, -oldSigned)
+                        if (saved.transactionId.isNotBlank()) db.transactions().delete(saved.transactionId)
+                        val signed = if (current.direction == "receive") amount else -amount
+                        val txnId = UUID.randomUUID().toString()
+                        db.transactions().upsert(TransactionEntity(txnId, account.id,
+                            (if (current.direction == "receive") "دریافت قسط: " else "پرداخت قسط: ") + current.title,
+                            signed, financeDateMillis(date) ?: error("تاریخ پرداخت معتبر نیست."),
+                            if (signed > 0) "income" else "expense",
+                            JSONObject().put("commitmentId", current.id).put("commitmentPaymentId", saved.id).put("date", date).put("edited", true).toString()))
+                        db.accounts().adjustBalance(account.id, signed)
+                        db.financialCommitmentPayments().upsert(saved.copy(amountMinor = amount, accountId = account.id, dateValue = date, note = note, transactionId = txnId))
+                        val allPayments = db.financialCommitmentPayments().getForCommitment(current.id)
+                        val paid = allPayments.sumOf { it.amountMinor }
+                        val fullyPaid = paid >= current.amountMinor
+                        val latestPayment = allPayments.maxByOrNull { it.dateValue to it.createdAt }
+                        db.financialCommitments().upsert(current.copy(
+                            status = if (fullyPaid) "done" else "open",
+                            settledAt = if (fullyPaid) latestPayment?.dateValue.orEmpty() else "",
+                            settlementAccountId = if (fullyPaid) latestPayment?.accountId.orEmpty() else "",
+                            transactionId = if (fullyPaid) latestPayment?.transactionId.orEmpty() else ""))
+                    }
+                }.onSuccess { editingCommitmentPayment = null }.onFailure { notice = it.message ?: "ویرایش پرداخت ناموفق بود." }
+            }
+        }
     }
 
     settleCommitment?.let { item ->
@@ -828,6 +872,7 @@ private fun InstallmentPlanCard(
 
 @Composable
 private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, paidMinor: Long = 0L, onClick: () -> Unit) {
+    val partial = item.kind == "installment" && paidMinor > 0L && paidMinor < item.amountMinor
     val late = item.status == "open" && financeIsOverdue(item.dueDate, today)
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(15.dp),
         color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -839,7 +884,14 @@ private fun CommitmentCard(item: FinancialCommitmentEntity, today: String, paidM
                 Text(listOf(item.person, if (item.part > 0) "قسط " + item.part + " از " + item.parts else "",
                     financeDateLabel(item.dueDate), item.checkNumber, item.bankName).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(when (item.status) { "done" -> "تسویه‌شده"; "returned" -> "برگشت‌خورده"; "cancelled" -> "لغوشده"; else -> if (late) "سررسید گذشته" else "باز" },
+                Text(when {
+                    item.status == "done" -> "تسویه‌شده"
+                    item.status == "returned" -> "برگشت‌خورده"
+                    item.status == "cancelled" -> "لغوشده"
+                    late -> if (partial) "معوق · پرداخت ناقص" else "سررسید گذشته"
+                    partial -> "پرداخت ناقص"
+                    else -> "پرداخت‌نشده"
+                },
                     color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.labelSmall)
             }
@@ -952,6 +1004,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
 private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
     payments: List<FinancialCommitmentPaymentEntity>, onDismiss: () -> Unit, onSettle: () -> Unit,
     onReturn: () -> Unit, onReopen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+    onEditPayment: (FinancialCommitmentPaymentEntity) -> Unit,
     onDeletePayment: (FinancialCommitmentPaymentEntity) -> Unit) {
     var confirmDelete by remember(item.id) { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -975,7 +1028,10 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (payment.note.isNotBlank()) Text(payment.note, style = MaterialTheme.typography.labelSmall)
                             }
-                            TextButton(onClick = { onDeletePayment(payment) }) { Text("حذف پرداخت") }
+                            Row {
+                                TextButton(onClick = { onEditPayment(payment) }) { Text("ویرایش") }
+                                TextButton(onClick = { onDeletePayment(payment) }) { Text("حذف") }
+                            }
                         }
                     }
                 }
@@ -984,7 +1040,15 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
             if (item.checkNumber.isNotBlank()) FinanceDetailLine("شماره چک", item.checkNumber)
             if (item.bankName.isNotBlank()) FinanceDetailLine("بانک", item.bankName)
             if (item.note.isNotBlank()) FinanceDetailLine("توضیحات", item.note)
-            FinanceDetailLine("وضعیت", when (item.status) { "done" -> "تسویه‌شده"; "returned" -> "برگشت‌خورده"; "cancelled" -> "لغوشده"; else -> if (financeIsOverdue(item.dueDate)) "سررسید گذشته" else "باز" })
+            val partial = item.kind == "installment" && paidMinor > 0L && paidMinor < item.amountMinor
+            FinanceDetailLine("وضعیت", when {
+                item.status == "done" -> "تسویه‌شده"
+                item.status == "returned" -> "برگشت‌خورده"
+                item.status == "cancelled" -> "لغوشده"
+                financeIsOverdue(item.dueDate) -> if (partial) "معوق · پرداخت ناقص" else "سررسید گذشته"
+                partial -> "پرداخت ناقص"
+                else -> "پرداخت‌نشده"
+            })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (item.status == "open" && item.kind == "check" && item.direction == "receive") {
                     OutlinedButton(onClick = onReturn, modifier = Modifier.weight(1f)) { Text("برگشت چک") }
@@ -1010,15 +1074,16 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
 }
 @Composable
 private fun CommitmentPaymentDialog(item: FinancialCommitmentEntity, accounts: List<AccountEntity>, remainingMinor: Long,
+    initialPayment: FinancialCommitmentPaymentEntity? = null,
     onDismiss: () -> Unit, onConfirm: (AccountEntity, Long, String, String) -> Unit) {
-    var accountId by remember(item.id) { mutableStateOf(accounts.firstOrNull { it.currencyCode == item.currencyCode }?.id.orEmpty()) }
-    var amount by remember(item.id, remainingMinor) { mutableStateOf(remainingMinor.toString()) }
-    var date by remember(item.id) { mutableStateOf(financeTodayDate()) }
-    var note by remember(item.id) { mutableStateOf("") }
+    var accountId by remember(item.id, initialPayment?.id) { mutableStateOf(initialPayment?.accountId ?: accounts.firstOrNull { it.currencyCode == item.currencyCode }?.id.orEmpty()) }
+    var amount by remember(item.id, remainingMinor, initialPayment?.id) { mutableStateOf((initialPayment?.amountMinor ?: remainingMinor).toString()) }
+    var date by remember(item.id, initialPayment?.id) { mutableStateOf(initialPayment?.dateValue ?: financeTodayDate()) }
+    var note by remember(item.id, initialPayment?.id) { mutableStateOf(initialPayment?.note.orEmpty()) }
     var expanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val matching = accounts.filter { it.currencyCode == item.currencyCode }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("ثبت پرداخت قسط") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initialPayment == null) "ثبت پرداخت قسط" else "ویرایش پرداخت قسط") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(item.title + " · مانده " + formatAmount(remainingMinor))
             AmountField(value = amount, onValueChange = { amount = it; error = "" },
@@ -1045,7 +1110,7 @@ private fun CommitmentPaymentDialog(item: FinancialCommitmentEntity, accounts: L
                 account == null -> error = "حساب را انتخاب کن."
                 else -> onConfirm(account, parsed, date.financeLatinDigits(), note.trim())
             }
-        }) { Text("ثبت پرداخت") } },
+        }) { Text(if (initialPayment == null) "ثبت پرداخت" else "ذخیره تغییرات") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
 
