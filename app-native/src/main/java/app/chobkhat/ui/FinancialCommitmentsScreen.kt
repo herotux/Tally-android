@@ -424,7 +424,22 @@ fun FinancialCommitmentsScreen(onBack: () -> Unit, section: Int, modifier: Modif
     selectedCommitment?.let { item ->
         val itemPayments = commitmentPayments.filter { it.commitmentId == item.id }
         val paidMinor = paidForCommitment(item.id)
-        CommitmentActions(item, paidMinor, itemPayments, onDismiss = { selectedCommitment = null },
+        CommitmentActions(
+            item, paidMinor, itemPayments,
+            batchAllocations = paymentAllocations.filter { it.commitmentId == item.id },
+            batchPayments = batchPayments,
+            onEditBatchPayment = { paymentId ->
+                val header = batchPayments.firstOrNull { it.id == paymentId }
+                val allocationsForPayment = paymentAllocations.filter { it.paymentId == paymentId }
+                if (header != null && allocationsForPayment.isNotEmpty()) {
+                    val affectedIds = allocationsForPayment.map { it.commitmentId }.toSet()
+                    val planRows = commitments.filter { it.id in affectedIds }
+                    editingBatchPayment = Triple(planRows, header, allocationsForPayment)
+                    selectedCommitment = null
+                }
+            },
+            onDeleteBatchPayment = { paymentId -> deletingBatchPaymentId = paymentId; selectedCommitment = null },
+            onDismiss = { selectedCommitment = null },
             onSettle = { settleCommitment = item; selectedCommitment = null },
             onReturn = { scope.launch { db.financialCommitments().upsert(item.copy(status = "returned")) }; selectedCommitment = null },
             onReopen = { scope.launch { db.financialCommitments().upsert(item.copy(status = "open")) }; selectedCommitment = null },
@@ -1124,7 +1139,12 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
-    payments: List<FinancialCommitmentPaymentEntity>, onDismiss: () -> Unit, onSettle: () -> Unit,
+    payments: List<FinancialCommitmentPaymentEntity>,
+    batchAllocations: List<FinancialCommitmentPaymentAllocationEntity>,
+    batchPayments: List<FinancialCommitmentBatchPaymentEntity>,
+    onEditBatchPayment: (String) -> Unit,
+    onDeleteBatchPayment: (String) -> Unit,
+    onDismiss: () -> Unit, onSettle: () -> Unit,
     onReturn: () -> Unit, onReopen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
     onEditPayment: (FinancialCommitmentPaymentEntity) -> Unit,
     onDeletePayment: (FinancialCommitmentPaymentEntity) -> Unit) {
@@ -1140,7 +1160,7 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
             if (item.kind == "installment") {
                 FinanceDetailLine("پرداخت‌شده", formatAmount(paidMinor))
                 FinanceDetailLine("مانده قسط", formatAmount((item.amountMinor - paidMinor).coerceAtLeast(0L)))
-                if (payments.isNotEmpty()) {
+                if (payments.isNotEmpty() || batchAllocations.isNotEmpty()) {
                     Text("تاریخچه پرداخت", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     payments.forEach { payment ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1153,6 +1173,21 @@ private fun CommitmentActions(item: FinancialCommitmentEntity, paidMinor: Long,
                             Row {
                                 TextButton(onClick = { onEditPayment(payment) }) { Text("ویرایش") }
                                 TextButton(onClick = { onDeletePayment(payment) }) { Text("حذف") }
+                            }
+                        }
+                    }
+                    batchAllocations.forEach { allocation ->
+                        val batch = batchPayments.firstOrNull { it.id == allocation.paymentId } ?: return@forEach
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("پرداخت چندقسطی · سهم این قسط: ${formatAmount(allocation.amountMinor)}", fontWeight = FontWeight.SemiBold)
+                                Text(financeDateLabel(batch.dateValue), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (batch.note.isNotBlank()) Text(batch.note, style = MaterialTheme.typography.labelSmall)
+                            }
+                            Row {
+                                TextButton(onClick = { onEditBatchPayment(batch.id) }) { Text("ویرایش") }
+                                TextButton(onClick = { onDeleteBatchPayment(batch.id) }) { Text("حذف") }
                             }
                         }
                     }
