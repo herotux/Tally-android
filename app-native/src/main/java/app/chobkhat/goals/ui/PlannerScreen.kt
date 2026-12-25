@@ -1,5 +1,13 @@
 package app.chobkhat.goals.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.icu.text.SimpleDateFormat
+import android.icu.util.ULocale
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,6 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chobkhat.goals.data.*
 import app.chobkhat.goals.domain.GoalSnapshot
+import app.chobkhat.core.date.financeDateMillis
+import java.util.Calendar
+import java.util.Date
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -58,6 +69,8 @@ private fun TasksNotesScreen(modifier: Modifier = Modifier) {
     var taskDialog by remember { mutableStateOf(false) }
     var noteDialog by remember { mutableStateOf(false) }
     var editNote by remember { mutableStateOf<PlannerNoteEntity?>(null) }
+    var editTask by remember { mutableStateOf<PlannerTaskEntity?>(null) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     Column(modifier.fillMaxSize().padding(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -76,12 +89,29 @@ private fun TasksNotesScreen(modifier: Modifier = Modifier) {
                 items(tasks, key = { it.id }) { task ->
                     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                            Checkbox(task.completed, { checked -> scope.launch { repo.setTaskCompleted(task, checked) } })
+                            Checkbox(task.completed, { checked ->
+                                scope.launch {
+                                    repo.setTaskCompleted(task, checked)
+                                    if (checked) TaskReminderScheduler.cancel(context, task.id)
+                                    else TaskReminderScheduler.schedule(context, task.copy(completed = false))
+                                }
+                            })
                             Column(Modifier.weight(1f)) {
                                 Text(task.title, fontWeight = FontWeight.Medium)
                                 if (task.description.isNotBlank()) Text(task.description, style = MaterialTheme.typography.bodySmall)
+                                val details = buildList {
+                                    task.dueAtEpochDay?.let { add("موعد: " + taskDateLabel(it)) }
+                                    add("اولویت: " + priorityLabel(task.priority))
+                                    if (task.reminderEnabled) add("یادآور روشن")
+                                }
+                                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            TextButton(onClick = { scope.launch { repo.deleteTask(task.id) } }) { Text("حذف") }
+                            Column {
+                                TextButton(onClick = { editTask = task }) { Text("ویرایش") }
+                                TextButton(onClick = {
+                                    scope.launch { repo.deleteTask(task.id); TaskReminderScheduler.cancel(context, task.id) }
+                                }) { Text("حذف") }
+                            }
                         }
                     }
                 }
@@ -104,8 +134,32 @@ private fun TasksNotesScreen(modifier: Modifier = Modifier) {
             }
         }
     }
-    if (taskDialog) TaskDialog(goals, { taskDialog = false }) { title, goalId ->
-        scope.launch { repo.addTask(title, goalId = goalId); taskDialog = false }
+    if (taskDialog) TaskDialog(null, goals, { taskDialog = false }) { _, title, description, goalId, dueAt, priority, reminder ->
+        if (reminder && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        scope.launch {
+            val saved = repo.addTask(title, description, goalId, dueAt, priority, reminder)
+            TaskReminderScheduler.schedule(context, saved)
+            taskDialog = false
+        }
+    }
+    editTask?.let { task ->
+        TaskDialog(task, goals, { editTask = null }) { original, title, description, goalId, dueAt, priority, reminder ->
+            if (reminder && Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            scope.launch {
+                val updated = task.copy(title = title, description = description, goalId = goalId, dueAtEpochDay = dueAt,
+                    priority = priority, reminderEnabled = reminder, updatedAt = System.currentTimeMillis())
+                repo.updateTask(task, title, dueAt, priority, reminder)
+                TaskReminderScheduler.cancel(context, task.id)
+                TaskReminderScheduler.schedule(context, updated)
+                editTask = null
+            }
+        }
     }
     if (noteDialog) NoteDialog(editNote, goals, { noteDialog = false }) { title, body, goalId ->
         scope.launch { repo.saveNote(editNote?.id, title, body, goalId); noteDialog = false }
@@ -220,16 +274,66 @@ private fun NoteDialog(note: PlannerNoteEntity?, goals: List<GoalSnapshot>, onDi
 
 
 @Composable
-private fun TaskDialog(goals: List<GoalSnapshot>, onDismiss: () -> Unit, onSave: (String, String?) -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var goalId by remember { mutableStateOf<String?>(null) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("کار جدید") },
+private fun TaskDialog(
+    task: PlannerTaskEntity?,
+    goals: List<GoalSnapshot>,
+    onDismiss: () -> Unit,
+    onSave: (PlannerTaskEntity?, String, String, String?, Long?, Int, Boolean) -> Unit
+) {
+    var title by remember(task?.id) { mutableStateOf(task?.title.orEmpty()) }
+    var description by remember(task?.id) { mutableStateOf(task?.description.orEmpty()) }
+    var goalId by remember(task?.id) { mutableStateOf(task?.goalId) }
+    var dueDate by remember(task?.id) { mutableStateOf(task?.dueAtEpochDay?.let(::taskDateInput).orEmpty()) }
+    var priority by remember(task?.id) { mutableIntStateOf(task?.priority ?: 1) }
+    var reminder by remember(task?.id) { mutableStateOf(task?.reminderEnabled ?: false) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (task == null) "کار جدید" else "ویرایش کار") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("عنوان کار") }, singleLine = true)
+            OutlinedTextField(description, { description = it }, label = { Text("توضیحات (اختیاری)") }, minLines = 2)
+            JalaliDatePickerField(dueDate, { dueDate = it }, "تاریخ انجام", allowEmpty = true)
+            Text("اولویت", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf(0 to "کم", 1 to "معمولی", 2 to "زیاد").forEach { (value, label) ->
+                    FilterChip(selected = priority == value, onClick = { priority = value }, label = { Text(label) })
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("یادآوری در روز سررسید")
+                    Text("ساعت ۹ صبح", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = reminder, onCheckedChange = { reminder = it })
+            }
             GoalLinkPicker(goals, goalId, { goalId = it })
         } },
-        confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(title.trim(), goalId) }) { Text("ذخیره") } },
+        confirmButton = {
+            TextButton(enabled = title.isNotBlank() && (!reminder || dueDate.isNotBlank()), onClick = {
+                val dueAt = dueDate.takeIf(String::isNotBlank)?.let(::taskEpochDay)
+                onSave(task, title.trim(), description.trim(), goalId, dueAt, priority, reminder)
+            }) { Text("ذخیره") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+
+private fun taskEpochDay(jalaliDate: String): Long? {
+    val millis = financeDateMillis(jalaliDate) ?: return null
+    return Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.JULIAN_DAY).toLong() - 2_440_588L
+}
+
+private fun taskDateInput(epochDay: Long): String {
+    val millis = epochDay * 86_400_000L + 43_200_000L
+    return SimpleDateFormat("yyyy-MM-dd", ULocale("en_US@calendar=gregorian")).format(Date(millis))
+}
+
+private fun taskDateLabel(epochDay: Long): String {
+    val millis = epochDay * 86_400_000L + 43_200_000L
+    return SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(millis))
+}
+
+private fun priorityLabel(priority: Int): String = when (priority) {
+    2 -> "زیاد"
+    0 -> "کم"
+    else -> "معمولی"
 }
 
 @Composable
