@@ -14,8 +14,9 @@ import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.ZoneId
+import java.util.Calendar
+import java.util.GregorianCalendar
+import java.util.TimeZone
 
 object TaskReminderScheduler {
     private const val ACTION = "app.chobkhat.action.TASK_REMINDER"
@@ -27,10 +28,13 @@ object TaskReminderScheduler {
             return
         }
         val triggerAt = runCatching {
-            LocalDate.ofEpochDay(task.dueAtEpochDay)
-                .atTime(9, 0)
-                .atZone(ZoneId.systemDefault())
-                .toInstant().toEpochMilli()
+            val utc = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
+                timeInMillis = task.dueAtEpochDay * 86_400_000L
+            }
+            Calendar.getInstance().apply {
+                clear()
+                set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH), 9, 0, 0)
+            }.timeInMillis
         }.getOrNull() ?: return
         val scheduledAt = if (triggerAt <= System.currentTimeMillis()) System.currentTimeMillis() + 1_000L else triggerAt
         val pending = pendingIntent(context, task.id, task.title)
