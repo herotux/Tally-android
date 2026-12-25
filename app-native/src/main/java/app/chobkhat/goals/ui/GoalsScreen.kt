@@ -78,8 +78,8 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(goals, key = { it.id }) { goal ->
-                    GoalCard(goal = goal, repository = repository)
+                items(rootGoals, key = { it.id }) { goal ->
+                    GoalCard(goal = goal, allGoals = goals, repository = repository)
                 }
             }
         }
