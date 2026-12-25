@@ -129,6 +129,21 @@ data class ShoppingItemEntity(
     val createdAt: Long
 )
 
+@Entity(
+    tableName = "goal_progress_history",
+    primaryKeys = ["goalId", "recordedAtEpochDay"],
+    foreignKeys = [ForeignKey(entity = GoalEntity::class, parentColumns = ["id"], childColumns = ["goalId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("recordedAtEpochDay")]
+)
+data class GoalProgressHistoryEntity(
+    val goalId: String,
+    val recordedAtEpochDay: Long,
+    val outcomePercent: Int?,
+    val executionPercent: Int,
+    val completedActions: Int,
+    val totalActions: Int
+)
+
 @Dao
 interface GoalsDao {
     @Query("SELECT * FROM goals ORDER BY updatedAt DESC")
@@ -158,6 +173,18 @@ interface GoalsDao {
 
     @Query("SELECT * FROM goal_actions WHERE goalId = :goalId ORDER BY dueAtEpochDay")
     fun observeActions(goalId: String): Flow<List<GoalActionEntity>>
+
+    @Query("SELECT * FROM goal_key_results WHERE goalId = :goalId")
+    suspend fun getKeyResults(goalId: String): List<GoalKeyResultEntity>
+
+    @Query("SELECT * FROM goal_actions WHERE goalId = :goalId")
+    suspend fun getActions(goalId: String): List<GoalActionEntity>
+
+    @Query("SELECT * FROM goal_progress_history WHERE goalId = :goalId ORDER BY recordedAtEpochDay ASC")
+    fun observeProgressHistory(goalId: String): Flow<List<GoalProgressHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProgressHistory(snapshot: GoalProgressHistoryEntity)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertGoal(goal: GoalEntity)
@@ -244,9 +271,9 @@ interface GoalsDao {
     entities = [
         GoalEntity::class, GoalKeyResultEntity::class, GoalActionEntity::class,
         PlannerTaskEntity::class, PlannerNoteEntity::class,
-        ShoppingListEntity::class, ShoppingItemEntity::class
+        ShoppingListEntity::class, ShoppingItemEntity::class, GoalProgressHistoryEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class GoalsDatabase : RoomDatabase() {
@@ -279,6 +306,13 @@ abstract class GoalsDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS goal_progress_history (goalId TEXT NOT NULL, recordedAtEpochDay INTEGER NOT NULL, outcomePercent INTEGER, executionPercent INTEGER NOT NULL, completedActions INTEGER NOT NULL, totalActions INTEGER NOT NULL, PRIMARY KEY(goalId, recordedAtEpochDay), FOREIGN KEY(goalId) REFERENCES goals(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goal_progress_history_recordedAtEpochDay ON goal_progress_history(recordedAtEpochDay)")
+            }
+        }
+
         @Volatile private var instance: GoalsDatabase? = null
 
         fun get(context: Context): GoalsDatabase = instance ?: synchronized(this) {
@@ -286,7 +320,7 @@ abstract class GoalsDatabase : RoomDatabase() {
                 context.applicationContext,
                 GoalsDatabase::class.java,
                 "chobkhat_goals.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
         }
     }
 }
