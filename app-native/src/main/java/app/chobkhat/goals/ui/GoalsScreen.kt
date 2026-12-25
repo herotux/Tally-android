@@ -53,6 +53,7 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
     val goalsFlow = remember(repository) { repository.observeGoals() }
     val goals by goalsFlow.collectAsState(initial = emptyList())
     val rootGoals = goals.filter { it.parentId == null }
+    val activeRootGoalCount = rootGoals.count { it.status == app.chobkhat.goals.domain.GoalStatus.ACTIVE }
     val scope = rememberCoroutineScope()
     var showCreate by remember { mutableStateOf(false) }
     var mandalaMode by remember { mutableStateOf(false) }
@@ -68,7 +69,10 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
                 Text("اهداف من", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("از خواسته تا نتیجه؛ قدم‌به‌قدم", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Button(onClick = { showCreate = true }) { Text("هدف جدید") }
+            Button(onClick = { showCreate = true }, enabled = activeRootGoalCount == 0) { Text("هدف جدید") }
+        }
+        if (activeRootGoalCount > 0) {
+            Text("در نسخه رایگان فقط یک هدف اصلی می‌تواند فعال باشد. هدف فعلی را تکمیل یا بایگانی کن تا بتوانی هدف تازه‌ای بسازی.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(18.dp))
         if (rootGoals.isNotEmpty()) {
@@ -166,6 +170,24 @@ private fun GoalCard(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                when (goal.status) {
+                    app.chobkhhat.goals.domain.GoalStatus.ACTIVE -> "فعال"
+                    app.chobkhhat.goals.domain.GoalStatus.PAUSED -> "متوقف"
+                    app.chobkhhat.goals.domain.GoalStatus.COMPLETED -> "تکمیل‌شده"
+                    app.chobkhhat.goals.domain.GoalStatus.ARCHIVED -> "بایگانی‌شده"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (goal.status == app.chobkhhat.goals.domain.GoalStatus.ACTIVE) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { scope.launch { repository.setGoalStatus(goal.id, app.chobkhhat.goals.domain.GoalStatus.COMPLETED) } }) { Text("تکمیل هدف") }
+                    TextButton(onClick = { scope.launch { repository.setGoalStatus(goal.id, app.chobkhhat.goals.domain.GoalStatus.ARCHIVED) } }) { Text("بایگانی") }
+                }
+            } else if (goal.status == app.chobkhhat.goals.domain.GoalStatus.COMPLETED) {
+                TextButton(onClick = { scope.launch { repository.setGoalStatus(goal.id, app.chobkhhat.goals.domain.GoalStatus.ARCHIVED) } }) { Text("انتقال به بایگانی") }
+            }
             if (goal.description.isNotBlank()) {
                 Text(goal.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
