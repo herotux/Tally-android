@@ -33,7 +33,8 @@ data class GoalEntitlements(
             setOf(
                 GoalCapability.BASIC_GOALS,
                 GoalCapability.BASIC_ACTIONS,
-                GoalCapability.BASIC_RESULT_METRICS
+                GoalCapability.BASIC_RESULT_METRICS,
+                GoalCapability.MANDALA_VIEW
             )
         )
     }
