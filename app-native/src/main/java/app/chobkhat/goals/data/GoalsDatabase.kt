@@ -15,6 +15,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "goals", indices = [Index("parentId"), Index("status")])
@@ -132,6 +133,12 @@ interface GoalsDao {
     @Query("SELECT * FROM goals WHERE id = :goalId LIMIT 1")
     suspend fun getGoal(goalId: String): GoalEntity?
 
+    @Query("SELECT COUNT(*) FROM goals WHERE parentId IS NULL AND status = 'ACTIVE'")
+    suspend fun countActiveRootGoals(): Int
+
+    @Query("UPDATE goals SET status = :status, updatedAt = :updatedAt WHERE id = :goalId")
+    suspend fun updateGoalStatus(goalId: String, status: String, updatedAt: Long)
+
     @Query("SELECT * FROM goal_key_results WHERE goalId = :goalId")
     fun observeKeyResults(goalId: String): Flow<List<GoalKeyResultEntity>>
 
@@ -140,6 +147,14 @@ interface GoalsDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertGoal(goal: GoalEntity)
+
+    @Transaction
+    suspend fun insertRootGoalWithLimit(goal: GoalEntity, allowMultipleActive: Boolean) {
+        if (!allowMultipleActive && countActiveRootGoals() >= 1) {
+            throw IllegalStateException("نسخه رایگان فقط یک هدف فعال هم‌زمان دارد. هدف فعلی را تکمیل یا بایگانی کن.")
+        }
+        insertGoal(goal)
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertKeyResult(item: GoalKeyResultEntity)
