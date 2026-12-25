@@ -32,9 +32,9 @@ This avoids the misleading situation where many small tasks are complete while t
 - Goal: title, description, parent link, status, weight and optional start/deadline.
 - Key result: numeric, milestone, Boolean or habit measurement, with target/current values and weight.
 - Action: a concrete step with completion state, weight and optional due day.
-- Planner task: independent task with optional goal link, due day, priority and completion state.
+- Planner task: independent task with optional goal link, due day, priority, completion state and an optional due-day reminder.
 - Note: title/body with optional goal link; editing preserves its identity.
-- Shopping list and item: list grouping, decimal quantity/unit, estimated and actual unit price, and purchase state. Deleting a list cascades only to its own items; deleting a goal unlinks planner records rather than deleting them.
+- Shopping list and item: list grouping, decimal quantity/unit, estimated and actual unit price, and purchase state with the linked financial transaction ID. Deleting a list cascades only to its own items; deleting a goal unlinks planner records rather than deleting them.
 
 All records use generated UUIDs. Child records cascade-delete with their owning goal. The schema is versioned independently.
 
@@ -45,20 +45,21 @@ Do not couple goal data or the core engine to billing. A future entitlement prov
 ## Implemented in the current feature branch
 
 - Selectable radial mandala view with root-goal selection and drill-down through nested goal levels.
-- Recursive goal hierarchy in the list view.
-- Separate planner destinations for tasks, notes and shopping lists.
-- Shopping items track decimal quantities, units, estimated unit prices and purchase state; estimated totals are informational and never create financial transactions.
-- Room schema migration 1→2 adds planner tables without dropping existing goal records.
+- Recursive goal hierarchy in the list view; completed and archived goals remain stored and visible.
+- Free entitlement boundary: one active root goal at a time; completed/archived goals and nested subgoals are not counted against the limit. The Room repository enforces the limit transactionally.
+- Separate planner destinations for tasks, notes, shopping lists and goal reports.
+- Tasks can be edited with a Jalali due date, three priority levels and an optional 9 AM local reminder. Reminder alarms are restored after reboot/app replacement.
+- Shopping items track decimal quantities, estimated and actual unit prices, and explicit purchase confirmation.
+- A confirmed purchase creates an expense transaction and updates the selected account balance. The transaction contains the shopping item ID; retries look up that ID before inserting, preventing a second debit if the app stops between the financial DB write and planner DB update.
+- Goal reports show outcome progress separately from action execution progress.
+- Room schema migrations 1→2 and 2→3 preserve existing goal/planner data while adding reminder and purchase-link fields.
 
 ## Not implemented yet
 
-- Goal schedules, milestones and recurring habits UI.
-- Financial account/transaction linking and automatic contribution matching.
-- Risk analysis, plan revision suggestions and review cadence.
-- Subscription purchase, entitlement validation and restore purchases.
-- Task due-date/priority editor, reminders and calendar integration.
+- Subscription purchase, entitlement validation, restore purchases and an actual billing adapter. Premium capabilities are defined and the advanced analytics area is marked as subscription-only, but no payment can be made or unlocked in this branch yet.
+- Advanced analytics such as historical trend charts, forecasts, plan revision suggestions and scheduled review reports.
+- Calendar integration and configurable reminder time/repeat rules.
 - Linking existing planner records to a different goal after creation.
-- Actual purchase price entry and explicit conversion of a shopping purchase into a financial transaction.
 - Export/import and backup integration for the goals database.
 
 ## Privacy and financial linking
