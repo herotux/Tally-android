@@ -51,7 +51,11 @@ class GoalRepository(
 
     suspend fun setGoalStatus(goalId: String, status: GoalStatus) {
         require(status == GoalStatus.ACTIVE || status == GoalStatus.COMPLETED || status == GoalStatus.ARCHIVED)
-        dao.updateGoalStatus(goalId, status.name, System.currentTimeMillis())
+        val entitlements = entitlementProvider.currentEntitlements()
+        dao.updateGoalStatusWithLimit(
+            goalId, status.name, System.currentTimeMillis(),
+            entitlements.allows(GoalCapability.MULTIPLE_ACTIVE_GOALS)
+        )
     }
 
     suspend fun addNumericKeyResult(goalId: String, title: String, targetValue: Double) {
