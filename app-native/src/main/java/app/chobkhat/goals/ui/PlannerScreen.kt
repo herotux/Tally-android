@@ -412,11 +412,19 @@ private fun ReportMetricCard(label: String, value: String, modifier: Modifier = 
     }
 }
 
+private fun plannerTodayEpochDay(): Long {
+    val local = Calendar.getInstance()
+    return GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH), 0, 0, 0)
+    }.timeInMillis / 86_400_000L
+}
+
 @Composable
 private fun GoalReportCard(goal: app.chobkhat.goals.domain.GoalSnapshot, repository: GoalRepository) {
     val actions by remember(repository, goal.id) { repository.observeActions(goal.id) }.collectAsState(initial = emptyList())
     val metrics by remember(repository, goal.id) { repository.observeKeyResults(goal.id) }.collectAsState(initial = emptyList())
-    val progress = GoalEngine.calculate(goal, metrics, actions, LocalDate.now().toEpochDay())
+    val progress = GoalEngine.calculate(goal, metrics, actions, plannerTodayEpochDay())
     Card(shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
