@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chobkhat.goals.data.*
+import app.chobkhat.goals.domain.GoalSnapshot
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -46,7 +47,10 @@ fun PlannerScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun TasksNotesScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val repo = remember(context) { PlannerRepository(GoalsDatabase.get(context).goalsDao()) }
+    val dao = remember(context) { GoalsDatabase.get(context).goalsDao() }
+    val repo = remember(context) { PlannerRepository(dao) }
+    val goalRepo = remember(context) { GoalRepository(dao) }
+    val goals by remember(goalRepo) { goalRepo.observeGoals() }.collectAsState(initial = emptyList())
     val tasks by remember(repo) { repo.observeTasks() }.collectAsState(initial = emptyList())
     val notes by remember(repo) { repo.observeNotes() }.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -97,18 +101,21 @@ private fun TasksNotesScreen(modifier: Modifier = Modifier) {
             }
         }
     }
-    if (taskDialog) BasicPlannerDialog("کار جدید", "عنوان کار", { taskDialog = false }) { title ->
-        scope.launch { repo.addTask(title); taskDialog = false }
+    if (taskDialog) TaskDialog(goals, { taskDialog = false }) { title, goalId ->
+        scope.launch { repo.addTask(title, goalId = goalId); taskDialog = false }
     }
-    if (noteDialog) NoteDialog(editNote, { noteDialog = false }) { title, body ->
-        scope.launch { repo.saveNote(editNote?.id, title, body); noteDialog = false }
+    if (noteDialog) NoteDialog(editNote, goals, { noteDialog = false }) { title, body, goalId ->
+        scope.launch { repo.saveNote(editNote?.id, title, body, goalId); noteDialog = false }
     }
 }
 
 @Composable
 private fun ShoppingScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val repo = remember(context) { PlannerRepository(GoalsDatabase.get(context).goalsDao()) }
+    val dao = remember(context) { GoalsDatabase.get(context).goalsDao() }
+    val repo = remember(context) { PlannerRepository(dao) }
+    val goalRepo = remember(context) { GoalRepository(dao) }
+    val goals by remember(goalRepo) { goalRepo.observeGoals() }.collectAsState(initial = emptyList())
     val lists by remember(repo) { repo.observeShoppingLists() }.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -166,8 +173,8 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
             }
         }
     }
-    if (newList) BasicPlannerDialog("فهرست خرید جدید", "نام فهرست", { newList = false }) { title ->
-        scope.launch { selectedId = repo.createShoppingList(title); newList = false }
+    if (newList) ShoppingListDialog(goals, { newList = false }) { title, goalId ->
+        scope.launch { selectedId = repo.createShoppingList(title, goalId); newList = false }
     }
     if (newItem && selectedId != null) ShoppingItemDialog({ newItem = false }) { title, qty, unit, price ->
         scope.launch { repo.addShoppingItem(selectedId!!, title, qty, unit, price); newItem = false }
@@ -194,16 +201,62 @@ private fun BasicPlannerDialog(title: String, label: String, onDismiss: () -> Un
 }
 
 @Composable
-private fun NoteDialog(note: PlannerNoteEntity?, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+private fun NoteDialog(note: PlannerNoteEntity?, goals: List<GoalSnapshot>, onDismiss: () -> Unit, onSave: (String, String, String?) -> Unit) {
     var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
     var body by remember(note?.id) { mutableStateOf(note?.body.orEmpty()) }
+    var goalId by remember(note?.id) { mutableStateOf(note?.goalId) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (note == null) "یادداشت جدید" else "ویرایش یادداشت") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("عنوان") }, singleLine = true)
             OutlinedTextField(body, { body = it }, label = { Text("متن یادداشت") }, minLines = 4)
+            GoalLinkPicker(goals, goalId, { goalId = it })
         } },
-        confirmButton = { TextButton(enabled = title.isNotBlank() || body.isNotBlank(), onClick = { onSave(title, body) }) { Text("ذخیره") } },
+        confirmButton = { TextButton(enabled = title.isNotBlank() || body.isNotBlank(), onClick = { onSave(title, body, goalId) }) { Text("ذخیره") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+
+
+@Composable
+private fun TaskDialog(goals: List<GoalSnapshot>, onDismiss: () -> Unit, onSave: (String, String?) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    var goalId by remember { mutableStateOf<String?>(null) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("کار جدید") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(title, { title = it }, label = { Text("عنوان کار") }, singleLine = true)
+            GoalLinkPicker(goals, goalId, { goalId = it })
+        } },
+        confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(title.trim(), goalId) }) { Text("ذخیره") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+
+@Composable
+private fun ShoppingListDialog(goals: List<GoalSnapshot>, onDismiss: () -> Unit, onSave: (String, String?) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    var goalId by remember { mutableStateOf<String?>(null) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("فهرست خرید جدید") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(title, { title = it }, label = { Text("نام فهرست") }, singleLine = true)
+            GoalLinkPicker(goals, goalId, { goalId = it })
+        } },
+        confirmButton = { TextButton(enabled = title.isNotBlank(), onClick = { onSave(title.trim(), goalId) }) { Text("ساخت فهرست") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+
+@Composable
+private fun GoalLinkPicker(goals: List<GoalSnapshot>, selectedId: String?, onSelect: (String?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedTitle = goals.firstOrNull { it.id == selectedId }?.title ?: "بدون اتصال به هدف"
+    Box {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("هدف مرتبط: " + selectedTitle, maxLines = 1)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("بدون اتصال به هدف") }, onClick = { onSelect(null); expanded = false })
+            goals.forEach { goal ->
+                DropdownMenuItem(text = { Text(goal.title, maxLines = 1) }, onClick = { onSelect(goal.id); expanded = false })
+            }
+        }
+    }
 }
 
 @Composable
