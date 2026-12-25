@@ -2,6 +2,9 @@ package app.chobkhat.goals.data
 
 import app.chobkhat.goals.domain.ActionSnapshot
 import app.chobkhat.goals.domain.GoalMetricKind
+import app.chobkhat.goals.domain.GoalCapability
+import app.chobkhat.goals.domain.GoalEntitlementProvider
+import app.chobkhat.goals.domain.GoalEntitlements
 import app.chobkhat.goals.domain.GoalSnapshot
 import app.chobkhat.goals.domain.GoalStatus
 import app.chobkhat.goals.domain.KeyResultSnapshot
@@ -9,7 +12,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
-class GoalRepository(private val dao: GoalsDao) {
+class GoalRepository(
+    private val dao: GoalsDao,
+    private val entitlementProvider: GoalEntitlementProvider = GoalEntitlementProvider { GoalEntitlements.FREE }
+) {
     fun observeGoals(): Flow<List<GoalSnapshot>> = dao.observeGoals().map { rows ->
         rows.map { it.toSnapshot() }
     }
@@ -23,7 +29,9 @@ class GoalRepository(private val dao: GoalsDao) {
     suspend fun createGoal(title: String, description: String = "", dueAtEpochDay: Long? = null): String {
         val now = System.currentTimeMillis()
         val id = UUID.randomUUID().toString()
-        dao.insertGoal(
+        val entitlements = entitlementProvider.currentEntitlements()
+        val allowMultiple = entitlements.allows(GoalCapability.MULTIPLE_ACTIVE_GOALS)
+        dao.insertRootGoalWithLimit(
             GoalEntity(
                 id = id,
                 parentId = null,
@@ -35,9 +43,15 @@ class GoalRepository(private val dao: GoalsDao) {
                 dueAtEpochDay = dueAtEpochDay,
                 createdAt = now,
                 updatedAt = now
-            )
+            ),
+            allowMultipleActive = allowMultiple
         )
         return id
+    }
+
+    suspend fun setGoalStatus(goalId: String, status: GoalStatus) {
+        require(status == GoalStatus.ACTIVE || status == GoalStatus.COMPLETED || status == GoalStatus.ARCHIVED)
+        dao.updateGoalStatus(goalId, status.name, System.currentTimeMillis())
     }
 
     suspend fun addNumericKeyResult(goalId: String, title: String, targetValue: Double) {
