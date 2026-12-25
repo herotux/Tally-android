@@ -27,6 +27,10 @@ import org.json.JSONObject
 import java.util.UUID
 import kotlin.math.roundToLong
 import app.chobkhat.goals.domain.GoalSnapshot
+import app.chobkhat.goals.domain.GoalEngine
+import app.chobkhat.goals.domain.GoalEntitlements
+import app.chobkhat.goals.domain.GoalCapability
+import java.time.LocalDate
 import app.chobkhat.core.date.financeDateMillis
 import java.util.Calendar
 import java.util.Date
@@ -35,7 +39,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 private enum class PlannerSection(val label: String) {
-    GOALS("اهداف"), TASKS("کارها و یادداشت‌ها"), SHOPPING("فهرست خرید")
+    GOALS("اهداف"), TASKS("کارها و یادداشت‌ها"), SHOPPING("فهرست خرید"), REPORTS("گزارش‌ها")
 }
 
 @Composable
@@ -57,6 +61,7 @@ fun PlannerScreen(modifier: Modifier = Modifier) {
             PlannerSection.GOALS -> GoalsScreen(Modifier.fillMaxSize())
             PlannerSection.TASKS -> TasksNotesScreen(Modifier.fillMaxSize())
             PlannerSection.SHOPPING -> ShoppingScreen(Modifier.fillMaxSize())
+            PlannerSection.REPORTS -> GoalsReportScreen(Modifier.fillMaxSize())
         }
     }
 }
@@ -351,6 +356,76 @@ private fun PurchaseConfirmDialog(
 }
 
 @Composable
+private fun GoalsReportScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val dao = remember(context) { GoalsDatabase.get(context).goalsDao() }
+    val repository = remember(context) { GoalRepository(dao) }
+    val goals by remember(repository) { repository.observeGoals() }.collectAsState(initial = emptyList())
+    val freeEntitlements = GoalEntitlements.FREE
+    val activeCount = goals.count { it.status == app.chobkhat.goals.domain.GoalStatus.ACTIVE && it.parentId == null }
+    val completedCount = goals.count { it.status == app.chobkhat.goals.domain.GoalStatus.COMPLETED && it.parentId == null }
+    Column(modifier.fillMaxSize().padding(16.dp)) {
+        Text("گزارش پیشرفت اهداف", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("پیشرفت نتیجه و میزان اجرای اقدام‌ها جداگانه نمایش داده می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            ReportMetricCard("اهداف فعال", activeCount.toString(), Modifier.weight(1f))
+            ReportMetricCard("تکمیل‌شده", completedCount.toString(), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        if (goals.isEmpty()) EmptyPlanner("هنوز هدفی برای گزارش وجود ندارد", "بعد از تعریف هدف، روند پیشرفت آن را اینجا می‌بینی.")
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(goals.filter { it.parentId == null }, key = { it.id }) { goal ->
+                GoalReportCard(goal, repository)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("تحلیل پیشرفته", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    AssistChip(onClick = {}, label = { Text("اشتراکی") })
+                }
+                Text("تحلیل روند زمانی، پیش‌بینی احتمال تحقق، مقایسه برنامه با عملکرد، گزارش دوره‌ای و پیشنهاد اصلاح برنامه در بسته پیشرفته قرار می‌گیرند.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!freeEntitlements.allows(GoalCapability.ADVANCED_ANALYTICS)) {
+                    Text("برای فعال‌سازی این بخش به اشتراک پیشرفته نیاز است.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportMetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun GoalReportCard(goal: app.chobkhat.goals.domain.GoalSnapshot, repository: GoalRepository) {
+    val actions by remember(repository, goal.id) { repository.observeActions(goal.id) }.collectAsState(initial = emptyList())
+    val metrics by remember(repository, goal.id) { repository.observeKeyResults(goal.id) }.collectAsState(initial = emptyList())
+    val progress = GoalEngine.calculate(goal, metrics, actions, LocalDate.now().toEpochDay())
+    Card(shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("پیشرفت نتیجه: " + (progress.outcomePercent?.let { "$it٪" } ?: "شاخصی ثبت نشده"),
+                style = MaterialTheme.typography.bodyMedium)
+            if (progress.outcomePercent != null) LinearProgressIndicator(progress.outcomePercent / 100f, modifier = Modifier.fillMaxWidth())
+            Text("پیشرفت اجرایی: ${progress.executionPercent}٪ · ${progress.completedActions} از ${progress.totalActions} اقدام",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(progress.executionPercent / 100f, modifier = Modifier.fillMaxWidth())
+            if (progress.isOverdue) Text("از زمان‌بندی عقب افتاده", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
 private fun EmptyPlanner(title: String, description: String) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -434,7 +509,7 @@ private fun taskEpochDay(jalaliDate: String): Long? {
 
 private fun taskDateInput(epochDay: Long): String {
     val millis = epochDay * 86_400_000L + 43_200_000L
-    return SimpleDateFormat("yyyy-MM-dd", ULocale("en_US@calendar=gregorian")).format(Date(millis))
+    return SimpleDateFormat("yyyy-MM-dd", ULocale("fa_IR@calendar=persian;numbers=latn")).format(Date(millis))
 }
 
 private fun taskDateLabel(epochDay: Long): String {
