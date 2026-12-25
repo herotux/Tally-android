@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chobkhat.goals.data.*
+import app.chobkhat.ui.JalaliDatePickerField
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
 import androidx.room.withTransaction
@@ -34,6 +35,7 @@ import java.time.LocalDate
 import app.chobkhat.core.date.financeDateMillis
 import java.util.Calendar
 import java.util.Date
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -294,9 +296,12 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
                             .put("actualUnitPriceToman", priceToman)
                             .put("source", "chobkhat_shopping_list")
                             .toString()
-                        val existing = financialDb.transactions().findShoppingPurchase(currentItem.id)
-                        if (existing == null) {
-                            financialDb.withTransaction {
+                        var savedTransactionId = transactionId
+                        financialDb.withTransaction {
+                            val existing = financialDb.transactions().findShoppingPurchase(currentItem.id)
+                            if (existing != null) {
+                                savedTransactionId = existing.id
+                            } else {
                                 financialDb.transactions().upsert(TransactionEntity(
                                     id = transactionId, accountId = account.id, title = currentItem.title,
                                     amountMinor = -amountMinor, occurredAtEpochMillis = System.currentTimeMillis(),
@@ -305,7 +310,6 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
                                 financialDb.accounts().adjustBalance(account.id, -amountMinor)
                             }
                         }
-                        val savedTransactionId = existing?.id ?: transactionId
                         check(dao.markShoppingItemPurchased(currentItem.id, savedTransactionId) == 1) { "خرید قبلاً ثبت شده یا وضعیت کالا تغییر کرده است." }
                     }
                 }.onSuccess { confirmPurchase = null }
@@ -505,7 +509,8 @@ private fun TaskDialog(
 
 private fun taskEpochDay(jalaliDate: String): Long? {
     val millis = financeDateMillis(jalaliDate) ?: return null
-    return Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.JULIAN_DAY).toLong() - 2_440_588L
+    val calendar = Calendar.getInstance().apply { timeInMillis = millis }
+    return LocalDate.of(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.DAY_OF_MONTH)).toEpochDay()
 }
 
 private fun taskDateInput(epochDay: Long): String {
