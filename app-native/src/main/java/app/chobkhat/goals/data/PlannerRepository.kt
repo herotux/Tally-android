@@ -46,7 +46,7 @@ class PlannerRepository(private val dao: GoalsDao) {
         require(title.isNotBlank())
         require(quantity.isFinite() && quantity > 0.0)
         val list = dao.getShoppingList(listId) ?: error("Shopping list not found")
-        dao.upsertShoppingItem(ShoppingItemEntity(UUID.randomUUID().toString(), listId, title.trim(), quantity, unit, estimatedUnitPrice, null, false, System.currentTimeMillis()))
+        dao.upsertShoppingItem(ShoppingItemEntity(id = UUID.randomUUID().toString(), listId = listId, title = title.trim(), quantity = quantity, unit = unit, estimatedUnitPrice = estimatedUnitPrice, actualUnitPrice = null, checked = false, purchased = false, purchaseTransactionId = "", createdAt = System.currentTimeMillis()))
         dao.upsertShoppingList(list.copy(updatedAt = System.currentTimeMillis()))
     }
 
