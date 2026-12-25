@@ -210,9 +210,10 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
     val persianDate = remember { SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")) }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
-        Text("تراکنش‌ها", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("${visible.size} مورد از ${transactions.size} تراکنش",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ChobPageHeader(
+            title = "تراکنش‌ها",
+            subtitle = "${visible.size} مورد از ${transactions.size} تراکنش"
+        )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = query, onValueChange = { query = it },
