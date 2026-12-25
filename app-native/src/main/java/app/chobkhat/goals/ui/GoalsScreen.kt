@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +50,8 @@ import java.util.TimeZone
 fun GoalsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val repository = remember(context) { GoalRepository(GoalsDatabase.get(context).goalsDao()) }
-    val goals by repository.observeGoals().collectAsState(initial = emptyList())
+    val goalsFlow = remember(repository) { repository.observeGoals() }
+    val goals by goalsFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showCreate by remember { mutableStateOf(false) }
 
@@ -102,8 +104,10 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun GoalCard(goal: GoalSnapshot, repository: GoalRepository) {
     val scope = rememberCoroutineScope()
-    val actions by repository.observeActions(goal.id).collectAsState(initial = emptyList())
-    val keyResults by repository.observeKeyResults(goal.id).collectAsState(initial = emptyList())
+    val actionsFlow = remember(repository, goal.id) { repository.observeActions(goal.id) }
+    val keyResultsFlow = remember(repository, goal.id) { repository.observeKeyResults(goal.id) }
+    val actions by actionsFlow.collectAsState(initial = emptyList())
+    val keyResults by keyResultsFlow.collectAsState(initial = emptyList())
     var showAddAction by remember { mutableStateOf(false) }
     var showMetricEditor by remember { mutableStateOf<KeyResultSnapshot?>(null) }
 
@@ -128,7 +132,7 @@ private fun GoalCard(goal: GoalSnapshot, repository: GoalRepository) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(metric.title, style = MaterialTheme.typography.bodyMedium)
-                            Text("${(GoalEngine.metricProgress(metric) * 100).toInt()}٪", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            Text("${formatGoalNumber((GoalEngine.metricProgress(metric) * 100).toInt().toDouble())}٪", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         }
                         LinearProgressIndicator(
                             progress = GoalEngine.metricProgress(metric).toFloat(),
@@ -139,13 +143,13 @@ private fun GoalCard(goal: GoalSnapshot, repository: GoalRepository) {
                         }
                     }
                 }
-                Text("پیشرفت نتیجه: ${progress.outcomePercent ?: 0}٪", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("پیشرفت نتیجه: ${formatGoalNumber((progress.outcomePercent ?: 0).toDouble())}٪", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             } else {
                 Text("برای این هدف هنوز شاخص نتیجه تعریف نشده؛ فعلاً پیشرفت اقدام‌ها جداگانه محاسبه می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text("اقدام‌ها: ${progress.completedActions} از ${progress.totalActions}", style = MaterialTheme.typography.labelLarge)
-                Text("پیشرفت اجرایی: ${progress.executionPercent}٪", style = MaterialTheme.typography.labelMedium)
+                Text("اقدام‌ها: ${formatGoalNumber(progress.completedActions.toDouble())} از ${formatGoalNumber(progress.totalActions.toDouble())}", style = MaterialTheme.typography.labelLarge)
+                Text("پیشرفت اجرایی: ${formatGoalNumber(progress.executionPercent.toDouble())}٪", style = MaterialTheme.typography.labelMedium)
             }
             LinearProgressIndicator(progress = progress.executionPercent / 100f, modifier = Modifier.fillMaxWidth())
             if (progress.isOverdue) {
@@ -196,12 +200,12 @@ private fun GoalCard(goal: GoalSnapshot, repository: GoalRepository) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(metric.title)
                     OutlinedTextField(value = current, onValueChange = { current = it }, label = { Text("مقدار فعلی") }, singleLine = true)
-                    Text("مقدار هدف: ${metric.targetValue}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("مقدار هدف: ${formatGoalNumber(metric.targetValue)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    current.replace(',', '.').toDoubleOrNull()?.let { value ->
+                    parseGoalNumber(current)?.let { value ->
                         scope.launch { repository.updateKeyResultProgress(metric, value); showMetricEditor = null }
                     }
                 }) { Text("ثبت") }
@@ -237,7 +241,7 @@ private fun CreateGoalDialog(
         confirmButton = {
             TextButton(
                 enabled = title.isNotBlank(),
-                onClick = { onCreate(title.trim(), description.trim(), metricTitle.trim(), target.replace(',', '.').toDoubleOrNull() ?: 0.0) }
+                onClick = { onCreate(title.trim(), description.trim(), metricTitle.trim(), parseGoalNumber(target) ?: 0.0) }
             ) { Text("ساخت هدف") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
@@ -252,3 +256,23 @@ private fun todayEpochDay(): Long {
         set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
     }.timeInMillis / 86_400_000L
 }
+
+private fun parseGoalNumber(raw: String): Double? {
+    val normalized = buildString {
+        raw.trim().forEach { char ->
+            when (char) {
+                in '۰'..'۹' -> append(('0'.code + (char.code - '۰'.code)).toChar())
+                in '٠'..'٩' -> append(('0'.code + (char.code - '٠'.code)).toChar())
+                '٫', ',' -> append('.')
+                '٬', ' ' -> Unit
+                else -> append(char)
+            }
+        }
+    }
+    return normalized.toDoubleOrNull()
+}
+
+private fun formatGoalNumber(value: Double): String =
+    java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")).apply {
+        maximumFractionDigits = 2
+    }.format(value)
