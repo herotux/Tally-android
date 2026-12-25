@@ -177,6 +177,9 @@ interface GoalsDao {
     @Query("SELECT * FROM planner_tasks ORDER BY completed ASC, dueAtEpochDay IS NULL, dueAtEpochDay")
     fun observeTasks(): Flow<List<PlannerTaskEntity>>
 
+    @Query("SELECT * FROM planner_tasks WHERE completed = 0 AND reminderEnabled = 1 AND dueAtEpochDay IS NOT NULL")
+    suspend fun getTasksWithReminders(): List<PlannerTaskEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTask(task: PlannerTaskEntity)
 
