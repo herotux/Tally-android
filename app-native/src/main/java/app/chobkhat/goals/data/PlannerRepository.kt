@@ -21,9 +21,9 @@ class PlannerRepository(private val dao: GoalsDao) {
         dao.upsertTask(task.copy(completed = completed, updatedAt = System.currentTimeMillis()))
     }
 
-    suspend fun updateTask(task: PlannerTaskEntity, title: String, dueAtEpochDay: Long?, priority: Int, reminderEnabled: Boolean) {
+    suspend fun updateTask(task: PlannerTaskEntity, title: String, description: String, goalId: String?, dueAtEpochDay: Long?, priority: Int, reminderEnabled: Boolean) {
         require(title.isNotBlank())
-        dao.upsertTask(task.copy(title = title.trim(), dueAtEpochDay = dueAtEpochDay, priority = priority.coerceIn(0, 2), reminderEnabled = reminderEnabled, updatedAt = System.currentTimeMillis()))
+        dao.upsertTask(task.copy(title = title.trim(), description = description.trim(), goalId = goalId, dueAtEpochDay = dueAtEpochDay, priority = priority.coerceIn(0, 2), reminderEnabled = reminderEnabled, updatedAt = System.currentTimeMillis()))
     }
 
     suspend fun deleteTask(id: String) = dao.deleteTask(id)
