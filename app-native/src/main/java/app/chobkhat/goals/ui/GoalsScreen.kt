@@ -57,9 +57,10 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
     var showCreate by remember { mutableStateOf(false) }
     var mandalaMode by remember { mutableStateOf(false) }
     var selectedRootId by remember { mutableStateOf<String?>(null) }
-    var selectedChildId by remember { mutableStateOf<String?>(null) }
+    var activeMandalaNodeId by remember { mutableStateOf<String?>(null) }
     val selectedRoot = rootGoals.firstOrNull { it.id == selectedRootId } ?: rootGoals.firstOrNull()
-    val selectedChildren = goals.filter { it.parentId == selectedRoot?.id }
+    val activeMandalaNode = goals.firstOrNull { it.id == activeMandalaNodeId } ?: selectedRoot
+    val selectedChildren = goals.filter { it.parentId == activeMandalaNode?.id }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -89,24 +90,26 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
                     OutlinedButton(onClick = { showCreate = true }) { Text("تعریف اولین هدف") }
                 }
             }
-        } else if (mandalaMode && selectedRoot != null) {
+        } else if (mandalaMode && selectedRoot != null && activeMandalaNode != null) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("هدف اصلی", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(rootGoals, key = { it.id }) { root ->
-                        if (root.id == selectedRoot.id) Button(onClick = { selectedRootId = root.id; selectedChildId = null }) { Text(root.title, maxLines = 1) }
+                        if (root.id == selectedRoot.id) Button(onClick = { selectedRootId = root.id; activeMandalaNodeId = root.id }) { Text(root.title, maxLines = 1) }
                         else OutlinedButton(onClick = { selectedRootId = root.id; selectedChildId = null }) { Text(root.title, maxLines = 1) }
                     }
                 }
-                GoalMandala(
-                    root = selectedRoot,
-                    children = selectedChildren,
-                    selectedChildId = selectedChildId,
-                    onChildSelected = { selectedChildId = it }
-                )
-                selectedChildren.firstOrNull { it.id == selectedChildId }?.let { child ->
-                    Text("زیرهدف انتخاب‌شده: " + child.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                if (activeMandalaNode.id != selectedRoot.id) {
+                    OutlinedButton(onClick = { activeMandalaNodeId = activeMandalaNode.parentId }) {
+                        Text("بازگشت به سطح قبل")
+                    }
                 }
+                GoalMandala(
+                    root = activeMandalaNode,
+                    children = selectedChildren,
+                    selectedChildId = null,
+                    onChildSelected = { activeMandalaNodeId = it }
+                )
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
