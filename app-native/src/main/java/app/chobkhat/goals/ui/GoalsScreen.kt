@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.chobkhat.ui.ChobPageHeader
 import app.chobkhat.goals.data.GoalRepository
 import app.chobkhat.goals.data.GoalsDatabase
 import app.chobkhat.goals.domain.GoalEngine
@@ -66,13 +67,15 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
     val selectedChildren = goals.filter { it.parentId == activeMandalaNode?.id }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                Text("اهداف من", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("از خواسته تا نتیجه؛ قدم‌به‌قدم", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ChobPageHeader(
+            title = "اهداف من",
+            subtitle = "از خواسته تا نتیجه؛ قدم‌به‌قدم",
+            actions = {
+                Button(onClick = { showCreate = true }, enabled = activeRootGoalCount == 0) {
+                    Text("هدف جدید")
+                }
             }
-            Button(onClick = { showCreate = true }, enabled = activeRootGoalCount == 0) { Text("هدف جدید") }
-        }
+        )
         if (activeRootGoalCount > 0) {
             Text("سقف نسخه رایگان: یک هدف اصلی فعال. هدف‌های قبلی و زیرهدف‌ها باقی می‌مانند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
