@@ -32,6 +32,7 @@ import app.chobkhat.goals.domain.GoalEngine
 import app.chobkhat.goals.domain.GoalEntitlements
 import app.chobkhat.goals.domain.GoalCapability
 import java.time.LocalDate
+import java.time.ZoneId
 import app.chobkhat.core.date.financeDateMillis
 import java.util.Calendar
 import java.util.Date
@@ -514,12 +515,12 @@ private fun taskEpochDay(jalaliDate: String): Long? {
 }
 
 private fun taskDateInput(epochDay: Long): String {
-    val millis = epochDay * 86_400_000L + 43_200_000L
+    val millis = LocalDate.ofEpochDay(epochDay).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     return SimpleDateFormat("yyyy-MM-dd", ULocale("fa_IR@calendar=persian;numbers=latn")).format(Date(millis))
 }
 
 private fun taskDateLabel(epochDay: Long): String {
-    val millis = epochDay * 86_400_000L + 43_200_000L
+    val millis = LocalDate.ofEpochDay(epochDay).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     return SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(millis))
 }
 
