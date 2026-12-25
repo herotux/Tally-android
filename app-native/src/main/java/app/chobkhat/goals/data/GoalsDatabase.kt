@@ -6,6 +6,8 @@ import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
@@ -60,6 +62,68 @@ data class GoalActionEntity(
     val dueAtEpochDay: Long?
 )
 
+
+@Entity(
+    tableName = "planner_tasks",
+    foreignKeys = [ForeignKey(entity = GoalEntity::class, parentColumns = ["id"], childColumns = ["goalId"], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index("goalId"), Index("dueAtEpochDay"), Index("completed")]
+)
+data class PlannerTaskEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val description: String,
+    val goalId: String?,
+    val dueAtEpochDay: Long?,
+    val priority: Int,
+    val completed: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+@Entity(
+    tableName = "planner_notes",
+    foreignKeys = [ForeignKey(entity = GoalEntity::class, parentColumns = ["id"], childColumns = ["goalId"], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index("goalId"), Index("updatedAt")]
+)
+data class PlannerNoteEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val body: String,
+    val goalId: String?,
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+@Entity(
+    tableName = "shopping_lists",
+    foreignKeys = [ForeignKey(entity = GoalEntity::class, parentColumns = ["id"], childColumns = ["goalId"], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index("goalId"), Index("updatedAt")]
+)
+data class ShoppingListEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val goalId: String?,
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+@Entity(
+    tableName = "shopping_items",
+    foreignKeys = [ForeignKey(entity = ShoppingListEntity::class, parentColumns = ["id"], childColumns = ["listId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("listId"), Index("checked")]
+)
+data class ShoppingItemEntity(
+    @PrimaryKey val id: String,
+    val listId: String,
+    val title: String,
+    val quantity: Double,
+    val unit: String,
+    val estimatedUnitPrice: Long?,
+    val actualUnitPrice: Long?,
+    val checked: Boolean,
+    val createdAt: Long
+)
+
 @Dao
 interface GoalsDao {
     @Query("SELECT * FROM goals WHERE status != 'ARCHIVED' ORDER BY updatedAt DESC")
@@ -91,17 +155,78 @@ interface GoalsDao {
 
     @Query("DELETE FROM goals WHERE id = :goalId")
     suspend fun deleteGoal(goalId: String)
+
+    @Query("SELECT * FROM planner_tasks ORDER BY completed ASC, dueAtEpochDay IS NULL, dueAtEpochDay")
+    fun observeTasks(): Flow<List<PlannerTaskEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTask(task: PlannerTaskEntity)
+
+    @Query("DELETE FROM planner_tasks WHERE id = :id")
+    suspend fun deleteTask(id: String)
+
+    @Query("SELECT * FROM planner_notes ORDER BY updatedAt DESC")
+    fun observeNotes(): Flow<List<PlannerNoteEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertNote(note: PlannerNoteEntity)
+
+    @Query("DELETE FROM planner_notes WHERE id = :id")
+    suspend fun deleteNote(id: String)
+
+    @Query("SELECT * FROM shopping_lists ORDER BY updatedAt DESC")
+    fun observeShoppingLists(): Flow<List<ShoppingListEntity>>
+
+    @Query("SELECT * FROM shopping_lists WHERE id = :id LIMIT 1")
+    suspend fun getShoppingList(id: String): ShoppingListEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertShoppingList(list: ShoppingListEntity)
+
+    @Query("DELETE FROM shopping_lists WHERE id = :id")
+    suspend fun deleteShoppingList(id: String)
+
+    @Query("SELECT * FROM shopping_items WHERE listId = :listId ORDER BY checked ASC, title COLLATE NOCASE")
+    fun observeShoppingItems(listId: String): Flow<List<ShoppingItemEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertShoppingItem(item: ShoppingItemEntity)
+
+    @Query("DELETE FROM shopping_items WHERE id = :id")
+    suspend fun deleteShoppingItem(id: String)
 }
 
 @Database(
-    entities = [GoalEntity::class, GoalKeyResultEntity::class, GoalActionEntity::class],
-    version = 1,
+    entities = [
+        GoalEntity::class, GoalKeyResultEntity::class, GoalActionEntity::class,
+        PlannerTaskEntity::class, PlannerNoteEntity::class,
+        ShoppingListEntity::class, ShoppingItemEntity::class
+    ],
+    version = 2,
     exportSchema = true
 )
 abstract class GoalsDatabase : RoomDatabase() {
     abstract fun goalsDao(): GoalsDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_tasks (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, goalId TEXT, dueAtEpochDay INTEGER, priority INTEGER NOT NULL, completed INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, FOREIGN KEY(goalId) REFERENCES goals(id) ON UPDATE NO ACTION ON DELETE SET NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_tasks_goalId ON planner_tasks(goalId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_tasks_dueAtEpochDay ON planner_tasks(dueAtEpochDay)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_tasks_completed ON planner_tasks(completed)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_notes (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, goalId TEXT, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, FOREIGN KEY(goalId) REFERENCES goals(id) ON UPDATE NO ACTION ON DELETE SET NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_notes_goalId ON planner_notes(goalId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_notes_updatedAt ON planner_notes(updatedAt)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS shopping_lists (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, goalId TEXT, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, FOREIGN KEY(goalId) REFERENCES goals(id) ON UPDATE NO ACTION ON DELETE SET NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_lists_goalId ON shopping_lists(goalId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_lists_updatedAt ON shopping_lists(updatedAt)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS shopping_items (id TEXT NOT NULL PRIMARY KEY, listId TEXT NOT NULL, title TEXT NOT NULL, quantity REAL NOT NULL, unit TEXT NOT NULL, estimatedUnitPrice INTEGER, actualUnitPrice INTEGER, checked INTEGER NOT NULL, createdAt INTEGER NOT NULL, FOREIGN KEY(listId) REFERENCES shopping_lists(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_items_listId ON shopping_items(listId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_items_checked ON shopping_items(checked)")
+            }
+        }
+
         @Volatile private var instance: GoalsDatabase? = null
 
         fun get(context: Context): GoalsDatabase = instance ?: synchronized(this) {
@@ -109,7 +234,7 @@ abstract class GoalsDatabase : RoomDatabase() {
                 context.applicationContext,
                 GoalsDatabase::class.java,
                 "chobkhat_goals.db"
-            ).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
         }
     }
 }
