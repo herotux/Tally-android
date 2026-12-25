@@ -77,6 +77,7 @@ data class PlannerTaskEntity(
     val dueAtEpochDay: Long?,
     val priority: Int,
     val completed: Boolean,
+    val reminderEnabled: Boolean = false,
     val createdAt: Long,
     val updatedAt: Long
 )
@@ -122,6 +123,8 @@ data class ShoppingItemEntity(
     val estimatedUnitPrice: Long?,
     val actualUnitPrice: Long?,
     val checked: Boolean,
+    val purchased: Boolean = false,
+    val purchaseTransactionId: String = "",
     val createdAt: Long
 )
 
@@ -180,6 +183,9 @@ interface GoalsDao {
     @Query("DELETE FROM planner_tasks WHERE id = :id")
     suspend fun deleteTask(id: String)
 
+    @Query("UPDATE planner_tasks SET completed = :completed, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateTaskCompleted(id: String, completed: Boolean, updatedAt: Long)
+
     @Query("SELECT * FROM planner_notes ORDER BY updatedAt DESC")
     fun observeNotes(): Flow<List<PlannerNoteEntity>>
 
@@ -207,6 +213,15 @@ interface GoalsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertShoppingItem(item: ShoppingItemEntity)
 
+    @Query("SELECT * FROM shopping_items WHERE id = :id LIMIT 1")
+    suspend fun getShoppingItem(id: String): ShoppingItemEntity?
+
+    @Query("UPDATE shopping_items SET actualUnitPrice = :price WHERE id = :id")
+    suspend fun updateActualPrice(id: String, price: Long?)
+
+    @Query("UPDATE shopping_items SET purchased = 1, checked = 1, purchaseTransactionId = :transactionId WHERE id = :id AND purchased = 0")
+    suspend fun markShoppingItemPurchased(id: String, transactionId: String): Int
+
     @Query("DELETE FROM shopping_items WHERE id = :id")
     suspend fun deleteShoppingItem(id: String)
 }
@@ -217,7 +232,7 @@ interface GoalsDao {
         PlannerTaskEntity::class, PlannerNoteEntity::class,
         ShoppingListEntity::class, ShoppingItemEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class GoalsDatabase : RoomDatabase() {
@@ -242,6 +257,14 @@ abstract class GoalsDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE planner_tasks ADD COLUMN reminderEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE shopping_items ADD COLUMN purchased INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE shopping_items ADD COLUMN purchaseTransactionId TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile private var instance: GoalsDatabase? = null
 
         fun get(context: Context): GoalsDatabase = instance ?: synchronized(this) {
@@ -249,7 +272,7 @@ abstract class GoalsDatabase : RoomDatabase() {
                 context.applicationContext,
                 GoalsDatabase::class.java,
                 "chobkhat_goals.db"
-            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
         }
     }
 }
