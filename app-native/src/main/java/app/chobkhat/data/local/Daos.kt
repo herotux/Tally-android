@@ -46,6 +46,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :transactionId LIMIT 1")
     suspend fun get(transactionId: String): TransactionEntity?
 
+    @Query("SELECT * FROM transactions WHERE payloadJson LIKE '%\"shoppingItemId\":\"' || :itemId || '\"%' LIMIT 1")
+    suspend fun findShoppingPurchase(itemId: String): TransactionEntity?
+
     @Query("SELECT * FROM transactions WHERE accountId = :accountId ORDER BY occurredAtEpochMillis DESC")
     fun observeForAccount(accountId: String): Flow<List<TransactionEntity>>
 

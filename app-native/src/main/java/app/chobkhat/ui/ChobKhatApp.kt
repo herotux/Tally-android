@@ -1,5 +1,7 @@
 package app.chobkhat.ui
 
+import app.chobkhat.goals.ui.PlannerScreen
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -180,6 +182,7 @@ fun ChobKhatApp() {
                             Icon(Icons.Outlined.Add, contentDescription = "ثبت تراکنش جدید")
                         }
                     }
+                    selected == 3 -> PlannerScreen(modifier = Modifier.fillMaxSize())
                     selected == 4 -> DueDatesScreen(
                         onInstallmentsClick = { settingsPage = 4 },
                         onChecksClick = { settingsPage = 5 },
