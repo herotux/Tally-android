@@ -96,7 +96,7 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(rootGoals, key = { it.id }) { root ->
                         if (root.id == selectedRoot.id) Button(onClick = { selectedRootId = root.id; activeMandalaNodeId = root.id }) { Text(root.title, maxLines = 1) }
-                        else OutlinedButton(onClick = { selectedRootId = root.id; selectedChildId = null }) { Text(root.title, maxLines = 1) }
+                        else OutlinedButton(onClick = { selectedRootId = root.id; activeMandalaNodeId = root.id }) { Text(root.title, maxLines = 1) }
                     }
                 }
                 if (activeMandalaNode.id != selectedRoot.id) {
