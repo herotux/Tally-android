@@ -184,6 +184,7 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
     val repo = remember(context) { PlannerRepository(dao) }
     val financialDb = remember(context) { DatabaseProvider.get(context) }
     val accounts by financialDb.accounts().observeActive().collectAsState(initial = emptyList())
+    val purchaseAccounts = accounts.filter { it.currencyCode == "IRR" || it.currencyCode == "IRT" }
     val goalRepo = remember(context) { GoalRepository(dao) }
     val goals by remember(goalRepo) { goalRepo.observeGoals() }.collectAsState(initial = emptyList())
     val lists by remember(repo) { repo.observeShoppingLists() }.collectAsState(initial = emptyList())
@@ -252,7 +253,7 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
             if (entries.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text("برآورد هزینه: " + money(estimatedTotal) + " تومان", fontWeight = FontWeight.SemiBold)
-                Text("هزینه واقعی ثبت‌شده: " + money(actualTotal) + " تومان", fontWeight = FontWeight.SemiBold)
+                Text("جمع قیمت‌های واقعی واردشده: " + money(actualTotal) + " تومان", fontWeight = FontWeight.SemiBold)
                 if (entries.any { it.actualUnitPrice != null }) Text("اختلاف واقعی با برآورد: " + money(actualTotal - estimatedTotal) + " تومان", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("برای ثبت در حساب، قیمت واقعی را وارد کن و «ثبت خرید» را بزن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -270,7 +271,7 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
         }
     }
     confirmPurchase?.let { item ->
-        PurchaseConfirmDialog(item, accounts, onDismiss = { confirmPurchase = null }) { accountId ->
+        PurchaseConfirmDialog(item, purchaseAccounts, onDismiss = { confirmPurchase = null }) { accountId ->
             scope.launch {
                 runCatching {
                     val currentItem = dao.getShoppingItem(item.id) ?: error("کالا پیدا نشد")
@@ -374,7 +375,7 @@ private fun GoalsReportScreen(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(12.dp))
         if (goals.isEmpty()) EmptyPlanner("هنوز هدفی برای گزارش وجود ندارد", "بعد از تعریف هدف، روند پیشرفت آن را اینجا می‌بینی.")
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(goals.filter { it.parentId == null }, key = { it.id }) { goal ->
                 GoalReportCard(goal, repository)
             }
