@@ -384,7 +384,7 @@ private fun GoalsReportScreen(modifier: Modifier = Modifier) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("تحلیل پیشرفته", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    AssistChip(onClick = {}, label = { Text("اشتراکی") })
+                    Text("اشتراکی", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                 }
                 Text("تحلیل روند زمانی، پیش‌بینی احتمال تحقق، مقایسه برنامه با عملکرد، گزارش دوره‌ای و پیشنهاد اصلاح برنامه در بسته پیشرفته قرار می‌گیرند.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
