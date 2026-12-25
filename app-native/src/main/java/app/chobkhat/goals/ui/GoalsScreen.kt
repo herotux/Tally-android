@@ -1,0 +1,243 @@
+package app.chobkhat.goals.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.chobkhat.goals.data.GoalRepository
+import app.chobkhat.goals.data.GoalsDatabase
+import app.chobkhat.goals.domain.GoalEngine
+import app.chobkhat.goals.domain.GoalSnapshot
+import app.chobkhat.goals.domain.KeyResultSnapshot
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+@Composable
+fun GoalsScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val repository = remember(context) { GoalRepository(GoalsDatabase.get(context).goalsDao()) }
+    val goals by repository.observeGoals().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var showCreate by remember { mutableStateOf(false) }
+
+    Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Text("اهداف من", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("از خواسته تا نتیجه؛ قدم‌به‌قدم", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Button(onClick = { showCreate = true }) { Text("هدف جدید") }
+        }
+        Spacer(Modifier.height(18.dp))
+        if (goals.isEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            ) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("هنوز هدفی تعریف نکردی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("یک نتیجه مشخص انتخاب کن؛ بعد می‌توانی آن را به شاخص‌های قابل‌اندازه‌گیری و اقدام‌های کوچک‌تر تقسیم کنی.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { showCreate = true }) { Text("تعریف اولین هدف") }
+                }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(goals, key = { it.id }) { goal ->
+                    GoalCard(goal = goal, repository = repository)
+                }
+            }
+        }
+    }
+
+    if (showCreate) {
+        CreateGoalDialog(
+            onDismiss = { showCreate = false },
+            onCreate = { title, description, metricTitle, target ->
+                scope.launch {
+                    val id = repository.createGoal(title, description)
+                    if (metricTitle.isNotBlank() && target > 0.0) {
+                        repository.addNumericKeyResult(id, metricTitle, target)
+                    }
+                    showCreate = false
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun GoalCard(goal: GoalSnapshot, repository: GoalRepository) {
+    val scope = rememberCoroutineScope()
+    val actions by repository.observeActions(goal.id).collectAsState(initial = emptyList())
+    val keyResults by repository.observeKeyResults(goal.id).collectAsState(initial = emptyList())
+    var showAddAction by remember { mutableStateOf(false) }
+    var showMetricEditor by remember { mutableStateOf<KeyResultSnapshot?>(null) }
+
+    val progress = GoalEngine.calculate(
+        goal = goal,
+        keyResults = keyResults,
+        actions = actions,
+        todayEpochDay = LocalDate.now().toEpochDay()
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (goal.description.isNotBlank()) {
+                Text(goal.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (keyResults.isNotEmpty()) {
+                keyResults.forEach { metric ->
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(metric.title, style = MaterialTheme.typography.bodyMedium)
+                            Text("${(GoalEngine.metricProgress(metric) * 100).toInt()}٪", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        }
+                        LinearProgressIndicator(
+                            progress = { GoalEngine.metricProgress(metric).toFloat() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        TextButton(onClick = { showMetricEditor = metric }, modifier = Modifier.align(Alignment.End)) {
+                            Text("ثبت مقدار فعلی")
+                        }
+                    }
+                }
+                Text("پیشرفت نتیجه: ${progress.outcomePercent ?: 0}٪", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            } else {
+                Text("برای این هدف هنوز شاخص نتیجه تعریف نشده؛ فعلاً پیشرفت اقدام‌ها جداگانه محاسبه می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text("اقدام‌ها: ${progress.completedActions} از ${progress.totalActions}", style = MaterialTheme.typography.labelLarge)
+                Text("پیشرفت اجرایی: ${progress.executionPercent}٪", style = MaterialTheme.typography.labelMedium)
+            }
+            LinearProgressIndicator(progress = { progress.executionPercent / 100f }, modifier = Modifier.fillMaxWidth())
+            if (progress.isOverdue) {
+                Text("این هدف از زمان‌بندی عقب افتاده است.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            if (actions.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    actions.forEach { action ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = action.completed,
+                                onCheckedChange = { checked -> scope.launch { repository.setActionCompleted(action, checked) } }
+                            )
+                            Text(action.title, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+            OutlinedButton(onClick = { showAddAction = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("افزودن اقدام")
+            }
+        }
+    }
+
+    if (showAddAction) {
+        var title by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddAction = false },
+            title = { Text("اقدام جدید") },
+            text = {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("چه کاری باید انجام شود؟") }, singleLine = true)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (title.isNotBlank()) scope.launch { repository.addAction(goal.id, title); showAddAction = false }
+                }) { Text("افزودن") }
+            },
+            dismissButton = { TextButton(onClick = { showAddAction = false }) { Text("انصراف") } }
+        )
+    }
+
+    showMetricEditor?.let { metric ->
+        var current by remember(metric.id) { mutableStateOf(metric.currentValue.toString()) }
+        AlertDialog(
+            onDismissRequest = { showMetricEditor = null },
+            title = { Text("به‌روزرسانی شاخص") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(metric.title)
+                    OutlinedTextField(value = current, onValueChange = { current = it }, label = { Text("مقدار فعلی") }, singleLine = true)
+                    Text("مقدار هدف: ${metric.targetValue}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    current.replace(',', '.').toDoubleOrNull()?.let { value ->
+                        scope.launch { repository.updateKeyResultProgress(metric, value); showMetricEditor = null }
+                    }
+                }) { Text("ثبت") }
+            },
+            dismissButton = { TextButton(onClick = { showMetricEditor = null }) { Text("انصراف") } }
+        )
+    }
+}
+
+@Composable
+private fun CreateGoalDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String, String, String, Double) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var metricTitle by remember { mutableStateOf("") }
+    var target by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("تعریف هدف") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان هدف") }, singleLine = true)
+                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("چرا این هدف مهم است؟") }, minLines = 2)
+                Text("شاخص نتیجه (اختیاری)", style = MaterialTheme.typography.labelLarge)
+                OutlinedTextField(value = metricTitle, onValueChange = { metricTitle = it }, label = { Text("مثلاً مبلغ پس‌انداز") }, singleLine = true)
+                OutlinedTextField(value = target, onValueChange = { target = it }, label = { Text("مقدار هدف (عدد)") }, singleLine = true)
+                Text("شاخص نتیجه کمک می‌کند پیشرفت واقعی از تعداد کارهای انجام‌شده جدا بماند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = title.isNotBlank(),
+                onClick = { onCreate(title.trim(), description.trim(), metricTitle.trim(), target.replace(',', '.').toDoubleOrNull() ?: 0.0) }
+            ) { Text("ساخت هدف") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
