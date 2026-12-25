@@ -8,6 +8,7 @@ import app.chobkhat.goals.domain.GoalEntitlements
 import app.chobkhat.goals.domain.GoalSnapshot
 import app.chobkhat.goals.domain.GoalStatus
 import app.chobkhat.goals.domain.KeyResultSnapshot
+import app.chobkhat.goals.domain.GoalEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -25,6 +26,27 @@ class GoalRepository(
 
     fun observeActions(goalId: String): Flow<List<ActionSnapshot>> =
         dao.observeActions(goalId).map { rows -> rows.map { it.toSnapshot() } }
+
+    fun observeProgressHistory(goalId: String): Flow<List<GoalProgressHistoryEntity>> =
+        dao.observeProgressHistory(goalId)
+
+    suspend fun recordProgressSnapshot(goalId: String) {
+        val goal = dao.getGoal(goalId) ?: return
+        val metrics = dao.getKeyResults(goalId).map { it.toSnapshot() }
+        val actions = dao.getActions(goalId).map { it.toSnapshot() }
+        val day = System.currentTimeMillis() / 86_400_000L
+        val progress = GoalEngine.calculate(goal.toSnapshot(), metrics, actions, day)
+        dao.upsertProgressHistory(
+            GoalProgressHistoryEntity(
+                goalId = goalId,
+                recordedAtEpochDay = day,
+                outcomePercent = progress.outcomePercent,
+                executionPercent = progress.executionPercent,
+                completedActions = progress.completedActions,
+                totalActions = progress.totalActions
+            )
+        )
+    }
 
     suspend fun createGoal(title: String, description: String = "", dueAtEpochDay: Long? = null): String {
         val now = System.currentTimeMillis()
@@ -46,6 +68,7 @@ class GoalRepository(
             ),
             allowMultipleActive = allowMultiple
         )
+        recordProgressSnapshot(id)
         return id
     }
 
@@ -56,6 +79,7 @@ class GoalRepository(
             goalId, status.name, System.currentTimeMillis(),
             entitlements.allows(GoalCapability.MULTIPLE_ACTIVE_GOALS)
         )
+        recordProgressSnapshot(goalId)
     }
 
     suspend fun addNumericKeyResult(goalId: String, title: String, targetValue: Double) {
@@ -73,6 +97,7 @@ class GoalRepository(
                 completed = false
             )
         )
+        recordProgressSnapshot(goalId)
     }
 
     suspend fun updateKeyResultProgress(item: KeyResultSnapshot, currentValue: Double) {
@@ -85,6 +110,7 @@ class GoalRepository(
                 weight = item.weight, completed = item.completed
             )
         )
+        recordProgressSnapshot(item.goalId)
     }
 
     suspend fun createSubgoal(parentId: String, title: String, description: String = ""): String {
@@ -113,6 +139,7 @@ class GoalRepository(
                 dueAtEpochDay = null
             )
         )
+        recordProgressSnapshot(goalId)
     }
 
     suspend fun setActionCompleted(action: ActionSnapshot, completed: Boolean) {
@@ -126,6 +153,7 @@ class GoalRepository(
                 dueAtEpochDay = action.dueAtEpochDay
             )
         )
+        recordProgressSnapshot(action.goalId)
     }
 
     private fun GoalEntity.toSnapshot() = GoalSnapshot(
