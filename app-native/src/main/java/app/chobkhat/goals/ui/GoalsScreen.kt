@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import app.chobkhat.goals.data.GoalRepository
 import app.chobkhat.goals.data.GoalsDatabase
 import app.chobkhat.goals.domain.GoalEngine
+import app.chobkhat.goals.domain.GoalStatus
 import app.chobkhat.goals.domain.GoalSnapshot
 import app.chobkhat.goals.domain.KeyResultSnapshot
 import kotlinx.coroutines.launch
@@ -172,21 +173,21 @@ private fun GoalCard(
             Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
                 when (goal.status) {
-                    app.chobkhhat.goals.domain.GoalStatus.ACTIVE -> "فعال"
-                    app.chobkhhat.goals.domain.GoalStatus.PAUSED -> "متوقف"
-                    app.chobkhhat.goals.domain.GoalStatus.COMPLETED -> "تکمیل‌شده"
-                    app.chobkhhat.goals.domain.GoalStatus.ARCHIVED -> "بایگانی‌شده"
+                    GoalStatus.ACTIVE -> "فعال"
+                    GoalStatus.PAUSED -> "متوقف"
+                    GoalStatus.COMPLETED -> "تکمیل‌شده"
+                    GoalStatus.ARCHIVED -> "بایگانی‌شده"
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (goal.status == app.chobkhhat.goals.domain.GoalStatus.ACTIVE) {
+            if (goal.status == GoalStatus.ACTIVE) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { scope.launch { repository.setGoalStatus(goal.id, app.chobkhhat.goals.domain.GoalStatus.COMPLETED) } }) { Text("تکمیل هدف") }
-                    TextButton(onClick = { scope.launch { repository.setGoalStatus(goal.id, app.chobkhhat.goals.domain.GoalStatus.ARCHIVED) } }) { Text("بایگانی") }
+                    TextButton(onClick = { scope.launch { repository.setGoalStatus(goal.id, GoalStatus.COMPLETED) } }) { Text("تکمیل هدف") }
+                    TextButton(onClick = { scope.launch { repository.setGoalStatus(goal.id, GoalStatus.ARCHIVED) } }) { Text("بایگانی") }
                 }
-            } else if (goal.status == app.chobkhhat.goals.domain.GoalStatus.COMPLETED) {
-                TextButton(onClick = { scope.launch { repository.setGoalStatus(goal.id, app.chobkhhat.goals.domain.GoalStatus.ARCHIVED) } }) { Text("انتقال به بایگانی") }
+            } else if (goal.status == GoalStatus.COMPLETED) {
+                TextButton(onClick = { scope.launch { repository.setGoalStatus(goal.id, GoalStatus.ARCHIVED) } }) { Text("انتقال به بایگانی") }
             }
             if (goal.description.isNotBlank()) {
                 Text(goal.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
