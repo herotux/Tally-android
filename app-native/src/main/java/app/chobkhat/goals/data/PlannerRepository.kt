@@ -1,0 +1,54 @@
+package app.chobkhat.goals.data
+
+import kotlinx.coroutines.flow.Flow
+import java.util.UUID
+
+class PlannerRepository(private val dao: GoalsDao) {
+    fun observeTasks(): Flow<List<PlannerTaskEntity>> = dao.observeTasks()
+    fun observeNotes(): Flow<List<PlannerNoteEntity>> = dao.observeNotes()
+    fun observeShoppingLists(): Flow<List<ShoppingListEntity>> = dao.observeShoppingLists()
+    fun observeShoppingItems(listId: String): Flow<List<ShoppingItemEntity>> = dao.observeShoppingItems(listId)
+
+    suspend fun addTask(title: String, description: String = "", goalId: String? = null, dueAtEpochDay: Long? = null, priority: Int = 1) {
+        require(title.isNotBlank())
+        val now = System.currentTimeMillis()
+        dao.upsertTask(PlannerTaskEntity(UUID.randomUUID().toString(), title.trim(), description.trim(), goalId, dueAtEpochDay, priority.coerceIn(0, 2), false, now, now))
+    }
+
+    suspend fun setTaskCompleted(task: PlannerTaskEntity, completed: Boolean) {
+        dao.upsertTask(task.copy(completed = completed, updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun deleteTask(id: String) = dao.deleteTask(id)
+
+    suspend fun saveNote(id: String?, title: String, body: String, goalId: String? = null) {
+        require(title.isNotBlank() || body.isNotBlank())
+        val now = System.currentTimeMillis()
+        dao.upsertNote(PlannerNoteEntity(id ?: UUID.randomUUID().toString(), title.trim(), body.trim(), goalId, now, now))
+    }
+
+    suspend fun deleteNote(id: String) = dao.deleteNote(id)
+
+    suspend fun createShoppingList(title: String, goalId: String? = null): String {
+        require(title.isNotBlank())
+        val now = System.currentTimeMillis()
+        val id = UUID.randomUUID().toString()
+        dao.upsertShoppingList(ShoppingListEntity(id, title.trim(), goalId, now, now))
+        return id
+    }
+
+    suspend fun addShoppingItem(listId: String, title: String, quantity: Double = 1.0, unit: String = "عدد", estimatedUnitPrice: Long? = null) {
+        require(title.isNotBlank())
+        require(quantity.isFinite() && quantity > 0.0)
+        val list = dao.getShoppingList(listId) ?: error("Shopping list not found")
+        dao.upsertShoppingItem(ShoppingItemEntity(UUID.randomUUID().toString(), listId, title.trim(), quantity, unit, estimatedUnitPrice, null, false, System.currentTimeMillis()))
+        dao.upsertShoppingList(list.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun setShoppingItemChecked(item: ShoppingItemEntity, checked: Boolean) {
+        dao.upsertShoppingItem(item.copy(checked = checked))
+    }
+
+    suspend fun deleteShoppingItem(id: String) = dao.deleteShoppingItem(id)
+    suspend fun deleteShoppingList(id: String) = dao.deleteShoppingList(id)
+}
