@@ -524,32 +524,6 @@ private fun ReportMetricCard(label: String, value: String, modifier: Modifier = 
     }
 }
 
-private fun plannerTodayEpochDay(): Long {
-    val local = Calendar.getInstance()
-    return GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
-        clear()
-        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH), 0, 0, 0)
-    }.timeInMillis / 86_400_000L
-}
-
-@Composable
-private fun GoalReportCard(goal: app.chobkhat.goals.domain.GoalSnapshot, repository: GoalRepository) {
-    val actions by remember(repository, goal.id) { repository.observeActions(goal.id) }.collectAsState(initial = emptyList())
-    val metrics by remember(repository, goal.id) { repository.observeKeyResults(goal.id) }.collectAsState(initial = emptyList())
-    val progress = GoalEngine.calculate(goal, metrics, actions, plannerTodayEpochDay())
-    Card(shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("پیشرفت نتیجه: " + (progress.outcomePercent?.let { "$it٪" } ?: "شاخصی ثبت نشده"),
-                style = MaterialTheme.typography.bodyMedium)
-            if (progress.outcomePercent != null) LinearProgressIndicator(progress.outcomePercent / 100f, modifier = Modifier.fillMaxWidth())
-            Text("پیشرفت اجرایی: ${progress.executionPercent}٪ · ${progress.completedActions} از ${progress.totalActions} اقدام",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LinearProgressIndicator(progress.executionPercent / 100f, modifier = Modifier.fillMaxWidth())
-            if (progress.isOverdue) Text("از زمان‌بندی عقب افتاده", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-        }
-    }
-}
 
 @Composable
 private fun EmptyPlanner(title: String, description: String) {
