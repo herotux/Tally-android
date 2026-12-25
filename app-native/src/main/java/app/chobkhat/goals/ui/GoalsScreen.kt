@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -54,6 +55,11 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
     val rootGoals = goals.filter { it.parentId == null }
     val scope = rememberCoroutineScope()
     var showCreate by remember { mutableStateOf(false) }
+    var mandalaMode by remember { mutableStateOf(false) }
+    var selectedRootId by remember { mutableStateOf<String?>(null) }
+    var selectedChildId by remember { mutableStateOf<String?>(null) }
+    val selectedRoot = rootGoals.firstOrNull { it.id == selectedRootId } ?: rootGoals.firstOrNull()
+    val selectedChildren = goals.filter { it.parentId == selectedRoot?.id }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -64,6 +70,13 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
             Button(onClick = { showCreate = true }) { Text("هدف جدید") }
         }
         Spacer(Modifier.height(18.dp))
+        if (rootGoals.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                if (mandalaMode) OutlinedButton(onClick = { mandalaMode = false }, modifier = Modifier.weight(1f)) { Text("نمای فهرستی") }
+                else Button(onClick = { mandalaMode = true }, modifier = Modifier.weight(1f)) { Text("نمای ماندالا") }
+                if (!mandalaMode) OutlinedButton(onClick = { mandalaMode = true }, modifier = Modifier.weight(1f)) { Text("نقشه اهداف") }
+            }
+        }
         if (rootGoals.isEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -74,6 +87,25 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
                     Text("هنوز هدفی تعریف نکردی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("یک نتیجه مشخص انتخاب کن؛ بعد می‌توانی آن را به شاخص‌های قابل‌اندازه‌گیری و اقدام‌های کوچک‌تر تقسیم کنی.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { showCreate = true }) { Text("تعریف اولین هدف") }
+                }
+            }
+        } else if (mandalaMode && selectedRoot != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("هدف اصلی", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(rootGoals, key = { it.id }) { root ->
+                        if (root.id == selectedRoot.id) Button(onClick = { selectedRootId = root.id; selectedChildId = null }) { Text(root.title, maxLines = 1) }
+                        else OutlinedButton(onClick = { selectedRootId = root.id; selectedChildId = null }) { Text(root.title, maxLines = 1) }
+                    }
+                }
+                GoalMandala(
+                    root = selectedRoot,
+                    children = selectedChildren,
+                    selectedChildId = selectedChildId,
+                    onChildSelected = { selectedChildId = it }
+                )
+                selectedChildren.firstOrNull { it.id == selectedChildId }?.let { child ->
+                    Text("زیرهدف انتخاب‌شده: " + child.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 }
             }
         } else {
