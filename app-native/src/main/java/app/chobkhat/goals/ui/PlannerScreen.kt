@@ -92,9 +92,12 @@ private fun TasksNotesScreen(modifier: Modifier = Modifier) {
             else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(notes, key = { it.id }) { note ->
                     Card(onClick = { editNote = note; noteDialog = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text(note.title.ifBlank { "یادداشت بدون عنوان" }, fontWeight = FontWeight.SemiBold)
-                            Text(note.body, maxLines = 3, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(note.title.ifBlank { "یادداشت بدون عنوان" }, fontWeight = FontWeight.SemiBold)
+                                Text(note.body, maxLines = 3, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = { scope.launch { repo.deleteNote(note.id) } }) { Text("حذف") }
                         }
                     }
                 }
@@ -144,7 +147,7 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
                                 Text(list.title, fontWeight = FontWeight.SemiBold)
                                 Text(listItems.count { it.checked }.toString() + " از " + listItems.size + " قلم تهیه شده", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text("›", style = MaterialTheme.typography.titleLarge)
+                            TextButton(onClick = { scope.launch { repo.deleteShoppingList(list.id); if (selectedId == list.id) selectedId = null } }) { Text("حذف") }
                         }
                     }
                 }
