@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - rewrite/native-kotlin-foundation
+      - feature/goals-engine-foundation
     paths:
       - "app-native/**"
       - "build.gradle"
