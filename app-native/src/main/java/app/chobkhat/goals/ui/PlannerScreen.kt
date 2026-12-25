@@ -158,7 +158,7 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
                     }
                 }
             }
-            val total = entries.sumOf { (it.estimatedUnitPrice ?: 0L) * it.quantity.toLong() }
+            val total = entries.sumOf { ((it.estimatedUnitPrice ?: 0L).toDouble() * it.quantity).toLong() }
             if (entries.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text("برآورد هزینه: " + money(total) + " تومان", fontWeight = FontWeight.SemiBold)
