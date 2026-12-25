@@ -15,6 +15,7 @@ private val LightScheme = lightColorScheme(
     primaryContainer = ChobColors.LightBrandContainer,
     onPrimaryContainer = ChobColors.LightText,
     secondary = ChobColors.LightTextSecondary,
+    tertiary = ChobColors.Info,
     background = ChobColors.LightBackground,
     onBackground = ChobColors.LightText,
     surface = ChobColors.LightSurface,
@@ -26,10 +27,10 @@ private val LightScheme = lightColorScheme(
 )
 
 private val ChobShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
     extraLarge = RoundedCornerShape(24.dp)
 )
 
@@ -39,6 +40,7 @@ private val DarkScheme = darkColorScheme(
     primaryContainer = ChobColors.DarkBrandContainer,
     onPrimaryContainer = ChobColors.DarkText,
     secondary = ChobColors.DarkTextSecondary,
+    tertiary = ChobColors.InfoDark,
     background = ChobColors.DarkBackground,
     onBackground = ChobColors.DarkText,
     surface = ChobColors.DarkSurface,
@@ -60,8 +62,4 @@ fun ChobKhatTheme(
         shapes = ChobShapes,
         content = content
     )
-}
-
-private object ColorTokens {
-    val DarkBrandContainer = androidx.compose.ui.graphics.Color(0xFF203A30)
 }
