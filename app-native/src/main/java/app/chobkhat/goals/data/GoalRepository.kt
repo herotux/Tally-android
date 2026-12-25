@@ -20,11 +20,12 @@ class GoalRepository(private val dao: GoalsDao) {
     fun observeActions(goalId: String): Flow<List<ActionSnapshot>> =
         dao.observeActions(goalId).map { rows -> rows.map { it.toSnapshot() } }
 
-    suspend fun createGoal(title: String, description: String = "", dueAtEpochDay: Long? = null) {
+    suspend fun createGoal(title: String, description: String = "", dueAtEpochDay: Long? = null): String {
         val now = System.currentTimeMillis()
+        val id = UUID.randomUUID().toString()
         dao.insertGoal(
             GoalEntity(
-                id = UUID.randomUUID().toString(),
+                id = id,
                 parentId = null,
                 title = title.trim(),
                 description = description.trim(),
@@ -36,6 +37,7 @@ class GoalRepository(private val dao: GoalsDao) {
                 updatedAt = now
             )
         )
+        return id
     }
 
     suspend fun addNumericKeyResult(goalId: String, title: String, targetValue: Double) {
