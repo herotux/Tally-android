@@ -1,5 +1,7 @@
 package app.chobkhat.goals.domain
 
+import kotlin.math.roundToInt
+
 /**
  * Goal Engine v1: deliberately independent from Compose, Android and persistence.
  * Progress is split into outcome, execution and schedule so completed tasks never
@@ -93,5 +95,5 @@ object GoalEngine {
     private fun ratio(value: Double, target: Double): Double =
         if (target <= 0.0) 0.0 else (value / target).coerceIn(0.0, 1.0)
 
-    private fun Double.toPercent(): Int = (this * 100.0).toInt().coerceIn(0, 100)
+    private fun Double.toPercent(): Int = (this * 100.0).roundToInt().coerceIn(0, 100)
 }
