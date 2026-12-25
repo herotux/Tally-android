@@ -115,16 +115,11 @@ fun AppSettingsScreen(
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "بازگشت")
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("تنظیمات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("شخصی‌سازی و مدیریت برنامه", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        ChobPageHeader(
+            title = "تنظیمات",
+            subtitle = "شخصی‌سازی و مدیریت برنامه",
+            onBack = onBack
+        )
         SettingsSectionHeading("بازخورد لمسی", "تنظیم واکنش لمسی هنگام کار با نمودارها")
         Surface(
             modifier = Modifier.fillMaxWidth(),

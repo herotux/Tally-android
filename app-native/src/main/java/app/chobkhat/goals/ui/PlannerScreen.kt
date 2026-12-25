@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import app.chobkhat.goals.data.*
 import app.chobkhat.ui.JalaliDatePickerField
+import app.chobkhat.ui.ChobPageHeader
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
 import androidx.room.withTransaction
@@ -57,8 +58,10 @@ fun PlannerScreen(modifier: Modifier = Modifier) {
     var section by remember { mutableStateOf(PlannerSection.GOALS) }
     Column(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text("برنامه‌ریزی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("هدف‌ها، کارهای روزمره و خریدها در یک جا", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ChobPageHeader(
+                title = "برنامه‌ریزی",
+                subtitle = "هدف‌ها، کارهای روزمره و خریدها در یک جا"
+            )
             Spacer(Modifier.height(10.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 items(PlannerSection.values().toList(), key = { it.name }) { item ->

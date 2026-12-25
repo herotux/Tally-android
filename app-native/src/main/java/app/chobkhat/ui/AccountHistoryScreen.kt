@@ -50,17 +50,7 @@ fun AccountHistoryScreen(
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "بازگشت")
-            }
-            Column(Modifier.weight(1f)) {
-                Text("تاریخچه حساب", style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold)
-                Text(account.name, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        ChobPageHeader(title = "تاریخچه حساب", subtitle = account.name, onBack = onBack)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(18.dp),

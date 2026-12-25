@@ -407,16 +407,18 @@ fun HomeScreen(
 
 @Composable
 private fun HomeHeader(onSettingsClick: () -> Unit, onSearchClick: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("خانه", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("نمای کلی وضعیت مالی", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    ChobPageHeader(
+        title = "خانه",
+        subtitle = "نمای کلی وضعیت مالی",
+        actions = {
+            IconButton(onClick = onSearchClick) {
+                Icon(Icons.Outlined.Search, contentDescription = "جست‌وجوی همه‌چیز")
+            }
+            IconButton(onClick = onSettingsClick) {
+                Icon(Icons.Outlined.Settings, contentDescription = "تنظیمات")
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onSearchClick) { Icon(Icons.Outlined.Search, contentDescription = "جست‌وجوی همه‌چیز") }
-            IconButton(onClick = onSettingsClick) { Icon(Icons.Outlined.Settings, contentDescription = "تنظیمات") }
-        }
-    }
+    )
 }
 
 @Composable
