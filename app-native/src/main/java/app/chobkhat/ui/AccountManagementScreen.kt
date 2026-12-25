@@ -410,21 +410,20 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("حساب‌ها", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("مدیریت حساب و پیامک‌های بانکی", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ChobPageHeader(
+            title = "حساب‌ها",
+            subtitle = "مدیریت حساب و پیامک‌های بانکی",
+            actions = {
+                Button(onClick = {
+                    editingAccountId = null
+                    accountName = ""; currency = "IRR"; balance = "0"
+                    accountType = "bank"; accountIcon = "bank"; accountEmoji = ""; newCustomAccountType = ""; emojiSearch = ""
+                    bankCardNumber = ""; bankSheba = ""; bankAccountNumber = ""; bankLogoId = ""
+                    accountColor = 0xFF176B5B.toInt(); customAccountColors = emptyList(); accountFormError = null
+                    showNewAccount = true
+                }) { Text("حساب جدید") }
             }
-            Button(onClick = {
-                editingAccountId = null
-                accountName = ""; currency = "IRR"; balance = "0"
-                accountType = "bank"; accountIcon = "bank"; accountEmoji = ""; newCustomAccountType = ""; emojiSearch = ""
-                bankCardNumber = ""; bankSheba = ""; bankAccountNumber = ""; bankLogoId = ""
-                accountColor = 0xFF176B5B.toInt(); customAccountColors = emptyList(); accountFormError = null
-                showNewAccount = true
-            }) { Text("حساب جدید") }
-        }
+        )
         val netWorth = remember(accounts, loanRecords, assetRecords) {
             val accountValue = accounts.asSequence().filter { !it.archived && it.currencyCode.equals("IRR", true) }.sumOf { it.balanceMinor }
             val activeLoans = loanRecords.filter { !it.status.equals("closed", true) && !it.status.equals("paid", true) }
