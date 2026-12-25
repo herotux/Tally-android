@@ -38,6 +38,33 @@ class GoalRepository(private val dao: GoalsDao) {
         )
     }
 
+    suspend fun addNumericKeyResult(goalId: String, title: String, targetValue: Double) {
+        dao.upsertKeyResult(
+            GoalKeyResultEntity(
+                id = UUID.randomUUID().toString(),
+                goalId = goalId,
+                title = title.trim(),
+                kind = GoalMetricKind.NUMERIC.name,
+                startValue = 0.0,
+                targetValue = targetValue.coerceAtLeast(0.000001),
+                currentValue = 0.0,
+                weight = 1.0,
+                completed = false
+            )
+        )
+    }
+
+    suspend fun updateKeyResultProgress(item: KeyResultSnapshot, currentValue: Double) {
+        dao.upsertKeyResult(
+            GoalKeyResultEntity(
+                id = item.id, goalId = item.goalId, title = item.title,
+                kind = item.kind.name, startValue = item.startValue,
+                targetValue = item.targetValue, currentValue = currentValue,
+                weight = item.weight, completed = item.completed
+            )
+        )
+    }
+
     suspend fun addAction(goalId: String, title: String) {
         dao.upsertAction(
             GoalActionEntity(
