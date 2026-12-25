@@ -52,12 +52,16 @@ Do not couple goal data or the core engine to billing. A future entitlement prov
 - Shopping items track decimal quantities, estimated and actual unit prices, and explicit purchase confirmation.
 - A confirmed purchase creates an expense transaction and updates the selected account balance. The transaction contains the shopping item ID; retries look up that ID before inserting, preventing a second debit if the app stops between the financial DB write and planner DB update.
 - Goal reports show outcome progress separately from action execution progress.
+- Daily progress snapshots are persisted locally (one sample per goal/day) with a schema 3→4 migration; deleting a goal cascades only its own history.
+- Reports render separate outcome/execution trend lines and a transparent least-squares pace projection. Forecasts require at least three distinct outcome samples and a positive trend; the UI labels confidence by sample count and never invents a probability.
+- Rule-based feedback flags overdue goals, execution/result divergence, and a projected finish after the target date.
+- Planner section navigation uses horizontally scrollable compact chips; task/note switching and goal list/mandala switching use consistent compact selection controls.
 - Room schema migrations 1→2 and 2→3 preserve existing goal/planner data while adding reminder and purchase-link fields.
 
 ## Not implemented yet
 
 - Subscription purchase, entitlement validation, restore purchases and an actual billing adapter. Premium capabilities are defined and the advanced analytics area is marked as subscription-only, but no payment can be made or unlocked in this branch yet.
-- Advanced analytics such as historical trend charts, forecasts, plan revision suggestions and scheduled review reports.
+- Premium multi-goal comparisons, recurring-pattern detection, automated plan revision suggestions and scheduled review reports. Basic historical trends, pace projection and transparent rule-based feedback are implemented.
 - Calendar integration and configurable reminder time/repeat rules.
 - Linking existing planner records to a different goal after creation.
 - Export/import and backup integration for the goals database.

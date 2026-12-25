@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -73,14 +74,21 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
             Button(onClick = { showCreate = true }, enabled = activeRootGoalCount == 0) { Text("هدف جدید") }
         }
         if (activeRootGoalCount > 0) {
-            Text("در نسخه رایگان فقط یک هدف اصلی می‌تواند فعال باشد. هدف فعلی را تکمیل یا بایگانی کن تا بتوانی هدف تازه‌ای بسازی.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("سقف نسخه رایگان: یک هدف اصلی فعال. هدف‌های قبلی و زیرهدف‌ها باقی می‌مانند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(18.dp))
         if (rootGoals.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                if (mandalaMode) OutlinedButton(onClick = { mandalaMode = false }, modifier = Modifier.weight(1f)) { Text("نمای فهرستی") }
-                else Button(onClick = { mandalaMode = true }, modifier = Modifier.weight(1f)) { Text("نمای ماندالا") }
-                if (!mandalaMode) OutlinedButton(onClick = { mandalaMode = true }, modifier = Modifier.weight(1f)) { Text("نقشه اهداف") }
+                FilterChip(
+                    selected = !mandalaMode,
+                    onClick = { mandalaMode = false; activeMandalaNodeId = null },
+                    label = { Text("فهرست") }
+                )
+                FilterChip(
+                    selected = mandalaMode,
+                    onClick = { mandalaMode = true; activeMandalaNodeId = selectedRoot?.id },
+                    label = { Text("ماندالا") }
+                )
             }
         }
         if (rootGoals.isEmpty()) {
