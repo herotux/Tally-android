@@ -3,6 +3,7 @@ package app.chobkhat.goals.data
 import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -77,7 +78,7 @@ data class PlannerTaskEntity(
     val dueAtEpochDay: Long?,
     val priority: Int,
     val completed: Boolean,
-    val reminderEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val reminderEnabled: Boolean = false,
     val createdAt: Long,
     val updatedAt: Long
 )
@@ -123,8 +124,8 @@ data class ShoppingItemEntity(
     val estimatedUnitPrice: Long?,
     val actualUnitPrice: Long?,
     val checked: Boolean,
-    val purchased: Boolean = false,
-    val purchaseTransactionId: String = "",
+    @ColumnInfo(defaultValue = "0") val purchased: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val purchaseTransactionId: String = "",
     val createdAt: Long
 )
 
