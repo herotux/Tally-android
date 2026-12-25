@@ -514,7 +514,13 @@ private fun GoalHistoryChart(points: List<GoalProgressHistoryPoint>) {
     }
 }
 
-private fun plannerTodayEpochDay(): Long = System.currentTimeMillis() / 86_400_000L
+private fun plannerTodayEpochDay(): Long {
+    val local = Calendar.getInstance()
+    return GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH), 0, 0, 0)
+    }.timeInMillis / 86_400_000L
+}
 
 @Composable
 private fun ReportMetricCard(label: String, value: String, modifier: Modifier = Modifier) {

@@ -12,6 +12,9 @@ import app.chobkhat.goals.domain.GoalEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
+import java.util.Calendar
+import java.util.GregorianCalendar
+import java.util.TimeZone
 
 class GoalRepository(
     private val dao: GoalsDao,
@@ -34,7 +37,7 @@ class GoalRepository(
         val goal = dao.getGoal(goalId) ?: return
         val metrics = dao.getKeyResults(goalId).map { it.toSnapshot() }
         val actions = dao.getActions(goalId).map { it.toSnapshot() }
-        val day = System.currentTimeMillis() / 86_400_000L
+        val day = localEpochDay()
         val progress = GoalEngine.calculate(goal.toSnapshot(), metrics, actions, day)
         dao.upsertProgressHistory(
             GoalProgressHistoryEntity(
@@ -154,6 +157,14 @@ class GoalRepository(
             )
         )
         recordProgressSnapshot(action.goalId)
+    }
+
+    private fun localEpochDay(): Long {
+        val local = Calendar.getInstance()
+        return GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH), 0, 0, 0)
+        }.timeInMillis / 86_400_000L
     }
 
     private fun GoalEntity.toSnapshot() = GoalSnapshot(
