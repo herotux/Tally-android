@@ -143,6 +143,16 @@ interface GoalsDao {
     @Query("UPDATE goals SET status = :status, updatedAt = :updatedAt WHERE id = :goalId")
     suspend fun updateGoalStatus(goalId: String, status: String, updatedAt: Long)
 
+    @Transaction
+    suspend fun updateGoalStatusWithLimit(goalId: String, status: String, updatedAt: Long, allowMultipleActive: Boolean) {
+        val current = getGoal(goalId) ?: return
+        if (status == "ACTIVE" && current.parentId == null && current.status != "ACTIVE" &&
+            !allowMultipleActive && countActiveRootGoals() >= 1) {
+            throw IllegalStateException("برای فعال‌کردن این هدف، ابتدا هدف فعال فعلی را تکمیل یا بایگانی کن.")
+        }
+        updateGoalStatus(goalId, status, updatedAt)
+    }
+
     @Query("SELECT * FROM goal_key_results WHERE goalId = :goalId")
     fun observeKeyResults(goalId: String): Flow<List<GoalKeyResultEntity>>
 
