@@ -9,14 +9,19 @@ class PlannerRepository(private val dao: GoalsDao) {
     fun observeShoppingLists(): Flow<List<ShoppingListEntity>> = dao.observeShoppingLists()
     fun observeShoppingItems(listId: String): Flow<List<ShoppingItemEntity>> = dao.observeShoppingItems(listId)
 
-    suspend fun addTask(title: String, description: String = "", goalId: String? = null, dueAtEpochDay: Long? = null, priority: Int = 1) {
+    suspend fun addTask(title: String, description: String = "", goalId: String? = null, dueAtEpochDay: Long? = null, priority: Int = 1, reminderEnabled: Boolean = false) {
         require(title.isNotBlank())
         val now = System.currentTimeMillis()
-        dao.upsertTask(PlannerTaskEntity(UUID.randomUUID().toString(), title.trim(), description.trim(), goalId, dueAtEpochDay, priority.coerceIn(0, 2), false, now, now))
+        dao.upsertTask(PlannerTaskEntity(UUID.randomUUID().toString(), title.trim(), description.trim(), goalId, dueAtEpochDay, priority.coerceIn(0, 2), false, reminderEnabled, now, now))
     }
 
     suspend fun setTaskCompleted(task: PlannerTaskEntity, completed: Boolean) {
         dao.upsertTask(task.copy(completed = completed, updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun updateTask(task: PlannerTaskEntity, title: String, dueAtEpochDay: Long?, priority: Int, reminderEnabled: Boolean) {
+        require(title.isNotBlank())
+        dao.upsertTask(task.copy(title = title.trim(), dueAtEpochDay = dueAtEpochDay, priority = priority.coerceIn(0, 2), reminderEnabled = reminderEnabled, updatedAt = System.currentTimeMillis()))
     }
 
     suspend fun deleteTask(id: String) = dao.deleteTask(id)
@@ -47,6 +52,11 @@ class PlannerRepository(private val dao: GoalsDao) {
 
     suspend fun setShoppingItemChecked(item: ShoppingItemEntity, checked: Boolean) {
         dao.upsertShoppingItem(item.copy(checked = checked))
+    }
+
+    suspend fun setActualPrice(itemId: String, price: Long?) {
+        require(price == null || price >= 0L)
+        dao.updateActualPrice(itemId, price)
     }
 
     suspend fun deleteShoppingItem(id: String) = dao.deleteShoppingItem(id)
