@@ -51,6 +51,7 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
     val repository = remember(context) { GoalRepository(GoalsDatabase.get(context).goalsDao()) }
     val goalsFlow = remember(repository) { repository.observeGoals() }
     val goals by goalsFlow.collectAsState(initial = emptyList())
+    val rootGoals = goals.filter { it.parentId == null }
     val scope = rememberCoroutineScope()
     var showCreate by remember { mutableStateOf(false) }
 
@@ -63,7 +64,7 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
             Button(onClick = { showCreate = true }) { Text("هدف جدید") }
         }
         Spacer(Modifier.height(18.dp))
-        if (goals.isEmpty()) {
+        if (rootGoals.isEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -101,13 +102,20 @@ fun GoalsScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun GoalCard(goal: GoalSnapshot, repository: GoalRepository) {
+private fun GoalCard(
+    goal: GoalSnapshot,
+    allGoals: List<GoalSnapshot>,
+    repository: GoalRepository,
+    depth: Int = 0
+) {
+    val children = allGoals.filter { it.parentId == goal.id }
     val scope = rememberCoroutineScope()
     val actionsFlow = remember(repository, goal.id) { repository.observeActions(goal.id) }
     val keyResultsFlow = remember(repository, goal.id) { repository.observeKeyResults(goal.id) }
     val actions by actionsFlow.collectAsState(initial = emptyList())
     val keyResults by keyResultsFlow.collectAsState(initial = emptyList())
     var showAddAction by remember { mutableStateOf(false) }
+    var showAddSubgoal by remember { mutableStateOf(false) }
     var showMetricEditor by remember { mutableStateOf<KeyResultSnapshot?>(null) }
 
     val progress = GoalEngine.calculate(
@@ -170,7 +178,33 @@ private fun GoalCard(goal: GoalSnapshot, repository: GoalRepository) {
             OutlinedButton(onClick = { showAddAction = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("افزودن اقدام")
             }
+            OutlinedButton(onClick = { showAddSubgoal = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("افزودن زیرهدف")
+            }
+            if (children.isNotEmpty()) {
+                Text("زیرهدف‌ها", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                children.forEach { child ->
+                    GoalCard(
+                        goal = child,
+                        allGoals = allGoals,
+                        repository = repository,
+                        depth = depth + 1
+                    )
+                }
+            }
         }
+    }
+
+    if (showAddSubgoal) {
+        CreateSubgoalDialog(
+            onDismiss = { showAddSubgoal = false },
+            onCreate = { title, description ->
+                scope.launch {
+                    repository.createSubgoal(goal.id, title, description)
+                    showAddSubgoal = false
+                }
+            }
+        )
     }
 
     if (showAddAction) {
@@ -275,3 +309,28 @@ private fun formatGoalNumber(value: Double): String =
     java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")).apply {
         maximumFractionDigits = 2
     }.format(value)
+
+@Composable
+private fun CreateSubgoalDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String, String) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("افزودن زیرهدف") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان زیرهدف") }, singleLine = true)
+                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("توضیحات") }, minLines = 2)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = title.isNotBlank(), onClick = { onCreate(title.trim(), description.trim()) }) {
+                Text("افزودن")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
