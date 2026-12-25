@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import app.chobkhat.goals.ui.PlannerScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,10 +32,10 @@ object TaskReminderScheduler {
                 .atZone(ZoneId.systemDefault())
                 .toInstant().toEpochMilli()
         }.getOrNull() ?: return
-        if (triggerAt <= System.currentTimeMillis()) return
+        val scheduledAt = if (triggerAt <= System.currentTimeMillis()) System.currentTimeMillis() + 1_000L else triggerAt
         val pending = pendingIntent(context, task.id, task.title)
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, scheduledAt, pending)
     }
 
     fun cancel(context: Context, taskId: String) {
