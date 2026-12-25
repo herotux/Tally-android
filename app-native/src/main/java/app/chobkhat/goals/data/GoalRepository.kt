@@ -41,6 +41,7 @@ class GoalRepository(private val dao: GoalsDao) {
     }
 
     suspend fun addNumericKeyResult(goalId: String, title: String, targetValue: Double) {
+        require(targetValue.isFinite() && targetValue > 0.0) { "Target must be a finite positive number." }
         dao.upsertKeyResult(
             GoalKeyResultEntity(
                 id = UUID.randomUUID().toString(),
@@ -57,6 +58,7 @@ class GoalRepository(private val dao: GoalsDao) {
     }
 
     suspend fun updateKeyResultProgress(item: KeyResultSnapshot, currentValue: Double) {
+        require(currentValue.isFinite()) { "Current value must be finite." }
         dao.upsertKeyResult(
             GoalKeyResultEntity(
                 id = item.id, goalId = item.goalId, title = item.title,
@@ -65,6 +67,21 @@ class GoalRepository(private val dao: GoalsDao) {
                 weight = item.weight, completed = item.completed
             )
         )
+    }
+
+    suspend fun createSubgoal(parentId: String, title: String, description: String = ""): String {
+        require(dao.getGoal(parentId) != null) { "Parent goal does not exist." }
+        val now = System.currentTimeMillis()
+        val id = UUID.randomUUID().toString()
+        dao.insertGoal(
+            GoalEntity(
+                id = id, parentId = parentId, title = title.trim(),
+                description = description.trim(), status = GoalStatus.ACTIVE.name,
+                weight = 1.0, startAtEpochDay = null, dueAtEpochDay = null,
+                createdAt = now, updatedAt = now
+            )
+        )
+        return id
     }
 
     suspend fun addAction(goalId: String, title: String) {
