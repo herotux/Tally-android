@@ -439,9 +439,11 @@ private fun GoalReportCard(goal: app.chobkhat.goals.domain.GoalSnapshot, reposit
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
             Text("پیش‌بینی تحقق", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            if (forecast.projectedFinishDay != null) {
+            if (progress.outcomePercent == 100) {
+                Text("این هدف به نتیجه رسیده است.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+            } else if (forecast.projectedFinishDay != null) {
                 Text("با سرعت فعلی: حدود ${taskDateLabel(forecast.projectedFinishDay)}", style = MaterialTheme.typography.bodyMedium)
-                Text("رشد برآوردی هفتگی: ${String.format(java.util.Locale.US, "%.1f", forecast.weeklyOutcomeChange ?: 0.0)} واحد درصد · ${forecast.confidenceLabel}",
+                Text("رشد برآوردی هفتگی: ${NumberFormat.getNumberInstance(Locale("fa", "IR")).format(forecast.weeklyOutcomeChange ?: 0.0)} واحد درصد · ${forecast.confidenceLabel}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (goal.dueAtEpochDay != null) {
                     Text(if (forecast.projectedFinishDay <= goal.dueAtEpochDay) "برآورد فعلی: در مسیر موعد هدف" else "برآورد فعلی: دیرتر از موعد هدف",
