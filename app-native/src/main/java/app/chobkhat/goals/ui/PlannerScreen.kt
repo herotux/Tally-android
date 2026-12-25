@@ -1,0 +1,243 @@
+package app.chobkhat.goals.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.chobkhat.goals.data.*
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.util.Locale
+
+private enum class PlannerSection(val label: String) {
+    GOALS("اهداف"), TASKS("کارها و یادداشت‌ها"), SHOPPING("فهرست خرید")
+}
+
+@Composable
+fun PlannerScreen(modifier: Modifier = Modifier) {
+    var section by remember { mutableStateOf(PlannerSection.GOALS) }
+    Column(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text("برنامه‌ریزی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("هدف‌ها، کارهای روزمره و خریدها در یک جا", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                PlannerSection.values().forEach { item ->
+                    if (section == item) Button(onClick = { section = item }, modifier = Modifier.weight(1f)) { Text(item.label, maxLines = 1) }
+                    else OutlinedButton(onClick = { section = item }, modifier = Modifier.weight(1f)) { Text(item.label, maxLines = 1) }
+                }
+            }
+        }
+        when (section) {
+            PlannerSection.GOALS -> GoalsScreen(Modifier.fillMaxSize())
+            PlannerSection.TASKS -> TasksNotesScreen(Modifier.fillMaxSize())
+            PlannerSection.SHOPPING -> ShoppingScreen(Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+private fun TasksNotesScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val repo = remember(context) { PlannerRepository(GoalsDatabase.get(context).goalsDao()) }
+    val tasks by remember(repo) { repo.observeTasks() }.collectAsState(initial = emptyList())
+    val notes by remember(repo) { repo.observeNotes() }.collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var notesMode by remember { mutableStateOf(false) }
+    var taskDialog by remember { mutableStateOf(false) }
+    var noteDialog by remember { mutableStateOf(false) }
+    var editNote by remember { mutableStateOf<PlannerNoteEntity?>(null) }
+
+    Column(modifier.fillMaxSize().padding(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { if (notesMode) { editNote = null; noteDialog = true } else taskDialog = true }, modifier = Modifier.weight(1f)) {
+                Text(if (notesMode) "یادداشت جدید" else "کار جدید")
+            }
+            OutlinedButton(onClick = { notesMode = !notesMode }, modifier = Modifier.weight(1f)) {
+                Text(if (notesMode) "نمایش کارها" else "یادداشت‌ها (" + notes.size + ")")
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        if (!notesMode) {
+            Text("کارهای من", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (tasks.isEmpty()) EmptyPlanner("هنوز کاری ثبت نکردی", "کارهای کوچک را اینجا ثبت کن و بعد از انجام علامت بزن.")
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(tasks, key = { it.id }) { task ->
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                            Checkbox(task.completed, { checked -> scope.launch { repo.setTaskCompleted(task, checked) } })
+                            Column(Modifier.weight(1f)) {
+                                Text(task.title, fontWeight = FontWeight.Medium)
+                                if (task.description.isNotBlank()) Text(task.description, style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { scope.launch { repo.deleteTask(task.id) } }) { Text("حذف") }
+                        }
+                    }
+                }
+            }
+        } else {
+            Text("یادداشت‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (notes.isEmpty()) EmptyPlanner("هنوز یادداشتی نداری", "ایده‌ها و اطلاعاتی را که باید یادت بماند اینجا نگه دار.")
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(notes, key = { it.id }) { note ->
+                    Card(onClick = { editNote = note; noteDialog = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(note.title.ifBlank { "یادداشت بدون عنوان" }, fontWeight = FontWeight.SemiBold)
+                            Text(note.body, maxLines = 3, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (taskDialog) BasicPlannerDialog("کار جدید", "عنوان کار", { taskDialog = false }) { title ->
+        scope.launch { repo.addTask(title); taskDialog = false }
+    }
+    if (noteDialog) NoteDialog(editNote, { noteDialog = false }) { title, body ->
+        scope.launch { repo.saveNote(editNote?.id, title, body); noteDialog = false }
+    }
+}
+
+@Composable
+private fun ShoppingScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val repo = remember(context) { PlannerRepository(GoalsDatabase.get(context).goalsDao()) }
+    val lists by remember(repo) { repo.observeShoppingLists() }.collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var newList by remember { mutableStateOf(false) }
+    var newItem by remember { mutableStateOf(false) }
+    val selected = lists.firstOrNull { it.id == selectedId }
+    val itemsFlow = remember(repo, selectedId) { selectedId?.let { repo.observeShoppingItems(it) } }
+    val entries = itemsFlow?.collectAsState(initial = emptyList())?.value.orEmpty()
+
+    Column(modifier.fillMaxSize().padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(if (selected == null) "فهرست‌های خرید" else selected.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (selected != null) TextButton(onClick = { selectedId = null }) { Text("بازگشت") }
+            Button(onClick = { if (selected == null) newList = true else newItem = true }) { Text(if (selected == null) "فهرست جدید" else "افزودن کالا") }
+        }
+        Spacer(Modifier.height(10.dp))
+        if (selected == null) {
+            if (lists.isEmpty()) EmptyPlanner("فهرست خریدی نداری", "برای خانه، سفر یا هر برنامه‌ای یک فهرست جدا بساز.")
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(lists, key = { it.id }) { list ->
+                    val flow = remember(repo, list.id) { repo.observeShoppingItems(list.id) }
+                    val listItems by flow.collectAsState(initial = emptyList())
+                    Card(onClick = { selectedId = list.id }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(list.title, fontWeight = FontWeight.SemiBold)
+                                Text(listItems.count { it.checked }.toString() + " از " + listItems.size + " قلم تهیه شده", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("›", style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                }
+            }
+        } else {
+            if (entries.isEmpty()) EmptyPlanner("این فهرست خالی است", "کالاها را اضافه کن و هنگام تهیه تیک بزن.")
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(entries, key = { it.id }) { item ->
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)) {
+                            Checkbox(item.checked, { checked -> scope.launch { repo.setShoppingItemChecked(item, checked) } })
+                            Column(Modifier.weight(1f)) {
+                                Text(item.title, fontWeight = FontWeight.Medium)
+                                Text(item.quantity.toString() + " " + item.unit + (item.estimatedUnitPrice?.let { " · " + money(it) + " تومان" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { scope.launch { repo.deleteShoppingItem(item.id) } }) { Text("حذف") }
+                        }
+                    }
+                }
+            }
+            val total = entries.sumOf { (it.estimatedUnitPrice ?: 0L) * it.quantity.toLong() }
+            if (entries.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text("برآورد هزینه: " + money(total) + " تومان", fontWeight = FontWeight.SemiBold)
+                Text("این مبلغ تخمینی است و به‌صورت خودکار تراکنش مالی ثبت نمی‌کند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (newList) BasicPlannerDialog("فهرست خرید جدید", "نام فهرست", { newList = false }) { title ->
+        scope.launch { selectedId = repo.createShoppingList(title); newList = false }
+    }
+    if (newItem && selectedId != null) ShoppingItemDialog({ newItem = false }) { title, qty, unit, price ->
+        scope.launch { repo.addShoppingItem(selectedId!!, title, qty, unit, price); newItem = false }
+    }
+}
+
+@Composable
+private fun EmptyPlanner(title: String, description: String) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun BasicPlannerDialog(title: String, label: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var value by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) },
+        text = { OutlinedTextField(value, { value = it }, label = { Text(label) }, singleLine = true) },
+        confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = { onSave(value.trim()) }) { Text("ذخیره") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+
+@Composable
+private fun NoteDialog(note: PlannerNoteEntity?, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
+    var body by remember(note?.id) { mutableStateOf(note?.body.orEmpty()) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (note == null) "یادداشت جدید" else "ویرایش یادداشت") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(title, { title = it }, label = { Text("عنوان") }, singleLine = true)
+            OutlinedTextField(body, { body = it }, label = { Text("متن یادداشت") }, minLines = 4)
+        } },
+        confirmButton = { TextButton(enabled = title.isNotBlank() || body.isNotBlank(), onClick = { onSave(title, body) }) { Text("ذخیره") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+
+@Composable
+private fun ShoppingItemDialog(onDismiss: () -> Unit, onSave: (String, Double, String, Long?) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    var quantity by remember { mutableStateOf("۱") }
+    var unit by remember { mutableStateOf("عدد") }
+    var price by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("افزودن کالا") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            OutlinedTextField(title, { title = it }, label = { Text("نام کالا") }, singleLine = true)
+            OutlinedTextField(quantity, { quantity = it }, label = { Text("تعداد / مقدار") }, singleLine = true)
+            OutlinedTextField(unit, { unit = it }, label = { Text("واحد (عدد، کیلو، بسته)") }, singleLine = true)
+            OutlinedTextField(price, { price = it }, label = { Text("قیمت تخمینی هر واحد (تومان)") }, singleLine = true)
+        } },
+        confirmButton = { TextButton(enabled = title.isNotBlank() && number(quantity)?.let { it > 0 } == true, onClick = {
+            onSave(title.trim(), number(quantity) ?: 1.0, unit.ifBlank { "عدد" }, number(price)?.toLong())
+        }) { Text("افزودن") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+
+private fun number(raw: String): Double? {
+    val normalized = buildString {
+        raw.trim().forEach { c ->
+            when (c) {
+                in '۰'..'۹' -> append(('0'.code + c.code - '۰'.code).toChar())
+                in '٠'..'٩' -> append(('0'.code + c.code - '٠'.code).toChar())
+                '٫', ',' -> append('.')
+                '٬', ' ' -> Unit
+                else -> append(c)
+            }
+        }
+    }
+    return normalized.toDoubleOrNull()?.takeIf { it.isFinite() }
+}
+
+private fun money(value: Long): String = NumberFormat.getNumberInstance(Locale("fa", "IR")).format(value.coerceAtLeast(0))
