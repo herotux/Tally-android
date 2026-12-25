@@ -180,6 +180,7 @@ fun ChobKhatApp() {
                             Icon(Icons.Outlined.Add, contentDescription = "ثبت تراکنش جدید")
                         }
                     }
+                    selected == 3 -> GoalsScreen(modifier = Modifier.fillMaxSize())
                     selected == 4 -> DueDatesScreen(
                         onInstallmentsClick = { settingsPage = 4 },
                         onChecksClick = { settingsPage = 5 },
