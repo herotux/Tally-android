@@ -20,6 +20,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chobkhat.goals.data.*
+import app.chobkhat.data.local.DatabaseProvider
+import app.chobkhat.data.local.TransactionEntity
+import androidx.room.withTransaction
+import org.json.JSONObject
+import java.util.UUID
+import kotlin.math.roundToLong
 import app.chobkhat.goals.domain.GoalSnapshot
 import app.chobkhat.core.date.financeDateMillis
 import java.util.Calendar
@@ -154,7 +160,7 @@ private fun TasksNotesScreen(modifier: Modifier = Modifier) {
             scope.launch {
                 val updated = task.copy(title = title, description = description, goalId = goalId, dueAtEpochDay = dueAt,
                     priority = priority, reminderEnabled = reminder, updatedAt = System.currentTimeMillis())
-                repo.updateTask(task, title, dueAt, priority, reminder)
+                repo.updateTask(task, title, description, goalId, dueAt, priority, reminder)
                 TaskReminderScheduler.cancel(context, task.id)
                 TaskReminderScheduler.schedule(context, updated)
                 editTask = null
@@ -171,6 +177,8 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val dao = remember(context) { GoalsDatabase.get(context).goalsDao() }
     val repo = remember(context) { PlannerRepository(dao) }
+    val financialDb = remember(context) { DatabaseProvider.get(context) }
+    val accounts by financialDb.accounts().observeActive().collectAsState(initial = emptyList())
     val goalRepo = remember(context) { GoalRepository(dao) }
     val goals by remember(goalRepo) { goalRepo.observeGoals() }.collectAsState(initial = emptyList())
     val lists by remember(repo) { repo.observeShoppingLists() }.collectAsState(initial = emptyList())
@@ -178,6 +186,9 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
     var selectedId by remember { mutableStateOf<String?>(null) }
     var newList by remember { mutableStateOf(false) }
     var newItem by remember { mutableStateOf(false) }
+    var editActualPrice by remember { mutableStateOf<ShoppingItemEntity?>(null) }
+    var confirmPurchase by remember { mutableStateOf<ShoppingItemEntity?>(null) }
+    var purchaseError by remember { mutableStateOf<String?>(null) }
     val selected = lists.firstOrNull { it.id == selectedId }
     val itemsFlow = remember(repo, selectedId) { selectedId?.let { repo.observeShoppingItems(it) } }
     val entries = itemsFlow?.collectAsState(initial = emptyList())?.value.orEmpty()
@@ -212,21 +223,33 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
                 items(entries, key = { it.id }) { item ->
                     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)) {
-                            Checkbox(item.checked, { checked -> scope.launch { repo.setShoppingItemChecked(item, checked) } })
+                            Checkbox(item.checked, { checked -> scope.launch { repo.setShoppingItemChecked(item, checked) } }, enabled = !item.purchased)
                             Column(Modifier.weight(1f)) {
                                 Text(item.title, fontWeight = FontWeight.Medium)
-                                Text(item.quantity.toString() + " " + item.unit + (item.estimatedUnitPrice?.let { " · " + money(it) + " تومان" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                                Text(item.quantity.toString() + " " + item.unit, style = MaterialTheme.typography.bodySmall)
+                                item.estimatedUnitPrice?.let { Text("تخمینی: " + money(it) + " تومان", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                item.actualUnitPrice?.let { Text("واقعی: " + money(it) + " تومان", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                                if (item.purchased) Text("خرید ثبت شد", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
-                            TextButton(onClick = { scope.launch { repo.deleteShoppingItem(item.id) } }) { Text("حذف") }
+                            Column {
+                                if (!item.purchased) {
+                                    TextButton(onClick = { editActualPrice = item }) { Text(if (item.actualUnitPrice == null) "قیمت واقعی" else "ویرایش قیمت") }
+                                    if (item.actualUnitPrice != null) TextButton(onClick = { purchaseError = null; confirmPurchase = item }) { Text("ثبت خرید") }
+                                }
+                                TextButton(onClick = { scope.launch { repo.deleteShoppingItem(item.id) } }, enabled = !item.purchased) { Text("حذف") }
+                            }
                         }
                     }
                 }
             }
-            val total = entries.sumOf { ((it.estimatedUnitPrice ?: 0L).toDouble() * it.quantity).toLong() }
+            val estimatedTotal = entries.sumOf { ((it.estimatedUnitPrice ?: 0L).toDouble() * it.quantity).roundToLong() }
+            val actualTotal = entries.sumOf { ((it.actualUnitPrice ?: 0L).toDouble() * it.quantity).roundToLong() }
             if (entries.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Text("برآورد هزینه: " + money(total) + " تومان", fontWeight = FontWeight.SemiBold)
-                Text("این مبلغ تخمینی است و به‌صورت خودکار تراکنش مالی ثبت نمی‌کند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("برآورد هزینه: " + money(estimatedTotal) + " تومان", fontWeight = FontWeight.SemiBold)
+                Text("هزینه واقعی ثبت‌شده: " + money(actualTotal) + " تومان", fontWeight = FontWeight.SemiBold)
+                if (entries.any { it.actualUnitPrice != null }) Text("اختلاف واقعی با برآورد: " + money(actualTotal - estimatedTotal) + " تومان", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("برای ثبت در حساب، قیمت واقعی را وارد کن و «ثبت خرید» را بزن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -236,6 +259,95 @@ private fun ShoppingScreen(modifier: Modifier = Modifier) {
     if (newItem && selectedId != null) ShoppingItemDialog({ newItem = false }) { title, qty, unit, price ->
         scope.launch { repo.addShoppingItem(selectedId!!, title, qty, unit, price); newItem = false }
     }
+    editActualPrice?.let { item ->
+        ActualPriceDialog(item, onDismiss = { editActualPrice = null }) { price ->
+            scope.launch { repo.setActualPrice(item.id, price); editActualPrice = null }
+        }
+    }
+    confirmPurchase?.let { item ->
+        PurchaseConfirmDialog(item, accounts, onDismiss = { confirmPurchase = null }) { accountId ->
+            scope.launch {
+                runCatching {
+                    val currentItem = dao.getShoppingItem(item.id) ?: error("کالا پیدا نشد")
+                    if (currentItem.purchaseTransactionId.isNotBlank()) {
+                        dao.markShoppingItemPurchased(currentItem.id, currentItem.purchaseTransactionId)
+                    } else {
+                        val account = financialDb.accounts().get(accountId) ?: error("حساب انتخاب‌شده پیدا نشد")
+                        val priceToman = currentItem.actualUnitPrice ?: error("قیمت واقعی وارد نشده")
+                        val totalToman = (priceToman.toDouble() * currentItem.quantity).roundToLong()
+                        require(totalToman > 0L) { "مبلغ خرید باید بیشتر از صفر باشد." }
+                        val amountMinor = if (account.currencyCode == "IRR") Math.multiplyExact(totalToman, 10L) else totalToman
+                        val transactionId = UUID.randomUUID().toString()
+                        val payload = JSONObject()
+                            .put("category", "خرید")
+                            .put("description", "ثبت از فهرست خرید «" + (selected?.title.orEmpty()) + "»")
+                            .put("shoppingItemId", currentItem.id)
+                            .put("shoppingListId", currentItem.listId)
+                            .put("quantity", currentItem.quantity)
+                            .put("unit", currentItem.unit)
+                            .put("actualUnitPriceToman", priceToman)
+                            .put("source", "chobkhat_shopping_list")
+                            .toString()
+                        val existing = financialDb.transactions().findShoppingPurchase(currentItem.id)
+                        if (existing == null) {
+                            financialDb.withTransaction {
+                                financialDb.transactions().upsert(TransactionEntity(
+                                    id = transactionId, accountId = account.id, title = currentItem.title,
+                                    amountMinor = -amountMinor, occurredAtEpochMillis = System.currentTimeMillis(),
+                                    kind = "expense", payloadJson = payload
+                                ))
+                                financialDb.accounts().adjustBalance(account.id, -amountMinor)
+                            }
+                        }
+                        val savedTransactionId = existing?.id ?: transactionId
+                        check(dao.markShoppingItemPurchased(currentItem.id, savedTransactionId) == 1) { "خرید قبلاً ثبت شده یا وضعیت کالا تغییر کرده است." }
+                    }
+                }.onSuccess { confirmPurchase = null }
+                 .onFailure { purchaseError = it.message ?: "ثبت خرید انجام نشد." }
+            }
+        }
+    }
+    purchaseError?.let { message ->
+        AlertDialog(onDismissRequest = { purchaseError = null }, title = { Text("ثبت خرید انجام نشد") },
+            text = { Text(message) }, confirmButton = { TextButton(onClick = { purchaseError = null }) { Text("باشه") } })
+    }
+}
+
+@Composable
+private fun ActualPriceDialog(item: ShoppingItemEntity, onDismiss: () -> Unit, onSave: (Long?) -> Unit) {
+    var price by remember(item.id) { mutableStateOf(item.actualUnitPrice?.toString().orEmpty()) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("قیمت واقعی کالا") },
+        text = { OutlinedTextField(price, { price = it }, label = { Text("قیمت هر واحد به تومان") }, singleLine = true) },
+        confirmButton = { TextButton(enabled = number(price)?.let { it >= 0.0 } == true, onClick = { onSave(number(price)?.toLong()) }) { Text("ذخیره") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
+}
+
+@Composable
+private fun PurchaseConfirmDialog(
+    item: ShoppingItemEntity,
+    accounts: List<app.chobkhat.data.local.AccountEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var selectedId by remember(item.id) { mutableStateOf(accounts.firstOrNull()?.id) }
+    var expanded by remember { mutableStateOf(false) }
+    val account = accounts.firstOrNull { it.id == selectedId }
+    val total = ((item.actualUnitPrice ?: 0L).toDouble() * item.quantity).roundToLong()
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("تأیید خرید") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(item.title + " · " + money(total) + " تومان")
+            Text("این عملیات یک تراکنش هزینه در حساب انتخاب‌شده ثبت می‌کند و موجودی حساب را کاهش می‌دهد.", style = MaterialTheme.typography.bodySmall)
+            Box {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), enabled = accounts.isNotEmpty()) {
+                    Text(account?.name ?: "حسابی برای ثبت وجود ندارد")
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    accounts.forEach { option -> DropdownMenuItem(text = { Text(option.name) }, onClick = { selectedId = option.id; expanded = false }) }
+                }
+            }
+        } },
+        confirmButton = { TextButton(enabled = account != null && total > 0L, onClick = { account?.id?.let(onConfirm) }) { Text("تأیید و ثبت تراکنش") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
 
 @Composable
