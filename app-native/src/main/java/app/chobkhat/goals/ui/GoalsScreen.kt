@@ -41,7 +41,9 @@ import app.chobkhat.goals.domain.GoalEngine
 import app.chobkhat.goals.domain.GoalSnapshot
 import app.chobkhat.goals.domain.KeyResultSnapshot
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import java.util.Calendar
+import java.util.GregorianCalendar
+import java.util.TimeZone
 
 @Composable
 fun GoalsScreen(modifier: Modifier = Modifier) {
@@ -109,7 +111,7 @@ private fun GoalCard(goal: GoalSnapshot, repository: GoalRepository) {
         goal = goal,
         keyResults = keyResults,
         actions = actions,
-        todayEpochDay = LocalDate.now().toEpochDay()
+        todayEpochDay = todayEpochDay()
     )
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -129,7 +131,7 @@ private fun GoalCard(goal: GoalSnapshot, repository: GoalRepository) {
                             Text("${(GoalEngine.metricProgress(metric) * 100).toInt()}٪", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         }
                         LinearProgressIndicator(
-                            progress = { GoalEngine.metricProgress(metric).toFloat() },
+                            progress = GoalEngine.metricProgress(metric).toFloat(),
                             modifier = Modifier.fillMaxWidth()
                         )
                         TextButton(onClick = { showMetricEditor = metric }, modifier = Modifier.align(Alignment.End)) {
@@ -145,7 +147,7 @@ private fun GoalCard(goal: GoalSnapshot, repository: GoalRepository) {
                 Text("اقدام‌ها: ${progress.completedActions} از ${progress.totalActions}", style = MaterialTheme.typography.labelLarge)
                 Text("پیشرفت اجرایی: ${progress.executionPercent}٪", style = MaterialTheme.typography.labelMedium)
             }
-            LinearProgressIndicator(progress = { progress.executionPercent / 100f }, modifier = Modifier.fillMaxWidth())
+            LinearProgressIndicator(progress = progress.executionPercent / 100f, modifier = Modifier.fillMaxWidth())
             if (progress.isOverdue) {
                 Text("این هدف از زمان‌بندی عقب افتاده است.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
@@ -240,4 +242,13 @@ private fun CreateGoalDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
     )
+}
+
+
+private fun todayEpochDay(): Long {
+    val local = Calendar.getInstance()
+    return GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis / 86_400_000L
 }
