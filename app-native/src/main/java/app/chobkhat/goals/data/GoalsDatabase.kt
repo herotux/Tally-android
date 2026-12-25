@@ -130,7 +130,7 @@ data class ShoppingItemEntity(
 
 @Dao
 interface GoalsDao {
-    @Query("SELECT * FROM goals WHERE status != 'ARCHIVED' ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM goals ORDER BY updatedAt DESC")
     fun observeGoals(): Flow<List<GoalEntity>>
 
     @Query("SELECT * FROM goals WHERE id = :goalId LIMIT 1")
