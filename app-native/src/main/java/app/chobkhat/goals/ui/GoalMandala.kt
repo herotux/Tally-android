@@ -4,9 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +41,7 @@ fun GoalMandala(
         val centerX = maxWidth / 2
         val centerY = 166.dp
         val radius = (maxWidth.value / 2f - 54f).coerceIn(72f, 128f)
-        Canvas(Modifier.matchParentSize()) {
+        Canvas(Modifier.fillMaxSize()) {
             drawCircle(outline.copy(alpha = 0.55f), radius = radius.dp.toPx(), center = Offset(size.width / 2f, centerY.toPx()), style = Stroke(width = 1.dp.toPx()))
             drawCircle(outline.copy(alpha = 0.35f), radius = (radius * 0.58f).dp.toPx(), center = Offset(size.width / 2f, centerY.toPx()), style = Stroke(width = 1.dp.toPx()))
             children.forEachIndexed { index, _ ->
