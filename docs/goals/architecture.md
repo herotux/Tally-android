@@ -57,7 +57,7 @@ Do not couple goal data or the core engine to billing. A future entitlement prov
 - Risk analysis, plan revision suggestions and review cadence.
 - Subscription purchase, entitlement validation and restore purchases.
 - Task due-date/priority editor, reminders and calendar integration.
-- Linking tasks/notes/shopping lists from their creation forms to a selected goal (storage supports optional goal links).
+- Linking existing planner records to a different goal after creation.
 - Actual purchase price entry and explicit conversion of a shopping purchase into a financial transaction.
 - Export/import and backup integration for the goals database.
 
