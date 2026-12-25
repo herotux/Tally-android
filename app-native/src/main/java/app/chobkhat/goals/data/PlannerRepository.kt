@@ -9,10 +9,12 @@ class PlannerRepository(private val dao: GoalsDao) {
     fun observeShoppingLists(): Flow<List<ShoppingListEntity>> = dao.observeShoppingLists()
     fun observeShoppingItems(listId: String): Flow<List<ShoppingItemEntity>> = dao.observeShoppingItems(listId)
 
-    suspend fun addTask(title: String, description: String = "", goalId: String? = null, dueAtEpochDay: Long? = null, priority: Int = 1, reminderEnabled: Boolean = false) {
+    suspend fun addTask(title: String, description: String = "", goalId: String? = null, dueAtEpochDay: Long? = null, priority: Int = 1, reminderEnabled: Boolean = false): PlannerTaskEntity {
         require(title.isNotBlank())
         val now = System.currentTimeMillis()
-        dao.upsertTask(PlannerTaskEntity(UUID.randomUUID().toString(), title.trim(), description.trim(), goalId, dueAtEpochDay, priority.coerceIn(0, 2), false, reminderEnabled, now, now))
+        val task = PlannerTaskEntity(UUID.randomUUID().toString(), title.trim(), description.trim(), goalId, dueAtEpochDay, priority.coerceIn(0, 2), false, reminderEnabled, now, now)
+        dao.upsertTask(task)
+        return task
     }
 
     suspend fun setTaskCompleted(task: PlannerTaskEntity, completed: Boolean) {
