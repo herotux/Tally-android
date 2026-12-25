@@ -268,7 +268,7 @@ private fun parseGoalNumber(raw: String): Double? {
             }
         }
     }
-    return normalized.toDoubleOrNull()
+    return normalized.toDoubleOrNull()?.takeIf { it.isFinite() }
 }
 
 private fun formatGoalNumber(value: Double): String =
