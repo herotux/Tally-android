@@ -31,8 +31,8 @@ import app.chobkhat.goals.domain.GoalSnapshot
 import app.chobkhat.goals.domain.GoalEngine
 import app.chobkhat.goals.domain.GoalEntitlements
 import app.chobkhat.goals.domain.GoalCapability
-import java.time.LocalDate
-import java.time.ZoneId
+import java.util.GregorianCalendar
+import java.util.TimeZone
 import app.chobkhat.core.date.financeDateMillis
 import java.util.Calendar
 import java.util.Date
@@ -510,18 +510,29 @@ private fun TaskDialog(
 
 private fun taskEpochDay(jalaliDate: String): Long? {
     val millis = financeDateMillis(jalaliDate) ?: return null
-    val calendar = Calendar.getInstance().apply { timeInMillis = millis }
-    return LocalDate.of(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.DAY_OF_MONTH)).toEpochDay()
+    val local = Calendar.getInstance().apply { timeInMillis = millis }
+    return GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH), 0, 0, 0)
+    }.timeInMillis / 86_400_000L
 }
 
 private fun taskDateInput(epochDay: Long): String {
-    val millis = LocalDate.ofEpochDay(epochDay).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    return SimpleDateFormat("yyyy-MM-dd", ULocale("fa_IR@calendar=persian;numbers=latn")).format(Date(millis))
+    val utc = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply { timeInMillis = epochDay * 86_400_000L }
+    val local = Calendar.getInstance().apply {
+        clear()
+        set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH), 12, 0, 0)
+    }
+    return SimpleDateFormat("yyyy-MM-dd", ULocale("fa_IR@calendar=persian;numbers=latn")).format(local.time)
 }
 
 private fun taskDateLabel(epochDay: Long): String {
-    val millis = LocalDate.ofEpochDay(epochDay).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    return SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(millis))
+    val utc = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply { timeInMillis = epochDay * 86_400_000L }
+    val local = Calendar.getInstance().apply {
+        clear()
+        set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH), 12, 0, 0)
+    }
+    return SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(local.time)
 }
 
 private fun priorityLabel(priority: Int): String = when (priority) {
