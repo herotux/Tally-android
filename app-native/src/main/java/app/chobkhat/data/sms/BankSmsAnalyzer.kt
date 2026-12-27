@@ -48,8 +48,8 @@ object BankSmsAnalyzer {
         val senderValue = normalize(sender)
         val bank = bankId.orEmpty().lowercase()
         val provider = when {
-            senderValue.contains("notification:blu") || bank == "blu" -> "blu"
-            bank == "sepah" || text.contains("بانک سپه") || text.contains("@ebank.banksepah.ir") || text.contains("@ebank.sphbank.ir") -> "sepah"
+            senderValue.contains("notification:blu") || senderValue.contains("blu") || bank == "blu" -> "blu"
+            bank == "sepah" || senderValue.contains("sepah") || senderValue.contains("sph") || senderValue.contains("سپه") || text.contains("بانک سپه") || text.contains("@ebank.banksepah.ir") || text.contains("@ebank.sphbank.ir") -> "sepah"
             else -> "generic"
         }
         return when (provider) {
