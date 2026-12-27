@@ -112,8 +112,11 @@ interface SmsInboxDao {
     @Query("SELECT * FROM sms_inbox WHERE reviewed = 0 AND accountId = :accountId ORDER BY receivedAt DESC")
     fun observeUnreviewedForAccount(accountId: String): Flow<List<SmsInboxEntity>>
 
+    @Query("SELECT * FROM sms_inbox WHERE id = :id LIMIT 1")
+    suspend fun get(id: String): SmsInboxEntity?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(message: SmsInboxEntity)
+    suspend fun insert(message: SmsInboxEntity): Long
 
     @Query("UPDATE sms_inbox SET reviewed = 1 WHERE id = :id")
     suspend fun markReviewed(id: String)
