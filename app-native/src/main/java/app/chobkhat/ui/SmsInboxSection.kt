@@ -42,7 +42,7 @@ private fun smsBankName(provider: String, sender: String, body: String): String 
         "sepah" to "بانک سپه", "blu" to "بلوبانک", "mellat" to "بانک ملت",
         "melli" to "بانک ملی", "tejarat" to "بانک تجارت", "saderat" to "بانک صادرات",
         "parsian" to "بانک پارسیان", "pasargad" to "بانک پاسارگاد", "saman" to "بانک سامان",
-        "maskan" to "بانک مسکن", "keshavarzi" to "بانک کشاورزی", "refah" to "بانک رفاه"
+        "maskan" to "بانک مسکن", "keshavarzi" to "بانک کشاورزی", "refah" to "بانک رفاه", "postbank" to "پست بانک"
     )
     return known[provider] ?: Regex("""بانک\s*[\u0600-\u06FF]+""").find(body)?.value
         ?: sender.takeIf { it.contains("بانک") } ?: "بانک"
@@ -119,7 +119,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                 val linkedAccount = accounts.firstOrNull { it.id == message.accountId }
                 val identifiers = remember(message.id) { extractSmsBankIdentifiers(message.body) }
                 val storedBankId = runCatching { JSONObject(linkedAccount?.payloadJson ?: "{}").optString("bankId") }.getOrNull().orEmpty()
-                val detectedBankId = storedBankId.ifBlank { bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban).orEmpty() }
+                val detectedBankId = storedBankId.ifBlank { BankSmsAnalyzer.detectBankId(message.sender, message.body) ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban).orEmpty() }
                 val parsed = BankSmsAnalyzer.analyze(message.sender, message.body, detectedBankId)
                 val bankName = smsBankName(parsed?.provider ?: detectedBankId.ifBlank { "generic" }, message.sender, message.body)
                 val selectedId = message.accountId ?: selectedAccountIds[message.id].orEmpty()
@@ -218,6 +218,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     createAccountFor?.let { message ->
         val parsed = BankSmsAnalyzer.analyze(message.sender, message.body)
         val inferredProvider = parsed?.provider?.takeIf { it != "generic" }
+            ?: BankSmsAnalyzer.detectBankId(message.sender, message.body)
             ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban) ?: "generic"
         val bankName = smsBankName(inferredProvider, message.sender, message.body)
         val identifiers = extractSmsBankIdentifiers(message.body)
@@ -237,6 +238,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                 TextButton(onClick = {
                     if (newAccountName.isBlank()) return@TextButton
                     val provider = parsed?.provider?.takeIf { it != "generic" }
+                        ?: BankSmsAnalyzer.detectBankId(message.sender, message.body)
                         ?: bankIdFromCard(identifiers.card)
                         ?: bankIdFromSheba(identifiers.iban)
                         ?: "generic"
