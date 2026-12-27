@@ -25,6 +25,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,18 +48,25 @@ internal fun ReceiptAttachmentsEditor(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val cameraFile = remember { arrayOfNulls<File>(1) }
+    val latestPaths = rememberUpdatedState(imagePaths)
+    val latestOnChange = rememberUpdatedState(onChange)
+    var attachmentError by remember { mutableStateOf("") }
 
     fun persist(uri: Uri, sourceFile: File? = null) {
         scope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                val directory = File(context.filesDir, "transaction-receipts").apply { mkdirs() }
-                val target = File(directory, "receipt-${UUID.randomUUID()}.jpg")
-                if (sourceFile != null) sourceFile.inputStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
-                else context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
-                    ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
-                target.absolutePath
-            }
-            onChange(imagePaths + saved)
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val directory = File(context.filesDir, "transaction-receipts").apply { mkdirs() }
+                    val target = File(directory, "receipt-${UUID.randomUUID()}.jpg")
+                    if (sourceFile != null) sourceFile.inputStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                    else context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                        ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
+                    target.absolutePath
+                }
+            }.onSuccess { saved ->
+                latestOnChange.value(latestPaths.value + saved)
+                attachmentError = ""
+            }.onFailure { attachmentError = it.localizedMessage ?: "ذخیره تصویر رسید انجام نشد." }
         }
     }
 
@@ -73,6 +82,7 @@ internal fun ReceiptAttachmentsEditor(
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("تصویر رسید", style = MaterialTheme.typography.titleSmall)
+        if (attachmentError.isNotBlank()) Text(attachmentError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
                 val file = File(context.cacheDir, "receipt-${UUID.randomUUID()}.jpg")
