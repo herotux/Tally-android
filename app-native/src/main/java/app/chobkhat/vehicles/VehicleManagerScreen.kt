@@ -326,7 +326,7 @@ private fun VehicleMoneyDialog(kind: String, accounts: List<AccountEntity>, onDi
             OutlinedTextField(title, { title = it }, label = { Text("عنوان") }, singleLine = true)
             Box { OutlinedButton(onClick = { catMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(category) }
                 DropdownMenu(catMenu, { catMenu = false }) { options.forEach { DropdownMenuItem(text = { Text(it) }, onClick = { category = it; catMenu = false }) } } }
-            OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("مبلغ (" + if (accounts.firstOrNull { it.id == account }?.currencyCode == "IRT") "تومان" else "ریال" + ")") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             Box { OutlinedButton(onClick = { accountMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(accounts.firstOrNull { it.id == account }?.name ?: "انتخاب حساب") }
                 DropdownMenu(accountMenu, { accountMenu = false }) { accounts.forEach { DropdownMenuItem(text = { Text(it.name) }, onClick = { account = it.id; accountMenu = false }) } } }
             OutlinedTextField(km, { km = it.filter(Char::isDigit) }, label = { Text("کیلومتر (اختیاری)") }, singleLine = true)
