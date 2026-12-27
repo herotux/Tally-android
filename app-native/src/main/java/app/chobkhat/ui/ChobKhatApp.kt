@@ -58,7 +58,7 @@ fun ChobKhatApp() {
     var showTransactionForm by remember { mutableStateOf(false) }
     var showGlobalSearch by remember { mutableStateOf(false) }
     var showSmsReview by remember { mutableStateOf(false) }
-    var showDraftsScreen by remember { mutableStateOf(false) }
+    var showDraftsScreen by remember { mutableStateOf(false) }\n    var showStatementImport by remember { mutableStateOf(false) }
     var settingsPage by remember { mutableIntStateOf(0) }
     var selectedExpenseCategory by remember { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -75,7 +75,7 @@ fun ChobKhatApp() {
             containerColor = scheme.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                if (settingsPage == 0 && selectedExpenseCategory == null && !showTransactionForm && !showGlobalSearch && !showSmsReview && !showDraftsScreen) {
+                if (settingsPage == 0 && selectedExpenseCategory == null && !showTransactionForm && !showGlobalSearch && !showSmsReview && !showDraftsScreen && !showStatementImport) {
                     Surface(color = scheme.surface, border = BorderStroke(1.dp, scheme.outline),
                         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)) {
                         NavigationBar(containerColor = scheme.surface, contentColor = scheme.onSurface, tonalElevation = 0.dp) {
@@ -107,7 +107,7 @@ fun ChobKhatApp() {
                         androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
                         SmsInboxSection(Modifier.weight(1f).verticalScroll(rememberScrollState()))
                     }
-                    showDraftsScreen -> TransactionDraftsScreen(onBack = { showDraftsScreen = false }, modifier = Modifier.fillMaxSize())
+                    showDraftsScreen -> TransactionDraftsScreen(onBack = { showDraftsScreen = false }, modifier = Modifier.fillMaxSize())\n                    showStatementImport -> BankStatementImportScreen(onBack = { showStatementImport = false }, modifier = Modifier.fillMaxSize())
                     showTransactionForm -> ModalBottomSheet(
                         onDismissRequest = { showTransactionForm = false },
                         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -164,7 +164,7 @@ fun ChobKhatApp() {
                         onBack = { settingsPage = 1 },
                         modifier = Modifier.fillMaxSize()
                     )
-                    selected == 1 -> TransactionsScreen(modifier = Modifier.fillMaxSize(), onSmsReviewClick = { showSmsReview = true }, onDraftsClick = { showDraftsScreen = true })
+                    selected == 1 -> TransactionsScreen(modifier = Modifier.fillMaxSize(), onSmsReviewClick = { showSmsReview = true }, onDraftsClick = { showDraftsScreen = true }, onStatementImportClick = { showStatementImport = true })
                     selected == 2 -> AccountManagementScreen(modifier = Modifier.fillMaxSize())
                     selected == 0 -> Box(Modifier.fillMaxSize()) {
                         HomeScreen(
