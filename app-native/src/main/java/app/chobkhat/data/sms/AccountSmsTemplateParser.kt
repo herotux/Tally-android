@@ -71,13 +71,13 @@ object AccountSmsTemplateParser {
     }
 
     private fun normalizeText(value: String): String = value.mapNotNull { ch ->
-        when (ch) {
-            in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
-            in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
-            'ي', 'ى' -> 'ی'
-            'ك' -> 'ک'
-            '\\u200c' -> null
-            '\\u200e', '\\u200f', '\\u202a', '\\u202b', '\\u202c', '\\u2066', '\\u2067', '\\u2068', '\\u2069' -> ' '
+        when {
+            ch in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
+            ch in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+            ch == 'ي' || ch == 'ى' -> 'ی'
+            ch == 'ك' -> 'ک'
+            ch.code == 0x200c -> null
+            ch.code in setOf(0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x2066, 0x2067, 0x2068, 0x2069) -> ' '
             else -> ch
         }
     }.joinToString("").lowercase()
