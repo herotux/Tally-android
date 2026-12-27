@@ -433,6 +433,19 @@ fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Un
             sourceAccountName = transfer?.let { accountNames[it.sourceAccountId] }.orEmpty(),
             destinationAccountName = transfer?.let { accountNames[it.destinationAccountId] }.orEmpty(),
             linked = linked,
+            onReceiptPathsChange = { paths ->
+                scope.launch {
+                    db.withTransaction {
+                        val current = db.transactions().get(tx.id) ?: return@withTransaction
+                        val metaWithReceipts = transactionMeta(current).put("receiptImagePaths", org.json.JSONArray().apply { paths.forEach(::put) })
+                        db.transactions().upsert(current.copy(payloadJson = metaWithReceipts.toString()))
+                        transfer?.pairedTransaction?.let { pair ->
+                            val pairMeta = transactionMeta(pair).put("receiptImagePaths", org.json.JSONArray().apply { paths.forEach(::put) })
+                            db.transactions().upsert(pair.copy(payloadJson = pairMeta.toString()))
+                        }
+                    }
+                }
+            },
             onDismiss = { selectedId = null },
             onEdit = {
                 if (!linked && (!tx.isTransfer() || transfer != null) && !tx.isAdjustment()) {
@@ -549,9 +562,14 @@ private fun transactionKindLabel(tx: TransactionEntity): String = when {
 private fun TransactionDetailSheet(
     item: TransactionEntity, accountName: String, personName: String,
     transferInfo: TransferInfo?, sourceAccountName: String, destinationAccountName: String, linked: Boolean,
+    onReceiptPathsChange: (List<String>) -> Unit,
     onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit
 ) {
     var confirmDelete by remember(item.id) { mutableStateOf(false) }
+    var receiptPaths by remember(item.id) { mutableStateOf(runCatching {
+        val array = transactionMeta(item).optJSONArray("receiptImagePaths") ?: org.json.JSONArray()
+        (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+    }.getOrDefault(emptyList())) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -582,7 +600,8 @@ private fun TransactionDetailSheet(
             transactionMeta(item).optString("category").takeIf { it.isNotBlank() }?.let { DetailLine("دسته‌بندی", it) }
             if (personName.isNotBlank()) DetailLine("طرف‌حساب", personName)
             transactionMeta(item).optString("description").takeIf { it.isNotBlank() }?.let { DetailLine("توضیحات", it) }
-            if (linked) Text("این تراکنش به پرونده مالی متصل است؛ تغییرات آن باید از صفحه همان پرونده انجام شود.",
+            ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it; onReceiptPathsChange(it) })
+            if (linked) Text("این تراکنش به پرونده مالی متصل است؛ تغییرات مبلغ آن باید از صفحه همان پرونده انجام شود.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { confirmDelete = true }, enabled = !linked && (!item.isTransfer() || transferInfo != null), modifier = Modifier.weight(1f)) {
