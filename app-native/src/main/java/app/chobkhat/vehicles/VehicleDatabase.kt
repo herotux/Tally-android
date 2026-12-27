@@ -105,11 +105,17 @@ interface VehicleDao {
     @Query("SELECT * FROM vehicle_services WHERE vehicleId = :vehicleId ORDER BY performedAt DESC")
     fun observeServices(vehicleId: String): Flow<List<VehicleServiceEntity>>
 
+    @Query("SELECT * FROM vehicle_services WHERE nextDueAt IS NOT NULL")
+    suspend fun getAllServices(): List<VehicleServiceEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertService(item: VehicleServiceEntity)
 
     @Query("SELECT * FROM vehicle_documents WHERE vehicleId = :vehicleId ORDER BY expiryAt IS NULL, expiryAt ASC, createdAt DESC")
     fun observeDocuments(vehicleId: String): Flow<List<VehicleDocumentEntity>>
+
+    @Query("SELECT * FROM vehicle_documents WHERE expiryAt IS NOT NULL")
+    suspend fun getAllDocuments(): List<VehicleDocumentEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertDocument(item: VehicleDocumentEntity)
