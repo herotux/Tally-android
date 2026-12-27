@@ -1,0 +1,52 @@
+package app.chobkhat.data.sms
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class BankSmsAnalyzerTest {
+    @Test fun sepahDepositUsesSepahTemplate() {
+        val parsed = BankSmsAnalyzer.analyze("100", "بانک سپه\nواریز:3,600,000ریال\nحساب:20303320108\nمانده:3,683,042\n5/15-13:17\nاز سپرده: 20303320108", "sepah")
+        assertNotNull(parsed)
+        assertEquals("income", parsed!!.kind)
+        assertEquals(3_600_000L, parsed.amountMinor)
+        assertEquals(3_683_042L, parsed.balanceAfterMinor)
+        assertEquals("20303320108", parsed.accountNumber)
+    }
+
+    @Test fun sepahWithdrawalUsesExactWithdrawalField() {
+        val parsed = BankSmsAnalyzer.analyze("100", "بانک سپه\nبرداشت:4,121,000\nحساب :20303320108\nمانده:7,736,506\n9/14-20:15", "sepah")
+        assertNotNull(parsed)
+        assertEquals("expense", parsed!!.kind)
+        assertEquals(4_121_000L, parsed.amountMinor)
+    }
+
+    @Test fun sepahGroupPaymentWithDepositWordingIsIncome() {
+        val parsed = BankSmsAnalyzer.analyze("100", "بانک سپه\nپرداخت گروهی\nحساب:20303320108\nمبلغ:6,000,000\nمانده:6,035,959\nزمان:1405/5/29\nواریز گروهی یارانه مرحله 186", "sepah")
+        assertNotNull(parsed)
+        assertEquals("income", parsed!!.kind)
+        assertEquals(6_000_000L, parsed.amountMinor)
+    }
+
+    @Test fun sepahOtpIsNotTransaction() {
+        assertNull(BankSmsAnalyzer.analyze("100", "بانک سپه\nپرداخت\nمبلغ 5,220,000 ریال\nرمز: 123456\nاعتبار 01:46:01", "sepah"))
+    }
+
+    @Test fun genericRecognizesExplicitWithdrawalOnly() {
+        val parsed = BankSmsAnalyzer.analyze("100", "برداشت از حساب مبلغ 850,000 ریال مانده 2,000,000", null)
+        assertNotNull(parsed)
+        assertEquals("generic", parsed!!.provider)
+        assertEquals("expense", parsed.kind)
+        assertEquals(850_000L, parsed.amountMinor)
+    }
+
+    @Test fun genericIgnoresOtpWithoutBalance() {
+        assertNull(BankSmsAnalyzer.analyze("100", "خرید مبلغ 300,000 ریال رمز پویا 123456 اعتبار 12:00", null))
+    }
+
+    @Test fun bluUsesDedicatedProvider() {
+        val parsed = BankSmsAnalyzer.analyze("notification:blu", "برداشت از حساب مبلغ 125,000 ریال مانده 500,000", null)
+        assertNotNull(parsed)
+        assertEquals("blu", parsed!!.provider)
+        assertEquals("expense", parsed.kind)
+    }
+}
