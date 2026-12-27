@@ -16,7 +16,14 @@ internal object SmsSenderNormalizer {
         }
     }
 
-    fun messageId(sender: String, receivedAt: Long, accountId: String): String =
+    // Include the body so distinct messages sharing a provider timestamp stay distinct.
+    fun messageId(sender: String, receivedAt: Long, accountId: String, body: String): String =
+        java.util.UUID.nameUUIDFromBytes(
+            "v2:${normalize(sender)}:$receivedAt:$accountId:${body.trim()}".toByteArray(Charsets.UTF_8)
+        ).toString()
+
+    // Recognize rows imported by earlier app versions.
+    fun previousMessageId(sender: String, receivedAt: Long, accountId: String): String =
         java.util.UUID.nameUUIDFromBytes(
             "${normalize(sender)}:$receivedAt:$accountId".toByteArray(Charsets.UTF_8)
         ).toString()
