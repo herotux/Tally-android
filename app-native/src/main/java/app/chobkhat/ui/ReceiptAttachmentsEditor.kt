@@ -53,7 +53,7 @@ internal fun ReceiptAttachmentsEditor(
             val saved = withContext(Dispatchers.IO) {
                 val directory = File(context.filesDir, "transaction-receipts").apply { mkdirs() }
                 val target = File(directory, "receipt-${UUID.randomUUID()}.jpg")
-                if (sourceFile != null) sourceFile.inputStream().use { input -> target.outputStream().use(input::copyTo) }
+                if (sourceFile != null) sourceFile.inputStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
                 else context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use(input::copyTo) }
                     ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
                 target.absolutePath
