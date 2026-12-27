@@ -21,9 +21,18 @@ class SmsSenderNormalizerTest {
     }
 
     @Test
-    fun messageIdChangesForDifferentAccountOrTimestamp() {
-        val first = SmsSenderNormalizer.messageId("09123456789", 100L, "account-1")
-        assertNotEquals(first, SmsSenderNormalizer.messageId("09123456789", 101L, "account-1"))
-        assertNotEquals(first, SmsSenderNormalizer.messageId("09123456789", 100L, "account-2"))
+    fun messageIdChangesForDifferentAccountTimestampOrBody() {
+        val first = SmsSenderNormalizer.messageId("09123456789", 100L, "account-1", "واریز ۱۰۰۰")
+        assertNotEquals(first, SmsSenderNormalizer.messageId("09123456789", 101L, "account-1", "واریز ۱۰۰۰"))
+        assertNotEquals(first, SmsSenderNormalizer.messageId("09123456789", 100L, "account-2", "واریز ۱۰۰۰"))
+        assertNotEquals(first, SmsSenderNormalizer.messageId("09123456789", 100L, "account-1", "برداشت ۱۰۰۰"))
+    }
+
+    @Test
+    fun historyImportCanRecognizeRowsFromPreviousIdScheme() {
+        val previous = SmsSenderNormalizer.previousMessageId("+98 912 345 6789", 100L, "account-1")
+        val legacy = SmsSenderNormalizer.legacyMessageId("+98 912 345 6789", 100L, "account-1")
+        assertEquals(previous, SmsSenderNormalizer.previousMessageId("09123456789", 100L, "account-1"))
+        assertNotEquals(previous, legacy)
     }
 }
