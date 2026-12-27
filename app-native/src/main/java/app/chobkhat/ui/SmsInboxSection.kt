@@ -1,6 +1,8 @@
 package app.chobkhat.ui
 
 import android.Manifest
+import android.content.Intent
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.icu.text.SimpleDateFormat
 import android.icu.util.ULocale
@@ -75,6 +77,12 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     val accounts by db.accounts().observeAll().collectAsState(initial = emptyList())
     var hasPermission by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) }
     var hasReadPermission by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) }
+    var hasBluNotificationAccess by remember {
+        mutableStateOf(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName))
+    }
+    val notificationSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        hasBluNotificationAccess = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    }
     var error by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     var importStatus by remember { mutableStateOf<String?>(null) }
@@ -107,6 +115,16 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
             Text(if (importing) "در حال بررسی پیامک‌های قبلی…" else "واردکردن پیامک‌های قبلی")
         }
         importStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (!hasBluNotificationAccess) {
+            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("برای دریافت اعلان‌های تراکنش بلوبانک، دسترسی اعلان را فعال کن. برنامه فقط اعلان‌های خود بلوبانک را پردازش می‌کند.")
+                    OutlinedButton(onClick = {
+                        notificationSettingsLauncher.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    }, modifier = Modifier.fillMaxWidth()) { Text("فعال‌کردن دسترسی اعلان بلوبانک") }
+                }
+            }
+        }
         if (!hasPermission || !hasReadPermission) {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
