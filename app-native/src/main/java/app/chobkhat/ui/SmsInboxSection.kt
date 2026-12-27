@@ -37,10 +37,14 @@ private fun smsDigits(value: String): String = value.mapNotNull { ch ->
     }
 }.joinToString("")
 
-private fun smsBankName(provider: String, sender: String, body: String): String = when (provider) {
-    "sepah" -> "بانک سپه"
-    "blu" -> "بلوبانک"
-    else -> Regex("""بانک\s*[\u0600-\u06FF]+""").find(body)?.value
+private fun smsBankName(provider: String, sender: String, body: String): String {
+    val known = mapOf(
+        "sepah" to "بانک سپه", "blu" to "بلوبانک", "mellat" to "بانک ملت",
+        "melli" to "بانک ملی", "tejarat" to "بانک تجارت", "saderat" to "بانک صادرات",
+        "parsian" to "بانک پارسیان", "pasargad" to "بانک پاسارگاد", "saman" to "بانک سامان",
+        "maskan" to "بانک مسکن", "keshavarzi" to "بانک کشاورزی", "refah" to "بانک رفاه"
+    )
+    return known[provider] ?: Regex("""بانک\s*[\u0600-\u06FF]+""").find(body)?.value
         ?: sender.takeIf { it.contains("بانک") } ?: "بانک"
 }
 
