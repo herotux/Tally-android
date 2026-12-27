@@ -119,7 +119,14 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = {
-                    scope.launch { db.vehicles().archiveVehicle(vehicle.id, System.currentTimeMillis()); selectedId = null; notice = "وسیله بایگانی شد." }
+                    scope.launch {
+                        val dao = db.vehicles()
+                        dao.getAllDocuments().filter { it.vehicleId == vehicle.id }.forEach { VehicleReminderScheduler.cancel(context, "document", it.id) }
+                        dao.getAllServices().filter { it.vehicleId == vehicle.id }.forEach { VehicleReminderScheduler.cancel(context, "service", it.id) }
+                        dao.archiveVehicle(vehicle.id, System.currentTimeMillis())
+                        selectedId = null
+                        notice = "وسیله بایگانی شد."
+                    }
                 }) { Icon(Icons.Outlined.Archive, "بایگانی") }
             }
             Spacer(Modifier.height(8.dp))
@@ -224,7 +231,7 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
                             items(documents, key = { it.id }) { item ->
                                 Surface(Modifier.fillMaxWidth().clickable {
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                                        setDataAndType(Uri.parse(item.uri), if (item.uri.substringBefore("?").endsWith(".pdf", true)) "application/pdf" else "image/*")
+                                        setDataAndType(Uri.parse(item.uri), context.contentResolver.getType(Uri.parse(item.uri)) ?: "application/octet-stream")
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }) }.onFailure { notice = "بازکردن فایل ممکن نشد." }
                                 }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -235,7 +242,7 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
                                             Text(item.title, fontWeight = FontWeight.SemiBold)
                                             Text("افزوده‌شده " + vehicleDate(item.createdAt) + (item.expiryAt?.let { " • انقضا: " + vehicleDate(it) } ?: " • بدون تاریخ انقضا"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        IconButton(onClick = { scope.launch { db.vehicles().deleteDocument(item.id) } }) { Icon(Icons.Outlined.Delete, "حذف مدرک") }
+                                        IconButton(onClick = { scope.launch { VehicleReminderScheduler.cancel(context, "document", item.id); db.vehicles().deleteDocument(item.id) } }) { Icon(Icons.Outlined.Delete, "حذف مدرک") }
                                     }
                                 }
                             }
