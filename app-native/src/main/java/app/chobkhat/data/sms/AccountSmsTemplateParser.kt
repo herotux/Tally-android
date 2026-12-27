@@ -51,7 +51,7 @@ object AccountSmsTemplateParser {
             val name = match.groupValues[1]
             val capture = when (name) {
                 "account" -> "[0-9۰-۹٠-٩]{6,24}"
-                else -> "[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،.\\s]*"
+                else -> "[0-9۰-۹٠-٩]+(?:[,٬،.\\s]+[0-9۰-۹٠-٩]+)*"
             }
             out.append("(?<").append(name).append(">").append(capture).append(")")
             cursor = match.range.last + 1
