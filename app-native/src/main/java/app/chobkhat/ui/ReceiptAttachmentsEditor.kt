@@ -35,7 +35,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.util.UUID
 
 @Composable
@@ -54,7 +53,7 @@ internal fun ReceiptAttachmentsEditor(
                 val directory = File(context.filesDir, "transaction-receipts").apply { mkdirs() }
                 val target = File(directory, "receipt-${UUID.randomUUID()}.jpg")
                 if (sourceFile != null) sourceFile.inputStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
-                else context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use(input::copyTo) }
+                else context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
                     ?: throw IllegalStateException("خواندن تصویر انتخاب‌شده ممکن نشد.")
                 target.absolutePath
             }
