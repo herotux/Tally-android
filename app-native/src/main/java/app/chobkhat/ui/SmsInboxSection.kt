@@ -2,39 +2,58 @@ package app.chobkhat.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.icu.text.SimpleDateFormat
+import android.icu.util.ULocale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
+import app.chobkhat.data.local.AccountEntity
+import app.chobkhat.data.local.AccountSmsSenderEntity
 import app.chobkhat.data.local.DatabaseProvider
+import app.chobkhat.data.local.SmsInboxEntity
 import app.chobkhat.data.local.TransactionEntity
 import app.chobkhat.data.sms.BankSmsAnalyzer
 import app.chobkhat.data.sms.SmsImportManager
-import java.text.DateFormat
 import java.util.Date
+import java.util.UUID
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+
+private fun smsDigits(value: String): String = value.mapNotNull { ch ->
+    when (ch) {
+        in '۰'..'۹' -> (ch.code - '۰'.code).toString()
+        in '٠'..'٩' -> (ch.code - '٠'.code).toString()
+        else -> if (ch.isDigit()) ch.toString() else null
+    }
+}.joinToString("")
+
+private fun smsBankName(provider: String, sender: String, body: String): String = when (provider) {
+    "sepah" -> "بانک سپه"
+    "blu" -> "بلوبانک"
+    else -> Regex("""بانک\s*[\u0600-\u06FF]+""").find(body)?.value
+        ?: sender.takeIf { it.contains("بانک") } ?: "بانک"
+}
+
+private data class SmsBankIdentifiers(val card: String, val account: String, val iban: String)
+private fun extractSmsBankIdentifiers(body: String): SmsBankIdentifiers {
+    val normalized = smsDigits(body)
+    val card = Regex("""(?<!\d)(\d{16})(?!\d)""").find(normalized)?.groupValues?.get(1).orEmpty()
+    val account = Regex("""(?:حساب|سپرده)\s*[:：]?\s*([0-9۰-۹]{8,20})""").find(body)
+        ?.groupValues?.get(1)?.let(::smsDigits).orEmpty()
+    val iban = Regex("""(?i)IR\s*([0-9۰-۹]{24})""").find(body)?.groupValues?.get(1)
+        ?.let { "IR" + smsDigits(it) }.orEmpty()
+    return SmsBankIdentifiers(card, account, iban)
+}
 
 @Composable
 fun SmsInboxSection(modifier: Modifier = Modifier) {
@@ -48,64 +67,68 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     var error by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     var importStatus by remember { mutableStateOf<String?>(null) }
+    var createAccountFor by remember { mutableStateOf<SmsInboxEntity?>(null) }
+    var newAccountName by remember { mutableStateOf("") }
+    val selectedAccountIds = remember { mutableStateMapOf<String, String>() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         hasPermission = grants[Manifest.permission.RECEIVE_SMS] == true || context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
         hasReadPermission = grants[Manifest.permission.READ_SMS] == true || context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
     }
+    val jalaliDate = remember { SimpleDateFormat("d MMM yyyy · HH:mm", ULocale("fa_IR@calendar=persian")) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("پیامک‌های بانکی", style = MaterialTheme.typography.titleLarge)
-            if (messages.isNotEmpty()) Text(messages.size.toString(), color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text("پیامک‌های بانکی", style = MaterialTheme.typography.titleLarge)
+                Text("${messages.size} پیامک در انتظار بررسی", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (messages.isNotEmpty()) Badge { Text(messages.size.toString()) }
         }
-        Button(
-            onClick = {
-                scope.launch {
-                    importing = true
-                    importStatus = null
-                    runCatching { SmsImportManager.importRecent(context, db) }
-                        .onSuccess { importStatus = "تعداد $it پیامک اخیر بررسی شد؛ پیامک‌های تکراری دوباره ثبت نمی‌شوند." }
-                        .onFailure { importStatus = it.localizedMessage ?: "ورود پیامک‌ها انجام نشد." }
-                    importing = false
-                }
-            },
-            enabled = hasReadPermission && !importing,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(if (importing) "در حال بررسی پیامک‌های قبلی…" else "واردکردن پیامک‌های قبلی") }
+        Button(onClick = {
+            scope.launch {
+                importing = true; importStatus = null
+                runCatching { SmsImportManager.importRecent(context, db) }
+                    .onSuccess { importStatus = "تعداد $it پیامک اخیر بررسی شد؛ موارد تکراری دوباره ثبت نمی‌شوند." }
+                    .onFailure { importStatus = it.localizedMessage ?: "ورود پیامک‌ها انجام نشد." }
+                importing = false
+            }
+        }, enabled = hasReadPermission && !importing, modifier = Modifier.fillMaxWidth()) {
+            Text(if (importing) "در حال بررسی پیامک‌های قبلی…" else "واردکردن پیامک‌های قبلی")
+        }
         importStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (!hasPermission || !hasReadPermission) {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("برای دریافت پیامک‌های بانکی و انتخاب فرستنده از پیامک‌های قبلی، اجازه دریافت و خواندن پیامک لازم است.",
-                        style = MaterialTheme.typography.bodyMedium)
+                    Text("برای دریافت و بررسی پیامک‌های بانکی، اجازه دریافت و خواندن پیامک لازم است.")
                     Button(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)) }) {
                         Text("فعال‌کردن دسترسی پیامک")
                     }
                 }
             }
-        } else if (messages.isEmpty()) {
+        }
+        if (messages.isEmpty()) {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Text("پیامک بانکی بررسی‌نشده‌ای وجود ندارد.", Modifier.padding(14.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("پیامک بانکی بررسی‌نشده‌ای وجود ندارد.", Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             messages.forEach { message ->
-                val account = accounts.firstOrNull { it.id == message.accountId }
-                val bankId = runCatching { JSONObject(account?.payloadJson ?: "{}").optString("bankId") }.getOrNull()
+                val linkedAccount = accounts.firstOrNull { it.id == message.accountId }
+                val bankId = runCatching { JSONObject(linkedAccount?.payloadJson ?: "{}").optString("bankId") }.getOrNull()
                 val parsed = BankSmsAnalyzer.analyze(message.sender, message.body, bankId)
+                val bankName = parsed?.let { smsBankName(it.provider, message.sender, message.body) } ?: smsBankName("generic", message.sender, message.body)
+                val selectedId = message.accountId ?: selectedAccountIds[message.id].orEmpty()
+                val account = accounts.firstOrNull { it.id == selectedId }
+                val identifiers = remember(message.id) { extractSmsBankIdentifiers(message.body) }
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(account?.name ?: message.sender.ifBlank { "فرستنده نامشخص" },
-                                style = MaterialTheme.typography.titleSmall)
-                            Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(message.receivedAt)),
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (message.accountId == null) {
-                            Text("حساب نامشخص؛ این پیامک به هیچ حسابی متصل نشده و تا زمان تعیین حساب قابل ثبت نیست.",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            Column(Modifier.weight(1f)) {
+                                Text(bankName, style = MaterialTheme.typography.titleSmall)
+                                Text(message.sender, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(jalaliDate.format(Date(message.receivedAt)), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (parsed != null) {
                             val isIncome = parsed.kind == "income"
@@ -114,63 +137,126 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                 color = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                             Text("مبلغ: ${parsed.amountMinor} ریال", style = MaterialTheme.typography.bodyMedium)
                             parsed.balanceAfterMinor?.let { Text("مانده پس از تراکنش: $it ریال", style = MaterialTheme.typography.bodySmall) }
-                            Text("تحلیلگر: " + when (parsed.provider) {
-                                "sepah" -> "بانک سپه"
-                                "blu" -> "بلوبانک"
-                                else -> "عمومی"
-                            } + " · اطمینان: " + when (parsed.confidence) {
-                                "high" -> "زیاد"
-                                "medium" -> "متوسط"
-                                else -> "پایین"
-                            }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (account != null) {
-                                Button(onClick = {
-                                    scope.launch {
-                                        error = null
-                                        runCatching {
-                                            db.withTransaction {
-                                                val fresh = db.accounts().get(account.id)
-                                                    ?: throw IllegalStateException("حساب انتخاب‌شده دیگر وجود ندارد.")
-                                                val transactionId = "bank-sms-${message.id}"
-                                                if (db.transactions().get(transactionId) == null) {
-                                                    val signedAmount = if (isIncome) parsed.amountMinor else -parsed.amountMinor
-                                                    val payload = JSONObject()
-                                                        .put("category", "بانکی")
-                                                        .put("description", message.body)
-                                                        .put("bankProvider", parsed.provider)
-                                                        .put("bankSmsId", message.id)
-                                                        .put("bankBalanceAfterMinor", parsed.balanceAfterMinor ?: JSONObject.NULL)
-                                                        .put("bankConfidence", parsed.confidence)
-                                                        .toString()
-                                                    db.transactions().upsert(TransactionEntity(
-                                                        id = transactionId,
-                                                        accountId = fresh.id,
-                                                        title = parsed.title,
-                                                        amountMinor = signedAmount,
-                                                        occurredAtEpochMillis = message.receivedAt,
-                                                        kind = parsed.kind,
-                                                        payloadJson = payload
-                                                    ))
-                                                    db.accounts().adjustBalance(fresh.id, signedAmount)
-                                                }
-                                                db.smsInbox().markReviewed(message.id)
-                                            }
-                                        }.onFailure { error = it.localizedMessage ?: "ثبت تراکنش انجام نشد." }
-                                    }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("تأیید و ثبت تراکنش") }
-                            }
+                            Text("تحلیلگر: " + when (parsed.provider) { "sepah" -> "بانک سپه"; "blu" -> "بلوبانک"; else -> "عمومی" } +
+                                " · اطمینان: " + when (parsed.confidence) { "high" -> "زیاد"; "medium" -> "متوسط"; else -> "پایین" },
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
-                            Text("قالب این پیامک هنوز به‌طور مطمئن قابل تشخیص نیست؛ تراکنشی ثبت نمی‌شود.",
+                            Text("اطلاعات تراکنش از این قالب پیامک با اطمینان کافی استخراج نشد؛ می‌توانی پیامک را نادیده بگیری.",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        if (account == null) {
+                            Text("حساب متناظر پیدا نشد. حساب را دستی انتخاب کن یا حساب بانکی جدید بساز.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            var expanded by remember(message.id) { mutableStateOf(false) }
+                            Box {
+                                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("انتخاب حساب موجود")
+                                }
+                                DropdownMenu(expanded, { expanded = false }) {
+                                    accounts.filter { !it.archived }.forEach { item ->
+                                        DropdownMenuItem(text = { Text(item.name) }, onClick = {
+                                            selectedAccountIds[message.id] = item.id
+                                            scope.launch { db.smsInbox().assignAccount(message.id, item.id) }
+                                            expanded = false
+                                        })
+                                    }
+                                }
+                            }
+                            OutlinedButton(onClick = {
+                                createAccountFor = message
+                                newAccountName = bankName
+                            }, modifier = Modifier.fillMaxWidth()) { Text("ایجاد حساب بانکی جدید") }
+                        } else if (parsed != null) {
+                            Text("حساب مقصد: ${account.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Button(onClick = {
+                                scope.launch {
+                                    error = null
+                                    runCatching {
+                                        db.withTransaction {
+                                            val fresh = db.accounts().get(account.id) ?: error("حساب انتخاب‌شده دیگر وجود ندارد.")
+                                            val transactionId = "bank-sms-${message.id}"
+                                            if (db.transactions().get(transactionId) == null) {
+                                                val signedAmount = if (parsed.kind == "income") parsed.amountMinor else -parsed.amountMinor
+                                                val payload = JSONObject()
+                                                    .put("category", "بانکی")
+                                                    .put("description", bankName)
+                                                    .put("bankName", bankName)
+                                                    .put("bankProvider", parsed.provider)
+                                                    .put("bankSmsId", message.id)
+                                                    .put("bankBalanceAfterMinor", parsed.balanceAfterMinor ?: JSONObject.NULL)
+                                                    .put("bankConfidence", parsed.confidence)
+                                                    .put("originalSmsBody", message.body)
+                                                    .toString()
+                                                db.transactions().upsert(TransactionEntity(
+                                                    id = transactionId, accountId = fresh.id, title = parsed.title,
+                                                    amountMinor = signedAmount, occurredAtEpochMillis = message.receivedAt,
+                                                    kind = parsed.kind, payloadJson = payload
+                                                ))
+                                                db.accounts().adjustBalance(fresh.id, signedAmount)
+                                            }
+                                            db.smsInbox().markReviewed(message.id)
+                                        }
+                                    }.onFailure { error = it.localizedMessage ?: "ثبت تراکنش انجام نشد." }
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("تأیید و ثبت تراکنش") }
+                        }
                         Text(message.body, style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = {
-                            scope.launch { db.smsInbox().markReviewed(message.id) }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("نادیده‌گرفتن پیامک") }
+                        OutlinedButton(onClick = { scope.launch { db.smsInbox().markReviewed(message.id) } },
+                            modifier = Modifier.fillMaxWidth()) { Text("نادیده‌گرفتن پیامک") }
                     }
                 }
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+
+    createAccountFor?.let { message ->
+        val parsed = BankSmsAnalyzer.analyze(message.sender, message.body)
+        val bankName = parsed?.let { smsBankName(it.provider, message.sender, message.body) }
+            ?: smsBankName("generic", message.sender, message.body)
+        val identifiers = extractSmsBankIdentifiers(message.body)
+        AlertDialog(
+            onDismissRequest = { createAccountFor = null },
+            title = { Text("ایجاد حساب بانکی") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("حسابی با اطلاعات قابل استخراج از پیامک ساخته می‌شود. موجودی اولیه صفر است و می‌توانی بعداً اطلاعات حساب را کامل کنی.")
+                    OutlinedTextField(newAccountName, { newAccountName = it }, label = { Text("نام حساب") }, singleLine = true)
+                    if (identifiers.card.isNotBlank()) Text("شماره کارت شناسایی‌شده: •••• ${identifiers.card.takeLast(4)}")
+                    if (identifiers.account.isNotBlank()) Text("شماره حساب شناسایی‌شده: ${identifiers.account}")
+                    if (identifiers.iban.isNotBlank()) Text("شماره شبا شناسایی‌شده: ${identifiers.iban}")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (newAccountName.isBlank()) return@TextButton
+                    val provider = parsed?.provider ?: "generic"
+                    val payload = JSONObject().put("accountType", "bank")
+                        .put("bankId", if (provider == "generic") "" else provider)
+                        .put("bankName", bankName)
+                        .put("bankCardNumber", identifiers.card)
+                        .put("bankCardLast4", identifiers.card.takeLast(4))
+                        .put("bankAccountNumber", identifiers.account)
+                        .put("bankAccountLast4", identifiers.account.takeLast(4))
+                        .put("bankIban", identifiers.iban)
+                        .put("bankIbanLast4", smsDigits(identifiers.iban).takeLast(4))
+                    val newAccount = AccountEntity(
+                        id = UUID.randomUUID().toString(), name = newAccountName.trim(), balanceMinor = 0L,
+                        currencyCode = "IRR", archived = false, payloadJson = payload.toString()
+                    )
+                    scope.launch {
+                        runCatching {
+                            db.withTransaction {
+                                db.accounts().upsert(newAccount)
+                                db.smsInbox().assignAccount(message.id, newAccount.id)
+                                if (message.sender.isNotBlank()) db.accountSmsSenders().add(AccountSmsSenderEntity(newAccount.id, message.sender))
+                            }
+                        }.onFailure { error = it.localizedMessage ?: "ساخت حساب انجام نشد." }
+                        createAccountFor = null
+                    }
+                }) { Text("ساخت حساب و اتصال پیامک") }
+            },
+            dismissButton = { TextButton(onClick = { createAccountFor = null }) { Text("انصراف") } }
+        )
     }
 }
