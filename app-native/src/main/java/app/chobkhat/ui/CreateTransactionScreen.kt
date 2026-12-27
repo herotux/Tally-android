@@ -157,7 +157,8 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                                                     .put("hashtags", parseTransactionHashtags(hashtagsText)).put("description", description.trim())
                                                     .put("receiptImagePaths", org.json.JSONArray().apply { receiptPaths.forEach(::put) }).toString()))
                                             db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), destination!!.id, title, amount, dateMillis, "transfer",
-                                                JSONObject().put("transferGroupId", transferGroupId).put("category", "جابجایی").toString()))
+                                                JSONObject().put("transferGroupId", transferGroupId).put("category", "جابجایی")
+                                                    .put("receiptImagePaths", org.json.JSONArray().apply { receiptPaths.forEach(::put) }).toString()))
                                             db.accounts().adjustBalance(source.id, -amount)
                                             db.accounts().adjustBalance(destination.id, amount)
                                         } else {
