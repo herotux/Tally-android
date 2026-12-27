@@ -1,6 +1,8 @@
 package app.chobkhat.ui
 
 import android.Manifest
+import android.icu.text.SimpleDateFormat
+import android.icu.util.ULocale
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.content.pm.PackageManager
@@ -37,6 +39,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +58,9 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var accountId by remember { mutableStateOf("") }
     var imagePaths by remember { mutableStateOf(emptyList<String>()) }
     var audioPath by remember { mutableStateOf("") }
+    var dateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showDateDialog by remember { mutableStateOf(false) }
+    val dateLabel = remember(dateMillis) { SimpleDateFormat("EEEE d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(dateMillis)) }
     var error by remember { mutableStateOf("") }
     var recording by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
@@ -65,14 +71,14 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     fun resetEditor() {
         editingId = null; kind = "expense"; title = ""; amountText = ""; category = "سایر"
         description = ""; accountId = accounts.firstOrNull()?.id.orEmpty()
-        imagePaths = emptyList(); audioPath = ""; error = ""
+        imagePaths = emptyList(); audioPath = ""; dateMillis = System.currentTimeMillis(); error = ""
     }
     fun openDraft(item: TransactionDraftEntity) {
         editingId = item.id; kind = item.kind; title = item.title
         amountText = item.amountMinor?.toString().orEmpty(); category = item.category
         description = item.description; accountId = item.accountId.ifBlank { accounts.firstOrNull()?.id.orEmpty() }
         imagePaths = runCatching { val a = JSONArray(item.imageUrisJson); (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) } }.getOrDefault(emptyList())
-        audioPath = item.audioPath; error = ""
+        audioPath = item.audioPath; dateMillis = item.occurredAtEpochMillis; error = ""
     }
     fun startRecording() {
         runCatching {
@@ -123,10 +129,19 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     FilterChip(selected = kind == "income", onClick = { kind = "income" }, label = { Text("درآمد") })
                 }
                 OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان یا یادآوری") }, singleLine = true)
-                OutlinedTextField(amountText, { amountText = it.filter(Char::isDigit) }, modifier = Modifier.fillMaxWidth(),
+                OutlinedTextField(amountText, { amountText = it.map { ch ->
+                    when (ch) {
+                        in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
+                        in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+                        else -> ch
+                    }
+                }.filter(Char::isDigit).joinToString("") }, modifier = Modifier.fillMaxWidth(),
                     label = { Text("مبلغ (اختیاری تا زمان ثبت نهایی)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(), label = { Text("دسته‌بندی") }, singleLine = true)
                 OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, minLines = 2)
+                Surface(Modifier.fillMaxWidth().clickable { showDateDialog = true }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Text("تاریخ تراکنش: $dateLabel  ·  تغییر تاریخ", Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+                }
                 if (accounts.isNotEmpty()) {
                     var expanded by remember { mutableStateOf(false) }
                     Box {
@@ -179,7 +194,8 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                             id = id, createdAt = old?.createdAt ?: now, updatedAt = now, kind = kind,
                             title = title.trim(), amountMinor = amount, category = category.trim(),
                             description = description.trim(), accountId = accountId,
-                            imageUrisJson = JSONArray().apply { imagePaths.forEach(::put) }.toString(), audioPath = audioPath
+                            imageUrisJson = JSONArray().apply { imagePaths.forEach(::put) }.toString(), audioPath = audioPath,
+                            occurredAtEpochMillis = dateMillis
                         )
                         scope.launch {
                             runCatching { db.transactionDrafts().upsert(draft) }
@@ -248,6 +264,8 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
         }
     }
+    if (showDateDialog) HomePeriodDialog(HomePeriod.DAY, dateMillis, dateMillis, dateMillis,
+        onDismiss = { showDateDialog = false }, onApply = { _, _, start, _ -> dateMillis = start; showDateDialog = false })
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false }, title = { Text("حذف پیش‌نویس؟") },
         text = { Text("فایل‌های پیوست این پیش‌نویس هم از حافظه برنامه حذف خواهند شد.") },
