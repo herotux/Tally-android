@@ -95,10 +95,28 @@ object BankSmsAnalyzer {
         return null
     }
 
-    /** Blu notifications are handled separately; accept only explicit direction + amount. */
+    /**
+     * Blu's official notification wording from the legacy Tally implementation.
+     * Examples: "1,300,000 ریال از حساب شما پرید" (expense) and
+     * "… ریال به حساب شما نشست" (income). Do not generalize these phrases to other banks.
+     */
     private fun parseBlu(text: String): BankSmsAnalysis? {
-        if ((text.contains("رمز") || text.contains("کد تایید") || text.contains("کد تأیید")) &&
-            !text.contains("مانده")) return null
+        if (text.contains("رمز") || text.contains("کد تایید") || text.contains("کد تأیید") ||
+            text.contains("کد امنیتی") || text.contains("otp")) return null
+
+        val bluAmount = Regex("""([0-9][0-9,٬.]*)\\s*(ریال|تومان)?[^\\n]{0,50}(از\\s*حساب(?:\\s*شما)?\\s*پرید|به\\s*حساب(?:\\s*شما)?\\s*نشست)""")
+        val match = bluAmount.find(text)
+        if (match != null) {
+            var amount = number(match.groupValues[1]) ?: return null
+            val unit = match.groupValues[2]
+            if (unit == "تومان") amount *= 10L
+            val direction = match.groupValues[3]
+            val kind = if (direction.contains("پرید")) "expense" else "income"
+            return result("blu", kind, amount, text,
+                if (kind == "income") "واریز بلوبانک" else "برداشت بلوبانک", "high")
+        }
+
+        // Compatibility with explicit wording used by some Blu notification versions.
         return parseDirectional("blu", text)
     }
 
