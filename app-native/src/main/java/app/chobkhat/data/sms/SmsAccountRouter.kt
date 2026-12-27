@@ -70,6 +70,15 @@ internal object SmsAccountRouter {
         provider: String,
         linkedIds: Set<String>
     ): String? {
+        // A per-account template may extract an account number that can distinguish
+        // two accounts sharing the same bank sender.
+        val templateMatches = accounts.filter { account ->
+            val extracted = AccountSmsTemplateParser.analyze(account, body)?.accountNumber
+            !extracted.isNullOrBlank() && accountIdentifiers(account.payloadJson).any { it == digits(extracted) }
+        }
+        if (templateMatches.size == 1) return templateMatches.single().id
+        if (templateMatches.size > 1) return null
+
         val identifierMatches = accounts.filter { account ->
             accountIdentifiers(account.payloadJson).any { identifier -> containsFullNumber(body, identifier) }
         }
