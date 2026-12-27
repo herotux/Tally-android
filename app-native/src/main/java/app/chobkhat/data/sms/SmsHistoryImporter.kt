@@ -76,10 +76,12 @@ object SmsHistoryImporter {
                         continue
                     }
                     matches.distinctBy { it.accountId }.forEach { link ->
-                        val canonicalId = SmsSenderNormalizer.messageId(sender, receivedAt, link.accountId)
+                        val canonicalId = SmsSenderNormalizer.messageId(sender, receivedAt, link.accountId, body)
+                        val previousId = SmsSenderNormalizer.previousMessageId(sender, receivedAt, link.accountId)
                         val legacyId = SmsSenderNormalizer.legacyMessageId(sender, receivedAt, link.accountId)
                         if (db.smsInbox().get(canonicalId) != null ||
-                            (legacyId != canonicalId && db.smsInbox().get(legacyId) != null)) {
+                            db.smsInbox().get(previousId) != null ||
+                            (legacyId != previousId && db.smsInbox().get(legacyId) != null)) {
                             duplicates++
                         } else {
                             val inserted = db.smsInbox().insert(
