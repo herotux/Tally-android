@@ -34,7 +34,7 @@ fun BankStatementImportScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
     val scope = rememberCoroutineScope()
     var selectedAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var accountMenu by remember { mutableStateOf(false) }
-    var sourceUnit by remember { mutableStateOf(StatementUnit.RIAL) }
+    var sourceUnit by remember { mutableStateOf<StatementUnit?>(null) }
     var parsed by remember { mutableStateOf<StatementParseResult?>(null) }
     var fileName by remember { mutableStateOf("") }
     var textInput by remember { mutableStateOf("") }
@@ -114,7 +114,7 @@ fun BankStatementImportScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
             FilterChip(selected = sourceUnit == StatementUnit.RIAL, onClick = { sourceUnit = StatementUnit.RIAL }, label = { Text("ریال") })
             FilterChip(selected = sourceUnit == StatementUnit.TOMAN, onClick = { sourceUnit = StatementUnit.TOMAN }, label = { Text("تومان") })
         }
-        Text("واحد را مطابق خروجی بانک انتخاب کن؛ موجودی حساب با واردسازی تغییر نمی‌کند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (sourceUnit == null) "واحد مبلغ را قبل از ثبت انتخاب کن." else "واحد مطابق خروجی بانک انتخاب شده؛ موجودی حساب تغییر نمی‌کند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         parsed?.let { result ->
             Spacer(Modifier.height(12.dp))
             Text("${result.bank} · ${result.rows.size} تراکنش", fontWeight = FontWeight.Bold)
@@ -139,7 +139,7 @@ fun BankStatementImportScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
                 scope.launch {
                     busy = true; message = null
                     try {
-                        val entities = withContext(Dispatchers.Default) { result.rows.map { BankStatementImporters.toEntity(account.id, account.currencyCode, sourceUnit, it) } }
+                        val entities = withContext(Dispatchers.Default) { result.rows.map { BankStatementImporters.toEntity(account.id, account.currencyCode, requireNotNull(sourceUnit), it) } }
                         val inserted = db.withTransaction {
                             val fresh = entities.filter { db.transactions().get(it.id) == null }
                             db.transactions().insertAll(fresh)
@@ -150,7 +150,7 @@ fun BankStatementImportScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
                     } catch (e: Exception) { message = e.message ?: "ثبت تراکنش‌ها ناموفق بود." }
                     finally { busy = false }
                 }
-            }, modifier = Modifier.fillMaxWidth(), enabled = selectedAccount != null && result.rows.isNotEmpty() && !busy) {
+            }, modifier = Modifier.fillMaxWidth(), enabled = selectedAccount != null && sourceUnit != null && result.rows.isNotEmpty() && !busy) {
                 Text(if (busy) "در حال ثبت…" else "ثبت ${result.rows.size} تراکنش")
             }
         }
