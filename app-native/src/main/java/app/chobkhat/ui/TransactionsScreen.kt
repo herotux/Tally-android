@@ -123,6 +123,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Un
     val scope = rememberCoroutineScope()
     val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
     val pendingSms by db.smsInbox().observeUnreviewed().collectAsState(initial = emptyList())
+    val pendingDrafts by db.transactionDrafts().observeAll().collectAsState(initial = emptyList())
     val accounts by db.accounts().observeAll().collectAsState(initial = emptyList())
     val counterparties by db.counterparties().observeAll().collectAsState(initial = emptyList())
 
@@ -218,7 +219,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Un
                 Text("${visible.size} مورد از ${transactions.size} تراکنش",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onDraftsClick) { Text("پیش‌نویس‌ها") }
+            TextButton(onClick = onDraftsClick) { Text(if (pendingDrafts.isEmpty()) "پیش‌نویس‌ها" else "پیش‌نویس‌ها (${pendingDrafts.size})") }
             androidx.compose.material3.BadgedBox(badge = {
                 if (pendingSms.isNotEmpty()) androidx.compose.material3.Badge { Text(if (pendingSms.size > 99) "۹۹+" else pendingSms.size.toString()) }
             }) {
