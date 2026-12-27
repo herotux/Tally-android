@@ -259,7 +259,7 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
             val now = System.currentTimeMillis()
             val signed = if (entryKind == "expense") -abs(amount) else abs(amount)
             val payload = JSONObject().put("source", "vehicle_manager").put("vehicleId", vehicle.id)
-                .put("vehicleEntryId", entryId).put("vehicleCategory", category).toString()
+                .put("vehicleEntryId", entryId).put("vehicleCategory", category).put("category", category).toString()
             runCatching {
                 ledger.withTransaction {
                     if (ledger.transactions().get(transactionId) == null) {
