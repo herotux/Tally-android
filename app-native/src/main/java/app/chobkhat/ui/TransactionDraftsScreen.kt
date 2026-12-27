@@ -243,7 +243,7 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                             .put("receiptImagePaths", JSONArray().apply { imagePaths.forEach(::put) })
                                             .put("draftAudioPath", audioPath).put("sourceDraftId", id)
                                         if (kind == "transfer") {
-                                            val destination = destinationAccount ?: error("حساب مقصد انتخاب نشده است.")
+                                            val destination = destinationAccount ?: throw IllegalStateException("حساب مقصد انتخاب نشده است.")
                                             val outPayload = JSONObject(basePayload.toString())
                                                 .put("transferId", transferId).put("transferDirection", "out")
                                                 .put("counterpartyAccountId", destination.id).toString()
