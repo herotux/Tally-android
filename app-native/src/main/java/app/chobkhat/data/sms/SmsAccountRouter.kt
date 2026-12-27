@@ -6,11 +6,7 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.UUID
 
-/**
- * Routes a bank message to the account whose full account number is present in the SMS.
- * Sender links remain an allow-list; they are not sufficient to choose between accounts
- * that share the same bank sender.
- */
+/** Stores transaction-like bank messages and routes them only when evidence identifies one account. */
 internal object SmsAccountRouter {
     private fun digits(value: String): String = value.mapNotNull { ch ->
         when (ch) {
@@ -35,14 +31,7 @@ internal object SmsAccountRouter {
         }
     }
 
-    /**
-     * Pure resolver used by tests. A sender-only fallback is allowed only when exactly
-     * one linked account exists and that account has no usable account number.
-     */
-    internal fun resolveAccountId(
-        accounts: List<Pair<String, String>>,
-        messageBody: String
-    ): String? {
+    internal fun resolveAccountId(accounts: List<Pair<String, String>>, messageBody: String): String? {
         if (accounts.isEmpty()) return null
         val bodyDigits = digits(messageBody)
         val matches = accounts.filter { (_, rawNumber) ->
@@ -51,10 +40,43 @@ internal object SmsAccountRouter {
         }
         return when {
             matches.size == 1 -> matches.single().first
-            matches.size > 1 -> null
-            accounts.size == 1 && digits(accounts.single().second).length < 8 -> accounts.single().first
             else -> null
         }
+    }
+
+    private fun accountIdentifiers(payloadJson: String): List<String> = runCatching {
+        val meta = JSONObject(payloadJson)
+        listOf("bankAccountNumber", "bankCardNumber", "bankIban", "bankSheba", "iban")
+            .map { digits(meta.optString(it)) }
+            .filter { it.length >= 8 }
+            .distinct()
+    }.getOrDefault(emptyList())
+
+    private fun routeAccount(
+        accounts: List<app.chobkhat.data.local.AccountEntity>,
+        body: String,
+        provider: String,
+        linkedIds: Set<String>
+    ): String? {
+        val bodyDigits = digits(body)
+        val identifierMatches = accounts.filter { account ->
+            accountIdentifiers(account.payloadJson).any { identifier -> bodyDigits.contains(identifier) }
+        }
+        if (identifierMatches.size == 1) return identifierMatches.single().id
+        if (identifierMatches.size > 1) return null
+
+        if (provider != "generic") {
+            val bankMatches = accounts.filter { account ->
+                runCatching { JSONObject(account.payloadJson).optString("bankId").equals(provider, true) }.getOrDefault(false)
+            }
+            if (bankMatches.size == 1) return bankMatches.single().id
+            if (bankMatches.size > 1) return null
+        }
+
+        // Preserve the old sender-link fallback only when it identifies one account and
+        // that account has no stored bank identifiers. Never guess between numbered accounts.
+        val linked = accounts.filter { it.id in linkedIds }
+        return linked.singleOrNull()?.takeIf { accountIdentifiers(it.payloadJson).isEmpty() }?.id
     }
 
     suspend fun store(
@@ -65,36 +87,30 @@ internal object SmsAccountRouter {
         source: String
     ) {
         if (sender.isBlank() || body.isBlank()) return
-        val normalizedSender = normalizeSender(sender)
         val links = db.accountSmsSenders().findEnabledSenders().filter {
-            normalizeSender(it.sender) == normalizedSender
-        }.distinctBy { it.accountId }
-        if (links.isEmpty()) return
-
-        val accounts = links.mapNotNull { link ->
-            db.accounts().get(link.accountId)?.let { account ->
-                val accountNumber = runCatching {
-                    JSONObject(account.payloadJson).optString("bankAccountNumber")
-                }.getOrDefault("")
-                account.id to accountNumber
-            }
+            normalizeSender(it.sender) == normalizeSender(sender)
         }
-        val accountId = resolveAccountId(accounts, body)
+        val analysis = BankSmsAnalyzer.analyze(sender, body)
+        // Keep unknown formats from explicitly linked bank senders for manual review;
+        // otherwise avoid filling the inbox with ordinary personal messages.
+        if (links.isEmpty() && analysis == null) return
 
-        // Stable fingerprint: duplicate delivery through aliases/listeners must not create
-        // another inbox item. Include account routing so an unmatched item never shadows
-        // a correctly matched one.
+        val accounts = db.accounts().getAllNow()
+        val accountId = routeAccount(accounts, body, analysis?.provider ?: "generic", links.map { it.accountId }.toSet())
+
         val normalizedBody = body.map { ch ->
             when (ch) {
                 in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
                 in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+                'ي' -> 'ی'
+                'ك' -> 'ک'
                 else -> ch
             }
         }.joinToString("").lowercase().filter(Char::isLetterOrDigit)
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(normalizedBody.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        val stableKey = "bank-sms:$receivedAt:$digest:${accountId ?: "unassigned"}"
+        val stableKey = "bank-sms:$receivedAt:$digest"
         db.smsInbox().insert(
             SmsInboxEntity(
                 id = UUID.nameUUIDFromBytes(stableKey.toByteArray(Charsets.UTF_8)).toString(),
