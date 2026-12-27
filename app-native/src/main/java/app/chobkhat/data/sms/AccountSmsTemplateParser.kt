@@ -23,8 +23,11 @@ object AccountSmsTemplateParser {
 
     fun match(template: String, kind: String, unit: String, body: String): BankSmsAnalysis? {
         if (template.isBlank() || placeholder.findAll(template).count { it.groupValues[1] == "amount" } != 1) return null
-        val regex = runCatching { compile(template) }.getOrNull() ?: return null
-        val found = regex.find(normalizeDigits(body)) ?: return null
+        val normalizedBody = normalizeText(body)
+        val otpMarkers = listOf("رمز پویا", "کد تایید", "کد تأیید", "رمز یکبار مصرف", "otp")
+        if (otpMarkers.any { normalizedBody.contains(normalizeText(it)) }) return null
+        val regex = runCatching { compile(normalizeText(template)) }.getOrNull() ?: return null
+        val found = regex.find(normalizedBody) ?: return null
         val amountRaw = found.groups["amount"]?.value ?: return null
         val amount = digits(amountRaw).toLongOrNull()?.takeIf { it > 0L } ?: return null
         val multiplier = if (unit == "IRT") 10L else 1L
@@ -50,8 +53,8 @@ object AccountSmsTemplateParser {
             appendLiteral(out, template.substring(cursor, match.range.first))
             val name = match.groupValues[1]
             val capture = when (name) {
-                "account" -> "[0-9۰-۹٠-٩]{6,24}"
-                else -> "[0-9۰-۹٠-٩]+(?:[,٬،.\\s]+[0-9۰-۹٠-٩]+)*"
+                "account" -> "[0-9]{6,24}"
+                else -> "[0-9]+(?:[,٬،.\\s]+[0-9]+)*"
             }
             out.append("(?<").append(name).append(">").append(capture).append(")")
             cursor = match.range.last + 1
@@ -67,13 +70,17 @@ object AccountSmsTemplateParser {
         }
     }
 
-    private fun normalizeDigits(value: String): String = value.map { ch ->
+    private fun normalizeText(value: String): String = value.mapNotNull { ch ->
         when (ch) {
             in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
             in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+            'ي', 'ى' -> 'ی'
+            'ك' -> 'ک'
+            '\\u200c' -> null
+            '\\u200e', '\\u200f', '\\u202a', '\\u202b', '\\u202c', '\\u2066', '\\u2067', '\\u2068', '\\u2069' -> ' '
             else -> ch
         }
-    }.joinToString("")
+    }.joinToString("").lowercase()
 
-    private fun digits(value: String): String = normalizeDigits(value).filter(Char::isDigit)
+    private fun digits(value: String): String = normalizeText(value).filter(Char::isDigit)
 }
