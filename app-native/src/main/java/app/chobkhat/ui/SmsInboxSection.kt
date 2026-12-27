@@ -144,6 +144,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
             messages.forEach { message ->
                 val linkedAccount = accounts.firstOrNull { it.id == message.accountId }
                 val identifiers = remember(message.id) { extractSmsBankIdentifiers(message.body) }
+                var receiptPaths by remember(message.id) { mutableStateOf(emptyList<String>()) }
                 val selectedId = message.accountId ?: selectedAccountIds[message.id].orEmpty()
                 val account = accounts.firstOrNull { it.id == selectedId } ?: linkedAccount
                 val storedBankId = runCatching { JSONObject(account?.payloadJson ?: "{}").optString("bankId") }.getOrNull().orEmpty()
@@ -215,7 +216,9 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
-                            if (parsed != null) Button(onClick = {
+                            if (parsed != null) {
+                                ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
+                                Button(onClick = {
                                 scope.launch {
                                     error = null
                                     runCatching {
@@ -233,6 +236,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                                     .put("bankBalanceAfterMinor", parsed.balanceAfterMinor ?: JSONObject.NULL)
                                                     .put("bankConfidence", parsed.confidence)
                                                     .put("originalSmsBody", message.body)
+                                                    .put("receiptImagePaths", org.json.JSONArray().apply { receiptPaths.forEach(::put) })
                                                     .toString()
                                                 db.transactions().upsert(TransactionEntity(
                                                     id = transactionId, accountId = fresh.id, title = parsed.title,
@@ -245,7 +249,8 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                         }
                                     }.onFailure { error = it.localizedMessage ?: "ثبت تراکنش انجام نشد." }
                                 }
-                            }, modifier = Modifier.fillMaxWidth()) { Text("تأیید و ثبت تراکنش") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("تأیید و ثبت تراکنش") }
+                            }
                         }
                         Text(message.body, style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = { scope.launch { db.smsInbox().markReviewed(message.id) } },
