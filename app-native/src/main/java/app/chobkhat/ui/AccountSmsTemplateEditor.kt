@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -23,6 +24,7 @@ import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.sms.AccountSmsTemplateParser
 import org.json.JSONObject
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountSmsTemplateEditor(
     account: AccountEntity,
@@ -44,7 +46,7 @@ fun AccountSmsTemplateEditor(
         Regex("\\{amount\\}").findAll(incomeTemplate).count() != 1
     val invalidExpense = expenseTemplate.isNotBlank() &&
         Regex("\\{amount\\}").findAll(expenseTemplate).count() != 1
-    val canSave = (incomeTemplate.isNotBlank() || expenseTemplate.isNotBlank()) && !invalidIncome && !invalidExpense
+    val canSave = !invalidIncome && !invalidExpense
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -90,7 +92,7 @@ fun AccountSmsTemplateEditor(
                 modifier = Modifier.fillMaxWidth(), label = { Text("متن کامل پیامک نمونه") },
                 placeholder = { Text("متن پیامک بانک را اینجا جای‌گذاری کن") }, minLines = 3
             )
-            Button(onClick = { tested = true }, enabled = sample.isNotBlank() && canSave,
+            Button(onClick = { tested = true }, enabled = sample.isNotBlank() && canSave && (incomeTemplate.isNotBlank() || expenseTemplate.isNotBlank()),
                 modifier = Modifier.fillMaxWidth()) { Text("آزمایش قالب") }
             if (tested) {
                 if (preview == null) {
