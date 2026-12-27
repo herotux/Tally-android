@@ -117,12 +117,13 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
         } else {
             messages.forEach { message ->
                 val linkedAccount = accounts.firstOrNull { it.id == message.accountId }
-                val bankId = runCatching { JSONObject(linkedAccount?.payloadJson ?: "{}").optString("bankId") }.getOrNull()
-                val parsed = BankSmsAnalyzer.analyze(message.sender, message.body, bankId)
-                val bankName = parsed?.let { smsBankName(it.provider, message.sender, message.body) } ?: smsBankName("generic", message.sender, message.body)
+                val identifiers = remember(message.id) { extractSmsBankIdentifiers(message.body) }
+                val storedBankId = runCatching { JSONObject(linkedAccount?.payloadJson ?: "{}").optString("bankId") }.getOrNull().orEmpty()
+                val detectedBankId = storedBankId.ifBlank { bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban).orEmpty() }
+                val parsed = BankSmsAnalyzer.analyze(message.sender, message.body, detectedBankId)
+                val bankName = smsBankName(parsed?.provider ?: detectedBankId.ifBlank { "generic" }, message.sender, message.body)
                 val selectedId = message.accountId ?: selectedAccountIds[message.id].orEmpty()
                 val account = accounts.firstOrNull { it.id == selectedId }
-                val identifiers = remember(message.id) { extractSmsBankIdentifiers(message.body) }
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
