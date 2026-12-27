@@ -117,7 +117,7 @@ private fun buildTransferIndexes(all: List<TransactionEntity>): TransferIndexes 
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Unit = {}, onDraftsClick: () -> Unit = {}) {
+fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Unit = {}, onDraftsClick: () -> Unit = {}, onStatementImportClick: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
     val scope = rememberCoroutineScope()
@@ -219,7 +219,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Un
                 Text("${visible.size} مورد از ${transactions.size} تراکنش",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onDraftsClick) { Text(if (pendingDrafts.isEmpty()) "پیش‌نویس‌ها" else "پیش‌نویس‌ها (${pendingDrafts.size})") }
+            TextButton(onClick = onStatementImportClick) { Text("واردسازی") }\n            TextButton(onClick = onDraftsClick) { Text(if (pendingDrafts.isEmpty()) "پیش‌نویس‌ها" else "پیش‌نویس‌ها (${pendingDrafts.size})") }
             androidx.compose.material3.BadgedBox(badge = {
                 if (pendingSms.isNotEmpty()) androidx.compose.material3.Badge { Text(if (pendingSms.size > 99) "۹۹+" else pendingSms.size.toString()) }
             }) {
