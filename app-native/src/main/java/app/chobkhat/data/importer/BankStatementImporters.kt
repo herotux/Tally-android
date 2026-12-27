@@ -87,7 +87,11 @@ object BankStatementImporters {
         val warnings=mutableListOf<String>()
         val rows=records.drop(hi+1).mapIndexedNotNull { offset,cells ->
             fun v(i:Int)=if(i in cells.indices) cells[i].trim() else ""
-            val date=v(dc); val amount=number(v(ac))
+            val rawDate=v(dc)
+            val dateParts=rawDate.trim().split(Regex("\\s+"), limit=2)
+            val date=dateParts.firstOrNull().orEmpty()
+            val time=v(tc).ifBlank { dateParts.getOrNull(1).orEmpty() }
+            val amount=number(v(ac))
             if(date.isBlank() || amount==null || amount==0L) return@mapIndexedNotNull null
             val d=v(dir).replace("ي","ی").replace("ك","ک")
             val direction=when {
@@ -95,7 +99,7 @@ object BankStatementImporters {
                 d.contains("برداشت") || d.contains("خارج") || d.contains("پرداخت") -> StatementTransaction.Direction.EXPENSE
                 else -> { warnings += "ردیف ${hi+offset+2}: نوع تراکنش مشخص نیست."; return@mapIndexedNotNull null }
             }
-            StatementTransaction(date,v(tc),kotlin.math.abs(amount),direction,number(v(bc)),v(desc),v(serial).takeIf { it.isNotBlank() },bank,hi+offset+2)
+            StatementTransaction(date,time,kotlin.math.abs(amount),direction,number(v(bc)),v(desc),v(serial).takeIf { it.isNotBlank() },bank,hi+offset+2)
         }
         if(rows.isEmpty()) warnings += "هیچ تراکنش معتبری شناسایی نشد."
         return StatementParseResult(bank,rows,warnings)
