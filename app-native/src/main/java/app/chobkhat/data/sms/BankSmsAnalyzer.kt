@@ -39,7 +39,7 @@ object BankSmsAnalyzer {
     private fun capture(text: String, regex: Regex): Long? =
         regex.find(text)?.groupValues?.getOrNull(1)?.let(::number)
 
-    private val balanceRegex = Regex("""مانده\s*[:：]?\s*([0-9][0-9,٬.]*)""")
+    private val balanceRegex = Regex("""(?:مانده|موجودی|باقی\s*مانده)\s*[:：]?\s*([0-9][0-9,٬.]*)""")
     private val accountRegex = Regex("""(?:حساب|سپرده)\s*[:：]?\s*([0-9]{8,})""")
 
     fun detectBankId(sender: String, body: String): String? {
