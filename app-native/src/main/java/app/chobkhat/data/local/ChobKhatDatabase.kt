@@ -23,7 +23,7 @@ import androidx.room.RoomDatabase
         FinancialCommitmentPlanAdvanceEntity::class,
         TransactionDraftEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 abstract class ChobKhatDatabase : RoomDatabase() {
