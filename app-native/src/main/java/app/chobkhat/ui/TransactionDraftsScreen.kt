@@ -58,6 +58,7 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var category by remember { mutableStateOf("سایر") }
     var description by remember { mutableStateOf("") }
     var accountId by remember { mutableStateOf("") }
+    var targetAccountId by remember { mutableStateOf("") }
     var imagePaths by remember { mutableStateOf(emptyList<String>()) }
     var audioPath by remember { mutableStateOf("") }
     var dateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -73,10 +74,10 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     fun resetEditor() {
         editingId = null; kind = "expense"; title = ""; amountText = ""; category = "سایر"
         description = ""; accountId = accounts.firstOrNull()?.id.orEmpty()
-        imagePaths = emptyList(); audioPath = ""; dateMillis = System.currentTimeMillis(); error = ""
+        imagePaths = emptyList(); audioPath = ""; targetAccountId = ""; dateMillis = System.currentTimeMillis(); error = ""
     }
     fun openDraft(item: TransactionDraftEntity) {
-        editingId = item.id; kind = item.kind; title = item.title
+        editingId = item.id; kind = item.kind; title = item.title; targetAccountId = item.targetAccountId
         amountText = item.amountMinor?.toString().orEmpty(); category = item.category
         description = item.description; accountId = item.accountId.ifBlank { accounts.firstOrNull()?.id.orEmpty() }
         imagePaths = runCatching { val a = JSONArray(item.imageUrisJson); (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) } }.getOrDefault(emptyList())
@@ -129,6 +130,7 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = kind == "expense", onClick = { kind = "expense" }, label = { Text("هزینه") })
                     FilterChip(selected = kind == "income", onClick = { kind = "income" }, label = { Text("درآمد") })
+                    FilterChip(selected = kind == "transfer", onClick = { kind = "transfer" }, label = { Text("انتقال") })
                 }
                 OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان یا یادآوری") }, singleLine = true)
                 OutlinedTextField(amountText, { amountText = it.map { ch ->
@@ -148,10 +150,23 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     var expanded by remember { mutableStateOf(false) }
                     Box {
                         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(accounts.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب")
+                            Text((if (kind == "transfer") "حساب مبدأ: " else "حساب: ") + (accounts.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب"))
                         }
                         DropdownMenu(expanded, { expanded = false }) {
                             accounts.forEach { account -> DropdownMenuItem(text = { Text(account.name) }, onClick = { accountId = account.id; expanded = false }) }
+                        }
+                    }
+                    if (kind == "transfer") {
+                        var targetExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick = { targetExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("حساب مقصد: " + (accounts.firstOrNull { it.id == targetAccountId }?.name ?: "انتخاب حساب مقصد"))
+                            }
+                            DropdownMenu(expanded = targetExpanded, onDismissRequest = { targetExpanded = false }) {
+                                accounts.filter { it.id != accountId }.forEach { account ->
+                                    DropdownMenuItem(text = { Text(account.name) }, onClick = { targetAccountId = account.id; targetExpanded = false })
+                                }
+                            }
                         }
                     }
                 }
@@ -195,7 +210,7 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         val draft = TransactionDraftEntity(
                             id = id, createdAt = old?.createdAt ?: now, updatedAt = now, kind = kind,
                             title = title.trim(), amountMinor = amount, category = category.trim(),
-                            description = description.trim(), accountId = accountId,
+                            description = description.trim(), accountId = accountId, targetAccountId = targetAccountId,
                             imageUrisJson = JSONArray().apply { imagePaths.forEach(::put) }.toString(), audioPath = audioPath,
                             occurredAtEpochMillis = dateMillis
                         )
@@ -210,26 +225,56 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     Button(onClick = {
                         val value = amountText.toLongOrNull()?.takeIf { it > 0L }
                         val selectedAccount = accounts.firstOrNull { it.id == accountId }
+                        val destinationAccount = accounts.firstOrNull { it.id == targetAccountId }
                         when {
                             value == null -> error = "برای ثبت نهایی مبلغ را وارد کن."
-                            selectedAccount == null -> error = "حساب تراکنش را انتخاب کن."
+                            selectedAccount == null -> error = "حساب مبدأ را انتخاب کن."
+                            kind == "transfer" && destinationAccount == null -> error = "حساب مقصد را انتخاب کن."
+                            kind == "transfer" && destinationAccount?.id == selectedAccount.id -> error = "حساب مبدأ و مقصد باید متفاوت باشند."
+                            kind == "transfer" && destinationAccount?.currencyCode != selectedAccount.currencyCode -> error = "انتقال مستقیم فقط بین حساب‌های هم‌ارز امکان‌پذیر است."
                             else -> scope.launch {
                                 val id = editingId ?: return@launch
                                 val current = drafts.firstOrNull { it.id == id } ?: return@launch
                                 runCatching {
                                     db.withTransaction {
-                                        val signed = if (kind == "income") value else -value
-                                        val payload = JSONObject().put("category", category.ifBlank { "سایر" })
+                                        val transferId = UUID.randomUUID().toString()
+                                        val basePayload = JSONObject().put("category", category.ifBlank { "سایر" })
                                             .put("description", description.trim())
                                             .put("receiptImagePaths", JSONArray().apply { imagePaths.forEach(::put) })
-                                            .put("draftAudioPath", audioPath).put("sourceDraftId", id).toString()
-                                        db.transactions().upsert(TransactionEntity(
-                                            id = UUID.randomUUID().toString(), accountId = selectedAccount.id,
-                                            title = title.trim().ifBlank { category.ifBlank { "تراکنش" } },
-                                            amountMinor = signed, occurredAtEpochMillis = current.occurredAtEpochMillis,
-                                            kind = kind, payloadJson = payload
-                                        ))
-                                        db.accounts().adjustBalance(selectedAccount.id, signed)
+                                            .put("draftAudioPath", audioPath).put("sourceDraftId", id)
+                                        if (kind == "transfer") {
+                                            val destination = destinationAccount ?: error("حساب مقصد انتخاب نشده است.")
+                                            val outPayload = JSONObject(basePayload.toString())
+                                                .put("transferId", transferId).put("transferDirection", "out")
+                                                .put("counterpartyAccountId", destination.id).toString()
+                                            val inPayload = JSONObject(basePayload.toString())
+                                                .put("transferId", transferId).put("transferDirection", "in")
+                                                .put("counterpartyAccountId", selectedAccount.id).toString()
+                                            val label = title.trim().ifBlank { "انتقال بین حساب‌ها" }
+                                            db.transactions().upsert(TransactionEntity(
+                                                id = "$transferId-out", accountId = selectedAccount.id,
+                                                title = "$label · به ${destination.name}", amountMinor = -value,
+                                                occurredAtEpochMillis = current.occurredAtEpochMillis,
+                                                kind = "transfer", payloadJson = outPayload
+                                            ))
+                                            db.transactions().upsert(TransactionEntity(
+                                                id = "$transferId-in", accountId = destination.id,
+                                                title = "$label · از ${selectedAccount.name}", amountMinor = value,
+                                                occurredAtEpochMillis = current.occurredAtEpochMillis,
+                                                kind = "transfer", payloadJson = inPayload
+                                            ))
+                                            db.accounts().adjustBalance(selectedAccount.id, -value)
+                                            db.accounts().adjustBalance(destination.id, value)
+                                        } else {
+                                            val signed = if (kind == "income") value else -value
+                                            db.transactions().upsert(TransactionEntity(
+                                                id = UUID.randomUUID().toString(), accountId = selectedAccount.id,
+                                                title = title.trim().ifBlank { category.ifBlank { "تراکنش" } },
+                                                amountMinor = signed, occurredAtEpochMillis = current.occurredAtEpochMillis,
+                                                kind = kind, payloadJson = basePayload.toString()
+                                            ))
+                                            db.accounts().adjustBalance(selectedAccount.id, signed)
+                                        }
                                         db.transactionDrafts().delete(id)
                                     }
                                 }.onSuccess { resetEditor() }.onFailure { error = it.localizedMessage ?: "ثبت تراکنش انجام نشد." }
@@ -264,7 +309,7 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("برای تکمیل لمس کن", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
-                            Text(if (item.kind == "income") "درآمد" else "هزینه", style = MaterialTheme.typography.labelMedium)
+                            Text(when (item.kind) { "income" -> "درآمد"; "transfer" -> "انتقال"; else -> "هزینه" }, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
