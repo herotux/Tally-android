@@ -33,6 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import app.chobkhat.core.format.formatAmount
+import app.chobkhat.core.date.financeDateMillis
+import app.chobkhat.core.date.financeDateLabel
+import app.chobkhat.core.date.financeTodayDate
+import app.chobkhat.ui.JalaliDatePickerField
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
@@ -60,6 +64,8 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
     var serviceDialog by remember { mutableStateOf(false) }
     var docMenu by remember { mutableStateOf(false) }
     var docType by remember { mutableStateOf(VehicleCategories.documentTypes.first()) }
+    var showDocDetails by rememberSaveable { mutableStateOf(false) }
+    var pendingDocExpiry by rememberSaveable { mutableStateOf("") }
     var notice by remember { mutableStateOf<String?>(null) }
     val vehicle = vehicles.firstOrNull { it.id == selectedId }
 
@@ -69,8 +75,8 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
             scope.launch {
                 db.vehicles().upsertDocument(VehicleDocumentEntity(
                     UUID.randomUUID().toString(), vehicle.id, docType, docType, uri.toString(),
-                    System.currentTimeMillis(), null, "", System.currentTimeMillis()
-                ))
+                    System.currentTimeMillis(), pendingDocExpiry.takeIf { it.isNotBlank() }?.let(::financeDateMillis), "", System.currentTimeMillis()
+                ).also { VehicleReminderScheduler.scheduleDocument(context, it, vehicle.name) })
                 notice = "مدرک به پرونده اضافه شد."
             }
         }
@@ -189,7 +195,7 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
                                         Text(item.title, fontWeight = FontWeight.SemiBold)
                                         if (item.description.isNotBlank()) Text(item.description, style = MaterialTheme.typography.bodySmall)
                                         Text(listOfNotNull(item.odometerKm?.let { it.toString() + " کیلومتر" }, vehicleDate(item.performedAt),
-                                            item.nextDueOdometerKm?.let { "یادآوری در " + it + " کیلومتر" }).joinToString(" • "),
+                                            item.nextDueOdometerKm?.let { "یادآوری در " + it + " کیلومتر" }, item.nextDueAt?.let { "موعد سرویس: " + vehicleDate(it) }).joinToString(" • "),
                                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         item.costMinor?.let { Text("هزینه ثبت‌شده: " + formatAmount(it) + " تومان", style = MaterialTheme.typography.labelSmall) }
                                     }
@@ -208,7 +214,7 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
                                 IconButton(onClick = { docMenu = true }) { Icon(Icons.Outlined.AttachFile, "افزودن مدرک") }
                                 DropdownMenu(docMenu, { docMenu = false }) {
                                     VehicleCategories.documentTypes.forEach { type ->
-                                        DropdownMenuItem(text = { Text(type) }, onClick = { docType = type; docMenu = false; picker.launch(arrayOf("image/*", "application/pdf")) })
+                                        DropdownMenuItem(text = { Text(type) }, onClick = { docType = type; docMenu = false; pendingDocExpiry = ""; showDocDetails = true })
                                     }
                                 }
                             }
@@ -227,7 +233,7 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
                                         Spacer(Modifier.width(10.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(item.title, fontWeight = FontWeight.SemiBold)
-                                            Text("افزوده‌شده " + vehicleDate(item.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("افزوده‌شده " + vehicleDate(item.createdAt) + (item.expiryAt?.let { " • انقضا: " + vehicleDate(it) } ?: " • بدون تاریخ انقضا"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         IconButton(onClick = { scope.launch { db.vehicles().deleteDocument(item.id) } }) { Icon(Icons.Outlined.Delete, "حذف مدرک") }
                                     }
@@ -238,6 +244,31 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+
+
+    if (showDocDetails && vehicle != null) {
+        AlertDialog(
+            onDismissRequest = { showDocDetails = false },
+            title = { Text("مشخصات مدرک") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(docType, style = MaterialTheme.typography.titleSmall)
+                    JalaliDatePickerField(
+                        value = pendingDocExpiry,
+                        onValueChange = { pendingDocExpiry = it },
+                        label = "تاریخ انقضا (اختیاری)",
+                        allowEmpty = true
+                    )
+                    Text("برای بیمه‌نامه و معاینه فنی، تاریخ انقضا را وارد کن تا یادآوری دریافت کنی.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showDocDetails = false; picker.launch(arrayOf("image/*", "application/pdf")) }) { Text("انتخاب فایل") }
+            },
+            dismissButton = { TextButton(onClick = { showDocDetails = false }) { Text("انصراف") } }
+        )
     }
 
     if (vehicleDialog) VehicleCreateDialog(onDismiss = { vehicleDialog = false }) { name, type, brand, model, year, plate, km ->
@@ -277,11 +308,11 @@ fun VehicleManagerScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    if (serviceDialog && vehicle != null) VehicleServiceForm({ serviceDialog = false }) { title, description, km, nextKm, cost ->
+    if (serviceDialog && vehicle != null) VehicleServiceForm({ serviceDialog = false }) { title, description, km, nextKm, nextDate, cost ->
         scope.launch {
             val now = System.currentTimeMillis()
             db.vehicles().upsertService(VehicleServiceEntity(UUID.randomUUID().toString(), vehicle.id, title, description, now,
-                km.toLongOrNull(), cost.toLongOrNull(), null, nextKm.toLongOrNull(), now))
+                km.toLongOrNull(), cost.toLongOrNull(), nextDate.takeIf { it.isNotBlank() }?.let(::financeDateMillis), nextKm.toLongOrNull(), now).also { VehicleReminderScheduler.scheduleService(context, it, vehicle.name) })
             db.vehicles().upsertVehicle(vehicle.copy(odometerKm = maxOf(vehicle.odometerKm, km.toLongOrNull() ?: 0L), updatedAt = now))
             serviceDialog = false
             notice = "سابقه سرویس ذخیره شد."
@@ -338,9 +369,9 @@ private fun VehicleMoneyDialog(kind: String, accounts: List<AccountEntity>, onDi
 }
 
 @Composable
-private fun VehicleServiceForm(onDismiss: () -> Unit, onSave: (String, String, String, String, String) -> Unit) {
+private fun VehicleServiceForm(onDismiss: () -> Unit, onSave: (String, String, String, String, String, String) -> Unit) {
     var title by rememberSaveable { mutableStateOf(VehicleCategories.serviceTypes.first()) }; var description by rememberSaveable { mutableStateOf("") }
-    var km by rememberSaveable { mutableStateOf("") }; var nextKm by rememberSaveable { mutableStateOf("") }; var cost by rememberSaveable { mutableStateOf("") }
+    var km by rememberSaveable { mutableStateOf("") }; var nextKm by rememberSaveable { mutableStateOf("") }; var nextDate by rememberSaveable { mutableStateOf("") }; var cost by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("ثبت سرویس یا تعمیر") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -349,9 +380,10 @@ private fun VehicleServiceForm(onDismiss: () -> Unit, onSave: (String, String, S
             OutlinedTextField(description, { description = it }, label = { Text("شرح کار") }, minLines = 2)
             OutlinedTextField(km, { km = it.filter(Char::isDigit) }, label = { Text("کیلومتر هنگام سرویس") }, singleLine = true)
             OutlinedTextField(nextKm, { nextKm = it.filter(Char::isDigit) }, label = { Text("یادآوری در کیلومتر") }, singleLine = true)
+            JalaliDatePickerField(value = nextDate, onValueChange = { nextDate = it }, label = "تاریخ سرویس بعدی (اختیاری)", allowEmpty = true)
             OutlinedTextField(cost, { cost = it.filter(Char::isDigit) }, label = { Text("هزینه (تومان، اختیاری)") }, singleLine = true)
         }
-    }, confirmButton = { Button(onClick = { onSave(title, description, km, nextKm, cost) }) { Text("ذخیره") } },
+    }, confirmButton = { Button(onClick = { onSave(title, description, km, nextKm, nextDate, cost) }) { Text("ذخیره") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } })
 }
 
