@@ -30,6 +30,7 @@ import androidx.room.withTransaction
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
 import app.chobkhat.data.sms.BankSmsAnalyzer
+import app.chobkhat.data.sms.SmsImportManager
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
@@ -45,6 +46,8 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     var hasPermission by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) }
     var hasReadPermission by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) }
     var error by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    var importStatus by remember { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         hasPermission = grants[Manifest.permission.RECEIVE_SMS] == true || context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
         hasReadPermission = grants[Manifest.permission.READ_SMS] == true || context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
@@ -56,6 +59,21 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
             if (messages.isNotEmpty()) Text(messages.size.toString(), color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge)
         }
+        Button(
+            onClick = {
+                scope.launch {
+                    importing = true
+                    importStatus = null
+                    runCatching { SmsImportManager.importRecent(context, db) }
+                        .onSuccess { importStatus = "تعداد $it پیامک اخیر بررسی شد؛ پیامک‌های تکراری دوباره ثبت نمی‌شوند." }
+                        .onFailure { importStatus = it.localizedMessage ?: "ورود پیامک‌ها انجام نشد." }
+                    importing = false
+                }
+            },
+            enabled = hasReadPermission && !importing,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (importing) "در حال بررسی پیامک‌های قبلی…" else "واردکردن پیامک‌های قبلی") }
+        importStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (!hasPermission || !hasReadPermission) {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
