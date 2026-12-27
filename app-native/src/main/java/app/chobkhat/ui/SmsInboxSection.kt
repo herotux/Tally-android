@@ -177,9 +177,24 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                 createAccountFor = message
                                 newAccountName = bankName
                             }, modifier = Modifier.fillMaxWidth()) { Text("ایجاد حساب بانکی جدید") }
-                        } else if (parsed != null) {
-                            Text("حساب مقصد: ${account.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                            Button(onClick = {
+                        } else {
+                            var changeAccountExpanded by remember(message.id) { mutableStateOf(false) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("حساب پیشنهادی: ${account.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                Box {
+                                    TextButton(onClick = { changeAccountExpanded = true }) { Text("تغییر حساب") }
+                                    DropdownMenu(changeAccountExpanded, { changeAccountExpanded = false }) {
+                                        accounts.filter { !it.archived }.forEach { item ->
+                                            DropdownMenuItem(text = { Text(item.name) }, onClick = {
+                                                selectedAccountIds[message.id] = item.id
+                                                scope.launch { db.smsInbox().assignAccount(message.id, item.id) }
+                                                changeAccountExpanded = false
+                                            })
+                                        }
+                                    }
+                                }
+                            }
+                            if (parsed != null) Button(onClick = {
                                 scope.launch {
                                     error = null
                                     runCatching {
