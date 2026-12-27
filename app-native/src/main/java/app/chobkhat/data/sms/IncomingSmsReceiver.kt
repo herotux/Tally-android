@@ -34,7 +34,7 @@ class IncomingSmsReceiver : BroadcastReceiver() {
                 linkedAccounts.forEach { link ->
                     db.smsInbox().insert(
                         SmsInboxEntity(
-                            id = SmsSenderNormalizer.messageId(sender, receivedAt, link.accountId),
+                            id = SmsSenderNormalizer.messageId(sender, receivedAt, link.accountId, body),
                             sender = sender,
                             body = body,
                             receivedAt = receivedAt,
