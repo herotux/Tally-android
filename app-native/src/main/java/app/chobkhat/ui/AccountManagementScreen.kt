@@ -210,14 +210,14 @@ private val accountBankRegistry = listOf(
     AccountBankDefinition("central-bank", "010", listOf("636795"))
 )
 
-private fun bankIdFromCard(card: String): String? {
+internal fun bankIdFromCard(card: String): String? {
     val digits = accountDigits(card)
     return accountBankRegistry.flatMap { bank -> bank.bins.map { it to bank } }
         .sortedByDescending { it.first.length }
         .firstOrNull { (prefix, _) -> digits.startsWith(prefix) }?.second?.id
 }
 
-private fun bankIdFromSheba(sheba: String): String? {
+internal fun bankIdFromSheba(sheba: String): String? {
     val compact = sheba.trim().uppercase().replace(" ", "")
     if (!validSheba(compact)) return null
     val code = compact.substring(4, 7)
