@@ -51,6 +51,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
     var dateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var receiptPaths by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(accounts) {
         if (sourceId == null) sourceId = accounts.firstOrNull()?.id
         if (destinationId == null) destinationId = accounts.firstOrNull { it.id != sourceId }?.id
@@ -121,6 +122,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                     placeholder = { Text("توضیحات") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null) },
                     singleLine = true, shape = RoundedCornerShape(16.dp))
                 OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#حقوق، #خرید_خانه، #قسط") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+                ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
                 if (type != "transfer") {
                     CounterpartyPicker(
                         database = db,
@@ -152,14 +154,16 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                                             val transferGroupId = UUID.randomUUID().toString()
                                             db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, -amount, dateMillis, "transfer",
                                                 JSONObject().put("transferGroupId", transferGroupId).put("category", "جابجایی")
-                                                    .put("hashtags", parseTransactionHashtags(hashtagsText)).put("description", description.trim()).toString()))
+                                                    .put("hashtags", parseTransactionHashtags(hashtagsText)).put("description", description.trim())
+                                                    .put("receiptImagePaths", org.json.JSONArray().apply { receiptPaths.forEach(::put) }).toString()))
                                             db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), destination!!.id, title, amount, dateMillis, "transfer",
                                                 JSONObject().put("transferGroupId", transferGroupId).put("category", "جابجایی").toString()))
                                             db.accounts().adjustBalance(source.id, -amount)
                                             db.accounts().adjustBalance(destination.id, amount)
                                         } else {
                                             val signed = if (type == "income") amount else -amount
-                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, signed, dateMillis, type, JSONObject().put("category", category).put("description", description.trim()).put("counterpartyId", selectedCounterpartyId.orEmpty()).put("hashtags", parseTransactionHashtags(hashtagsText)).toString()))
+                                            db.transactions().upsert(TransactionEntity(UUID.randomUUID().toString(), source.id, title, signed, dateMillis, type, JSONObject().put("category", category).put("description", description.trim()).put("counterpartyId", selectedCounterpartyId.orEmpty()).put("hashtags", parseTransactionHashtags(hashtagsText))
+                                                    .put("receiptImagePaths", org.json.JSONArray().apply { receiptPaths.forEach(::put) }).toString()))
                                             db.accounts().adjustBalance(source.id, signed)
                                         }
                                     }
