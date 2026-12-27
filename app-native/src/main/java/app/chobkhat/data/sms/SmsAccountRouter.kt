@@ -93,9 +93,14 @@ internal object SmsAccountRouter {
             normalizeSender(it.sender) == normalizeSender(sender)
         }
         val analysis = BankSmsAnalyzer.analyze(sender, body)
-        // Keep unknown formats from explicitly linked bank senders for manual review;
-        // otherwise avoid filling the inbox with ordinary personal messages.
-        if (links.isEmpty() && analysis == null) return
+        val normalizedText = (sender + " " + body).lowercase()
+        val looksBankRelated = listOf("بانک", "سپرده", "حساب شما", "واریز", "برداشت", "بلوبانک", "sepah", "saman", "mellat")
+            .any { normalizedText.contains(it) }
+        // Keep unknown formats from known bank senders or clearly bank-related messages
+        // for manual review; never ingest ordinary personal conversations.
+        val looksLikeOtp = listOf("رمز پویا", "کد تایید", "کد تأیید", "رمز یکبار مصرف", "otp")
+            .any { normalizedText.contains(it) }
+        if (links.isEmpty() && analysis == null && (!looksBankRelated || looksLikeOtp)) return
 
         val accounts = db.accounts().getAllNow()
         val accountId = routeAccount(accounts, body, analysis?.provider ?: "generic", links.map { it.accountId }.toSet())
