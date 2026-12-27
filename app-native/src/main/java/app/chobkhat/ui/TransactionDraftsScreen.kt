@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
+import app.chobkhat.core.format.formatAmount
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionDraftEntity
@@ -252,8 +253,13 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(item.title.ifBlank { "پیش‌نویس بدون عنوان" }, fontWeight = FontWeight.SemiBold)
-                                Text(listOf(item.category, if (item.amountMinor != null) item.amountMinor.toString() + " ریال" else "مبلغ وارد نشده",
-                                    if (item.audioPath.isNotBlank()) "یادداشت صوتی" else "").filter(String::isNotBlank).joinToString(" · "),
+                                val draftCurrency = accounts.firstOrNull { it.id == item.accountId }?.currencyCode ?: "IRR"
+                                val draftUnit = if (draftCurrency == "IRT") "تومان" else "ریال"
+                                val draftDate = SimpleDateFormat("d MMMM", ULocale("fa_IR@calendar=persian")).format(Date(item.occurredAtEpochMillis))
+                                Text(listOf(item.category, item.amountMinor?.let { "${formatAmount(it)} $draftUnit" } ?: "مبلغ وارد نشده",
+                                    if (item.imageUrisJson != "[]") "رسید تصویری" else "",
+                                    if (item.audioPath.isNotBlank()) "یادداشت صوتی" else "", draftDate)
+                                    .filter(String::isNotBlank).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("برای تکمیل لمس کن", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
