@@ -239,12 +239,12 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     }
 
     createAccountFor?.let { message ->
+        val identifiers = extractSmsBankIdentifiers(message.body)
         val parsed = BankSmsAnalyzer.analyze(message.sender, message.body)
         val inferredProvider = parsed?.provider?.takeIf { it != "generic" }
             ?: BankSmsAnalyzer.detectBankId(message.sender, message.body)
             ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban) ?: "generic"
         val bankName = smsBankName(inferredProvider, message.sender, message.body)
-        val identifiers = extractSmsBankIdentifiers(message.body)
         AlertDialog(
             onDismissRequest = { createAccountFor = null },
             title = { Text("ایجاد حساب بانکی") },
