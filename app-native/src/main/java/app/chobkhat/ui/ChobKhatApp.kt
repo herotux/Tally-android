@@ -1,6 +1,7 @@
 package app.chobkhat.ui
 
 import app.chobkhat.goals.ui.PlannerScreen
+import app.chobkhat.vehicles.VehicleManagerScreen
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -46,7 +48,8 @@ private val destinations = listOf(
     MainDestination("تراکنش‌ها", Icons.Outlined.SwapHoriz),
     MainDestination("دارایی", Icons.Outlined.AccountBalanceWallet),
     MainDestination("برنامه", Icons.Outlined.Flag),
-    MainDestination("سررسید", Icons.Outlined.Event)
+    MainDestination("سررسید", Icons.Outlined.Event),
+    MainDestination("خودرو", Icons.Outlined.DirectionsCar)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -183,6 +186,7 @@ fun ChobKhatApp() {
                         }
                     }
                     selected == 3 -> PlannerScreen(modifier = Modifier.fillMaxSize())
+                    selected == 5 -> VehicleManagerScreen(modifier = Modifier.fillMaxSize())
                     selected == 4 -> DueDatesScreen(
                         onInstallmentsClick = { settingsPage = 4 },
                         onChecksClick = { settingsPage = 5 },
