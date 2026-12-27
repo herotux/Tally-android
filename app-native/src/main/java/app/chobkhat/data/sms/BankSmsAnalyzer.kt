@@ -104,7 +104,7 @@ object BankSmsAnalyzer {
         if (text.contains("رمز") || text.contains("کد تایید") || text.contains("کد تأیید") ||
             text.contains("کد امنیتی") || text.contains("otp")) return null
 
-        val bluAmount = Regex("""([0-9][0-9,٬.]*)\\s*(ریال|تومان)?[^\\n]{0,50}(از\\s*حساب(?:\\s*شما)?\\s*پرید|به\\s*حساب(?:\\s*شما)?\\s*نشست)""")
+        val bluAmount = Regex("""([0-9][0-9,٬.]*)\s*(ریال|تومان)?[^\n]{0,50}(از\s*حساب(?:\s*شما)?\s*پرید|به\s*حساب(?:\s*شما)?\s*نشست)""")
         val match = bluAmount.find(text)
         if (match != null) {
             var amount = number(match.groupValues[1]) ?: return null
