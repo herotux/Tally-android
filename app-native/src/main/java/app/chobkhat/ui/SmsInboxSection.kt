@@ -173,7 +173,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                     error = null
                                     runCatching {
                                         db.withTransaction {
-                                            val fresh = db.accounts().get(account.id) ?: error("حساب انتخاب‌شده دیگر وجود ندارد.")
+                                            val fresh = db.accounts().get(account.id) ?: throw IllegalStateException("حساب انتخاب‌شده دیگر وجود ندارد.")
                                             val transactionId = "bank-sms-${message.id}"
                                             if (db.transactions().get(transactionId) == null) {
                                                 val signedAmount = if (parsed.kind == "income") parsed.amountMinor else -parsed.amountMinor
@@ -212,8 +212,9 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
 
     createAccountFor?.let { message ->
         val parsed = BankSmsAnalyzer.analyze(message.sender, message.body)
-        val bankName = parsed?.let { smsBankName(it.provider, message.sender, message.body) }
-            ?: smsBankName("generic", message.sender, message.body)
+        val inferredProvider = parsed?.provider?.takeIf { it != "generic" }
+            ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban) ?: "generic"
+        val bankName = smsBankName(inferredProvider, message.sender, message.body)
         val identifiers = extractSmsBankIdentifiers(message.body)
         AlertDialog(
             onDismissRequest = { createAccountFor = null },
@@ -230,7 +231,10 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
             confirmButton = {
                 TextButton(onClick = {
                     if (newAccountName.isBlank()) return@TextButton
-                    val provider = parsed?.provider ?: "generic"
+                    val provider = parsed?.provider?.takeIf { it != "generic" }
+                        ?: bankIdFromCard(identifiers.card)
+                        ?: bankIdFromSheba(identifiers.iban)
+                        ?: "generic"
                     val payload = JSONObject().put("accountType", "bank")
                         .put("bankId", if (provider == "generic") "" else provider)
                         .put("bankName", bankName)
