@@ -47,12 +47,12 @@ internal object SmsAccountRouter {
         val bodyDigits = digits(messageBody)
         val matches = accounts.filter { (_, rawNumber) ->
             val number = digits(rawNumber)
-            number.length >= 6 && bodyDigits.contains(number)
+            number.length >= 8 && bodyDigits.contains(number)
         }
         return when {
             matches.size == 1 -> matches.single().first
             matches.size > 1 -> null
-            accounts.size == 1 && digits(accounts.single().second).length < 6 -> accounts.single().first
+            accounts.size == 1 && digits(accounts.single().second).length < 8 -> accounts.single().first
             else -> null
         }
     }
@@ -87,7 +87,7 @@ internal object SmsAccountRouter {
         val normalizedBody = digits(body).ifBlank { body.lowercase().filter(Char::isLetterOrDigit) }
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(normalizedBody.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         val stableKey = "bank-sms:$receivedAt:$digest:${accountId ?: "unassigned"}"
         db.smsInbox().insert(
             SmsInboxEntity(
