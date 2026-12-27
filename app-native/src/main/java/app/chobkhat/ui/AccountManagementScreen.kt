@@ -283,6 +283,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var chosen by remember { mutableStateOf(setOf<String>()) }
     var manualSender by remember { mutableStateOf("") }
     var showSenderPicker by remember { mutableStateOf(false) }
+    var showSmsTemplateEditor by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val loanRecords by db.tallyBackup().observeOperationalRecords("loans").collectAsState(initial = emptyList())
     val assetRecords by db.tallyBackup().observeOperationalRecords("assets").collectAsState(initial = emptyList())
@@ -1207,6 +1208,12 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         }
                     }) { Text("بلو؛ دریافت اعلان") }
                 }
+                OutlinedButton(
+                    onClick = { showSmsTemplateEditor = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("قالب پیامک اختصاصی واریز و برداشت")
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(manualSender, { manualSender = it }, modifier = Modifier.weight(1f),
                         label = { Text("شماره فرستنده جدید") }, singleLine = true)
@@ -1395,6 +1402,20 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }) { Text("اشتراک‌گذاری") }
             },
             dismissButton = { TextButton(onClick = { showShareDialog = false }) { Text("انصراف") } }
+        )
+    }
+
+    if (showSmsTemplateEditor && account != null) {
+        AccountSmsTemplateEditor(
+            account = account,
+            onDismiss = { showSmsTemplateEditor = false },
+            onSave = { updated ->
+                scope.launch {
+                    db.accounts().upsert(updated)
+                    selectedAccount = updated
+                    showSmsTemplateEditor = false
+                }
+            }
         )
     }
 
