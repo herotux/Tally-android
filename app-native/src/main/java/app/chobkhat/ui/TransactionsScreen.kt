@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -116,11 +117,12 @@ private fun buildTransferIndexes(all: List<TransactionEntity>): TransferIndexes 
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TransactionsScreen(modifier: Modifier = Modifier) {
+fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Unit = {}, onDraftsClick: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
     val scope = rememberCoroutineScope()
     val transactions by db.transactions().observeAll().collectAsState(initial = emptyList())
+    val pendingSms by db.smsInbox().observeUnreviewed().collectAsState(initial = emptyList())
     val accounts by db.accounts().observeAll().collectAsState(initial = emptyList())
     val counterparties by db.counterparties().observeAll().collectAsState(initial = emptyList())
 
@@ -210,9 +212,22 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
     val persianDate = remember { SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")) }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
-        Text("تراکنش‌ها", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("${visible.size} مورد از ${transactions.size} تراکنش",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("تراکنش‌ها", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("${visible.size} مورد از ${transactions.size} تراکنش",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = onDraftsClick) { Text("پیش‌نویس‌ها") }
+            androidx.compose.material3.BadgedBox(badge = {
+                if (pendingSms.isNotEmpty()) androidx.compose.material3.Badge { Text(if (pendingSms.size > 99) "۹۹+" else pendingSms.size.toString()) }
+            }) {
+                IconButton(onClick = onSmsReviewClick) {
+                    Icon(Icons.Outlined.Notifications, contentDescription = "پیامک‌های بانکی",
+                        tint = if (pendingSms.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = query, onValueChange = { query = it },
