@@ -16,7 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Calendar
-import java.util.Date
 
 object VehicleReminderScheduler {
     private const val ACTION = "app.chobkhat.action.VEHICLE_REMINDER"
@@ -38,7 +37,8 @@ object VehicleReminderScheduler {
         }.timeInMillis
         if (whenToNotify <= System.currentTimeMillis()) return cancel(context, "document", item.id)
         val title = "یادآوری مدرک خودرو"
-        val body = "$vehicleName • ${item.title} تا ۳۰ روز دیگر منقضی می‌شود."
+        val body = if (trigger > System.currentTimeMillis()) "$vehicleName • ${item.title} تا ۳۰ روز دیگر منقضی می‌شود."
+            else "$vehicleName • موعد انقضای ${item.title} فرا رسیده است."
         schedule(context, "document", item.id, whenToNotify, title, body)
     }
 
