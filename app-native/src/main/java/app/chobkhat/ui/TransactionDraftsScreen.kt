@@ -245,10 +245,10 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                         if (kind == "transfer") {
                                             val destination = destinationAccount ?: throw IllegalStateException("حساب مقصد انتخاب نشده است.")
                                             val outPayload = JSONObject(basePayload.toString())
-                                                .put("transferId", transferId).put("transferDirection", "out")
+                                                .put("transferId", transferId).put("transferGroupId", transferId).put("transferDirection", "out")
                                                 .put("counterpartyAccountId", destination.id).toString()
                                             val inPayload = JSONObject(basePayload.toString())
-                                                .put("transferId", transferId).put("transferDirection", "in")
+                                                .put("transferId", transferId).put("transferGroupId", transferId).put("transferDirection", "in")
                                                 .put("counterpartyAccountId", selectedAccount.id).toString()
                                             val label = title.trim().ifBlank { "انتقال بین حساب‌ها" }
                                             db.transactions().upsert(TransactionEntity(
