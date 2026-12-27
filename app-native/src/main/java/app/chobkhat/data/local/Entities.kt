@@ -237,5 +237,5 @@ data class TransactionDraftEntity(
     val occurredAtEpochMillis: Long = System.currentTimeMillis(),
     val imageUrisJson: String = "[]",
     val audioPath: String = "",
-    val targetAccountId: String = ""
+    @ColumnInfo(defaultValue = "''") val targetAccountId: String = ""
 )
