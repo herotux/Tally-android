@@ -103,7 +103,8 @@ internal object SmsAccountRouter {
         if (links.isEmpty() && analysis == null && (!looksBankRelated || looksLikeOtp)) return
 
         val accounts = db.accounts().getAllNow()
-        val accountId = routeAccount(accounts, body, analysis?.provider ?: "generic", links.map { it.accountId }.toSet())
+        val detectedBankId = BankSmsAnalyzer.detectBankId(sender, body) ?: analysis?.provider ?: "generic"
+        val accountId = routeAccount(accounts, body, detectedBankId, links.map { it.accountId }.toSet())
 
         val normalizedBody = body.map { ch ->
             when (ch) {
