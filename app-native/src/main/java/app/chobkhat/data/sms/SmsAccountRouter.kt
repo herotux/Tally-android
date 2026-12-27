@@ -16,6 +16,20 @@ internal object SmsAccountRouter {
         }
     }.joinToString("")
 
+    private fun containsFullNumber(body: String, rawNumber: String): Boolean {
+        val number = digits(rawNumber)
+        if (number.length < 8) return false
+        val normalizedBody = body.map { ch ->
+            when (ch) {
+                in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
+                in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+                else -> ch
+            }
+        }.joinToString("")
+        val pattern = number.map { Regex.escape(it.toString()) }.joinToString("[\\s,،.\\-_/]*")
+        return Regex("(?<!\\d)$pattern(?!\\d)").containsMatchIn(normalizedBody)
+    }
+
     private fun normalizeSender(value: String): String {
         val normalized = value.map { ch ->
             when (ch) {
@@ -33,11 +47,7 @@ internal object SmsAccountRouter {
 
     internal fun resolveAccountId(accounts: List<Pair<String, String>>, messageBody: String): String? {
         if (accounts.isEmpty()) return null
-        val bodyDigits = digits(messageBody)
-        val matches = accounts.filter { (_, rawNumber) ->
-            val number = digits(rawNumber)
-            number.length >= 8 && bodyDigits.contains(number)
-        }
+        val matches = accounts.filter { (_, rawNumber) -> containsFullNumber(messageBody, rawNumber) }
         return when {
             matches.size == 1 -> matches.single().first
             matches.size > 1 -> null
@@ -60,9 +70,8 @@ internal object SmsAccountRouter {
         provider: String,
         linkedIds: Set<String>
     ): String? {
-        val bodyDigits = digits(body)
         val identifierMatches = accounts.filter { account ->
-            accountIdentifiers(account.payloadJson).any { identifier -> bodyDigits.contains(identifier) }
+            accountIdentifiers(account.payloadJson).any { identifier -> containsFullNumber(body, identifier) }
         }
         if (identifierMatches.size == 1) return identifierMatches.single().id
         if (identifierMatches.size > 1) return null
