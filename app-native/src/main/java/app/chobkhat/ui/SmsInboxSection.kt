@@ -112,7 +112,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                         runCatching {
                                             db.withTransaction {
                                                 val fresh = db.accounts().get(account.id)
-                                                    ?: error("حساب انتخاب‌شده دیگر وجود ندارد.")
+                                                    ?: throw IllegalStateException("حساب انتخاب‌شده دیگر وجود ندارد.")
                                                 val transactionId = "bank-sms-${message.id}"
                                                 if (db.transactions().get(transactionId) == null) {
                                                     val signedAmount = if (isIncome) parsed.amountMinor else -parsed.amountMinor
