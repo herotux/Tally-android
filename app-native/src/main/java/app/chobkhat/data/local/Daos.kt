@@ -19,6 +19,9 @@ interface AccountDao {
     @Query("SELECT * FROM accounts WHERE id = :accountId LIMIT 1")
     suspend fun get(accountId: String): AccountEntity?
 
+    @Query("SELECT * FROM accounts")
+    suspend fun getAllNow(): List<AccountEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(account: AccountEntity)
 
