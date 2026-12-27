@@ -118,6 +118,9 @@ interface SmsInboxDao {
     @Query("UPDATE sms_inbox SET reviewed = 1 WHERE id = :id")
     suspend fun markReviewed(id: String)
 
+    @Query("UPDATE sms_inbox SET accountId = :accountId WHERE id = :id")
+    suspend fun assignAccount(id: String, accountId: String)
+
     @Query("UPDATE sms_inbox SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
     suspend fun moveAccountMessages(sourceAccountId: String, targetAccountId: String): Int
 
