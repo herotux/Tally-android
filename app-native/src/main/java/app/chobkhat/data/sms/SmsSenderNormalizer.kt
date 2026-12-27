@@ -28,6 +28,10 @@ internal object SmsSenderNormalizer {
             "${normalize(sender)}:$receivedAt:$accountId".toByteArray(Charsets.UTF_8)
         ).toString()
 
+    // Backward-compatible identity for callers and rows created before body-aware IDs.
+    fun messageId(sender: String, receivedAt: Long, accountId: String): String =
+        previousMessageId(sender, receivedAt, accountId)
+
     fun legacyMessageId(sender: String, receivedAt: Long, accountId: String): String =
         java.util.UUID.nameUUIDFromBytes(
             "$sender:$receivedAt:$accountId".toByteArray(Charsets.UTF_8)
