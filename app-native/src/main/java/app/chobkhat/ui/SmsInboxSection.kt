@@ -230,8 +230,8 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                     Text("حسابی با اطلاعات قابل استخراج از پیامک ساخته می‌شود. موجودی اولیه صفر است و می‌توانی بعداً اطلاعات حساب را کامل کنی.")
                     OutlinedTextField(newAccountName, { newAccountName = it }, label = { Text("نام حساب") }, singleLine = true)
                     if (identifiers.card.isNotBlank()) Text("شماره کارت شناسایی‌شده: •••• ${identifiers.card.takeLast(4)}")
-                    if (identifiers.account.isNotBlank()) Text("شماره حساب شناسایی‌شده: ${identifiers.account}")
-                    if (identifiers.iban.isNotBlank()) Text("شماره شبا شناسایی‌شده: ${identifiers.iban}")
+                    if (identifiers.account.isNotBlank()) Text("شماره حساب شناسایی‌شده: •••• ${identifiers.account.takeLast(4)}")
+                    if (identifiers.iban.isNotBlank()) Text("شماره شبا شناسایی‌شده: •••• ${identifiers.iban.takeLast(4)}")
                 }
             },
             confirmButton = {
