@@ -213,19 +213,34 @@ fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Un
     val persianDate = remember { SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")) }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("تراکنش‌ها", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("${visible.size} مورد از ${transactions.size} تراکنش",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ChobPageHeader(
+            title = "تراکنش‌ها",
+            subtitle = "${visible.size} مورد از ${transactions.size} تراکنش"
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            TextButton(onClick = onStatementImportClick) { Text("واردسازی") }
+            TextButton(onClick = onDraftsClick) {
+                Text(if (pendingDrafts.isEmpty()) "پیش‌نویس‌ها" else "پیش‌نویس‌ها (${pendingDrafts.size})")
             }
-            TextButton(onClick = onStatementImportClick) { Text("واردسازی") }\n            TextButton(onClick = onDraftsClick) { Text(if (pendingDrafts.isEmpty()) "پیش‌نویس‌ها" else "پیش‌نویس‌ها (${pendingDrafts.size})") }
+            Spacer(Modifier.weight(1f))
             androidx.compose.material3.BadgedBox(badge = {
-                if (pendingSms.isNotEmpty()) androidx.compose.material3.Badge { Text(if (pendingSms.size > 99) "۹۹+" else pendingSms.size.toString()) }
+                if (pendingSms.isNotEmpty()) {
+                    androidx.compose.material3.Badge {
+                        Text(if (pendingSms.size > 99) "۹۹+" else pendingSms.size.toString())
+                    }
+                }
             }) {
                 IconButton(onClick = onSmsReviewClick) {
-                    Icon(Icons.Outlined.Notifications, contentDescription = "پیامک‌های بانکی",
-                        tint = if (pendingSms.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(
+                        Icons.Outlined.Notifications,
+                        contentDescription = "پیامک‌های بانکی",
+                        tint = if (pendingSms.isNotEmpty()) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
