@@ -374,7 +374,7 @@ private fun parseGoalNumber(raw: String): Double? {
     return normalized.toDoubleOrNull()?.takeIf { it.isFinite() }
 }
 
-private fun formatGoalNumber(value: Double): String =
+internal fun formatGoalNumber(value: Double): String =
     java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")).apply {
         maximumFractionDigits = 2
     }.format(value)
