@@ -22,6 +22,7 @@ import app.chobkhat.data.local.AccountSmsSenderEntity
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.SmsInboxEntity
 import app.chobkhat.data.local.TransactionEntity
+import app.chobkhat.data.sms.AccountSmsTemplateParser
 import app.chobkhat.data.sms.BankSmsAnalyzer
 import app.chobkhat.data.sms.SmsImportManager
 import java.util.Date
@@ -124,12 +125,13 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
             messages.forEach { message ->
                 val linkedAccount = accounts.firstOrNull { it.id == message.accountId }
                 val identifiers = remember(message.id) { extractSmsBankIdentifiers(message.body) }
-                val storedBankId = runCatching { JSONObject(linkedAccount?.payloadJson ?: "{}").optString("bankId") }.getOrNull().orEmpty()
-                val detectedBankId = storedBankId.ifBlank { BankSmsAnalyzer.detectBankId(message.sender, message.body) ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban).orEmpty() }
-                val parsed = BankSmsAnalyzer.analyze(message.sender, message.body, detectedBankId)
-                val bankName = smsBankName(parsed?.provider?.takeIf { it != "generic" } ?: detectedBankId.ifBlank { "generic" }, message.sender, message.body)
                 val selectedId = message.accountId ?: selectedAccountIds[message.id].orEmpty()
-                val account = accounts.firstOrNull { it.id == selectedId }
+                val account = accounts.firstOrNull { it.id == selectedId } ?: linkedAccount
+                val storedBankId = runCatching { JSONObject(account?.payloadJson ?: "{}").optString("bankId") }.getOrNull().orEmpty()
+                val detectedBankId = storedBankId.ifBlank { BankSmsAnalyzer.detectBankId(message.sender, message.body) ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban).orEmpty() }
+                val parsed = account?.let { AccountSmsTemplateParser.analyze(it, message.body) }
+                    ?: BankSmsAnalyzer.analyze(message.sender, message.body, detectedBankId)
+                val bankName = smsBankName(detectedBankId.ifBlank { "generic" }, message.sender, message.body)
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
