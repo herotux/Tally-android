@@ -10,23 +10,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 class IncomingSmsReceiver : BroadcastReceiver() {
-    private fun normalizeSender(value: String): String {
-        val normalized = value.map { ch ->
-            when (ch) {
-                in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
-                in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
-                else -> ch
-            }
-        }.joinToString("").lowercase().filter { it.isLetterOrDigit() }
-        return when {
-            normalized.startsWith("0098") -> "0" + normalized.drop(4)
-            normalized.startsWith("98") && normalized.length >= 12 -> "0" + normalized.drop(2)
-            else -> normalized
-        }
-    }
     @Suppress("DEPRECATION")
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
@@ -42,14 +27,14 @@ class IncomingSmsReceiver : BroadcastReceiver() {
 
                 val db = DatabaseProvider.get(context)
                 // Only explicitly linked senders are accepted; normalize punctuation and Iranian number prefixes.
-                val normalizedSender = normalizeSender(sender)
+                val normalizedSender = SmsSenderNormalizer.normalize(sender)
                 val linkedAccounts = db.accountSmsSenders().findEnabledSenders().filter {
-                    normalizeSender(it.sender) == normalizedSender
+                    SmsSenderNormalizer.normalize(it.sender) == normalizedSender
                 }
                 linkedAccounts.forEach { link ->
                     db.smsInbox().insert(
                         SmsInboxEntity(
-                            id = UUID.nameUUIDFromBytes("$sender:$receivedAt:${link.accountId}".toByteArray()).toString(),
+                            id = SmsSenderNormalizer.messageId(sender, receivedAt, link.accountId),
                             sender = sender,
                             body = body,
                             receivedAt = receivedAt,
