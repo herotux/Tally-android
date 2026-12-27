@@ -84,7 +84,13 @@ internal object SmsAccountRouter {
         // Stable fingerprint: duplicate delivery through aliases/listeners must not create
         // another inbox item. Include account routing so an unmatched item never shadows
         // a correctly matched one.
-        val normalizedBody = digits(body).ifBlank { body.lowercase().filter(Char::isLetterOrDigit) }
+        val normalizedBody = body.map { ch ->
+            when (ch) {
+                in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
+                in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+                else -> ch
+            }
+        }.joinToString("").lowercase().filter(Char::isLetterOrDigit)
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(normalizedBody.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
