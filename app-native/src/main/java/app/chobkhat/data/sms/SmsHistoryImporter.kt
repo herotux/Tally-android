@@ -16,7 +16,8 @@ data class SmsImportResult(
     val scanned: Int,
     val imported: Int,
     val duplicates: Int,
-    val ignoredSenders: Int
+    val ignoredSenders: Int,
+    val linkedSenderCount: Int
 )
 
 object SmsHistoryImporter {
@@ -45,7 +46,7 @@ object SmsHistoryImporter {
             val linked = db.accountSmsSenders().findEnabledSenders()
                 .groupBy { SmsSenderNormalizer.normalize(it.sender) }
                 .filterKeys { it.isNotBlank() }
-            if (linked.isEmpty()) return@withContext SmsImportResult(0, 0, 0, 0)
+            if (linked.isEmpty()) return@withContext SmsImportResult(0, 0, 0, 0, 0)
 
             var scanned = 0
             var imported = 0
@@ -96,6 +97,6 @@ object SmsHistoryImporter {
                     }
                 }
             } ?: error("دسترسی به صندوق پیامک گوشی ممکن نیست.")
-            SmsImportResult(scanned, imported, duplicates, ignored)
+            SmsImportResult(scanned, imported, duplicates, ignored, linked.size)
         }
 }
