@@ -26,7 +26,7 @@ object BankStatementImporters {
         '٠' to '0','١' to '1','٢' to '2','٣' to '3','٤' to '4','٥' to '5','٦' to '6','٧' to '7','٨' to '8','٩' to '9')
     fun normalizeDigits(value: String) = value.map { digitMap[it] ?: it }.joinToString("")
 
-    fun parseCsv(text: String) = parseTable(parseDelimited(text.removePrefix("\uFEFF"), ','), "CSV")
+    fun parseCsv(text: String) = parseTable(parseDelimited(text.removePrefix("\uFEFF"), ','), "بانک کشاورزی")
     fun parseText(text: String): StatementParseResult {
         val cleaned = text.removePrefix("\uFEFF").trim()
         val delimiter = listOf('\t',';','|',',').maxByOrNull { ch -> cleaned.lineSequence().take(8).sumOf { line -> line.count { it == ch } } } ?: '\t'
