@@ -118,7 +118,9 @@ internal object SmsAccountRouter {
         // for manual review; never ingest ordinary personal conversations.
         val looksLikeOtp = listOf("رمز پویا", "کد تایید", "کد تأیید", "رمز یکبار مصرف", "otp")
             .any { normalizedText.contains(it) }
-        if (links.isEmpty() && analysis == null && (!looksBankRelated || looksLikeOtp)) return
+        // Never import OTP/verification messages, even when the sender is linked to an account.
+        if (looksLikeOtp) return
+        if (links.isEmpty() && analysis == null && !looksBankRelated) return
 
         val accounts = db.accounts().getAllNow()
         val detectedBankId = BankSmsAnalyzer.detectBankId(sender, body) ?: analysis?.provider ?: "generic"
