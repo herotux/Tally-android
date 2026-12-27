@@ -117,8 +117,6 @@ jobs:
           path: app-native/build/outputs/apk/release/app-native-release.apk
           if-no-files-found: error
 
-      - name: Publish stable debug APK
-        if: github.event_name != 'pull_request' && steps.debugkey.conclusion == 'success'
       - name: Publish unmistakable native APK
         if: github.event_name != 'pull_request' && steps.debugkey.conclusion == 'success'
         env:
