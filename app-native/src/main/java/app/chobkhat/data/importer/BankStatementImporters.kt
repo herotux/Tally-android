@@ -1,0 +1,148 @@
+package app.chobkhat.data.importer
+
+import android.icu.text.SimpleDateFormat
+import android.icu.util.ULocale
+import android.util.Xml
+import app.chobkhat.data.local.TransactionEntity
+import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.TimeZone
+import java.util.zip.ZipInputStream
+
+enum class StatementUnit { RIAL, TOMAN }
+data class StatementTransaction(
+    val dateText: String, val timeText: String, val amount: Long,
+    val direction: Direction, val balance: Long?, val description: String,
+    val serial: String?, val sourceBank: String, val rowNumber: Int
+) { enum class Direction { INCOME, EXPENSE } }
+data class StatementParseResult(val bank: String, val rows: List<StatementTransaction>, val warnings: List<String>)
+
+object BankStatementImporters {
+    private val digitMap = mapOf('۰' to '0','۱' to '1','۲' to '2','۳' to '3','۴' to '4','۵' to '5','۶' to '6','۷' to '7','۸' to '8','۹' to '9',
+        '٠' to '0','١' to '1','٢' to '2','٣' to '3','٤' to '4','٥' to '5','٦' to '6','٧' to '7','٨' to '8','٩' to '9')
+    fun normalizeDigits(value: String) = value.map { digitMap[it] ?: it }.joinToString("")
+
+    fun parseCsv(text: String) = parseTable(parseDelimited(text.removePrefix("\uFEFF"), ','), "بانک کشاورزی")
+    fun parseText(text: String): StatementParseResult {
+        val cleaned = text.removePrefix("\uFEFF").trim()
+        val delimiter = listOf('\t',';','|',',').maxByOrNull { ch -> cleaned.lineSequence().take(8).sumOf { line -> line.count { it == ch } } } ?: '\t'
+        return parseTable(parseDelimited(cleaned, delimiter), "متن")
+    }
+
+    fun parseXlsx(input: InputStream): StatementParseResult {
+        val entries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(input).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.name == "xl/sharedStrings.xml" || entry.name.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml"))) entries[entry.name] = zip.readBytes()
+                zip.closeEntry()
+            }
+        }
+        val shared = entries["xl/sharedStrings.xml"]?.let(::readSharedStrings).orEmpty()
+        val sheet = entries.entries.firstOrNull { it.key.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml")) }?.value
+            ?: error("فایل اکسل شیت قابل‌خواندن ندارد.")
+        return parseTable(readWorksheet(sheet, shared), "مهر ایران / کیوبانک")
+    }
+
+    fun toEntity(accountId: String, accountCurrency: String, sourceUnit: StatementUnit, row: StatementTransaction): TransactionEntity {
+        val amount = convertUnit(row.amount, sourceUnit, accountCurrency)
+        val formatter = SimpleDateFormat("yyyy/MM/dd HH:mm", ULocale("en_US@calendar=persian"))
+        formatter.isLenient = false
+        formatter.timeZone = TimeZone.getDefault()
+        val date = normalizeDigits(row.dateText).replace('-', '/')
+        val time = normalizeDigits(row.timeText).ifBlank { "00:00" }
+        val timestamp = requireNotNull(runCatching { formatter.parse("$date $time") }.getOrNull()) { "تاریخ نامعتبر: $date $time" }.time
+        val fingerprint = row.serial?.takeIf { it.isNotBlank() }?.let { "$accountId|${row.sourceBank}|$it" }
+            ?: listOf(accountId,date,time,amount,row.direction.name,row.description,row.balance ?: "").joinToString("|")
+        val id = MessageDigest.getInstance("SHA-256").digest(fingerprint.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        val payload = JSONObject().apply {
+            put("statementImport", true); put("statementBank", row.sourceBank); put("statementSerial", row.serial ?: "")
+            put("statementBalance", row.balance ?: JSONObject.NULL); put("statementSourceDate", row.dateText)
+            put("statementSourceTime", row.timeText); put("statementRow", row.rowNumber); put("amountUnit", sourceUnit.name)
+        }.toString()
+        return TransactionEntity(id, accountId, row.description.ifBlank { "تراکنش بانکی" },
+            if (row.direction == StatementTransaction.Direction.INCOME) kotlin.math.abs(amount) else -kotlin.math.abs(amount),
+            timestamp, if (row.direction == StatementTransaction.Direction.INCOME) "income" else "expense", payload)
+    }
+
+    private fun convertUnit(value: Long, source: StatementUnit, currency: String): Long {
+        val toman = currency.equals("IRT",true) || currency.equals("TOMAN",true)
+        return when { source == StatementUnit.RIAL && toman -> value / 10L; source == StatementUnit.TOMAN && !toman -> Math.multiplyExact(value,10L); else -> value }
+    }
+    private fun parseTable(records: List<List<String>>, bank: String): StatementParseResult {
+        val hi = records.indexOfFirst { row ->
+            val h=row.joinToString(" ").replace("ي","ی").replace("ك","ک")
+            h.contains("مبلغ") && h.contains("تاریخ") && (h.contains("شرح") || h.contains("نوع تراکنش") || h.contains("نوع عملیات"))
+        }
+        require(hi >= 0) { "سربرگ تراکنش‌ها شناسایی نشد؛ ستون‌های تاریخ، مبلغ و شرح/نوع تراکنش لازم است." }
+        val headers=records[hi].map(::canonical)
+        fun col(vararg aliases:String)=headers.indexOfFirst { h -> aliases.any { h==canonical(it) || h.contains(canonical(it)) } }
+        val dc=col("تاریخ تراکنش","تاریخ"); val tc=col("ساعت تراکنش","ساعت"); val ac=col("مبلغ تراکنش","مبلغ")
+        val bc=col("موجودی","مانده"); val desc=col("شرح تراکنش","شرح","توضیحات")
+        val dir=col("نوع تراکنش","نوع عملیات","وضعیت"); val serial=col("سریال تراکنش","شماره پیگیری","شناسه واریز","سریال")
+        val warnings=mutableListOf<String>()
+        val rows=records.drop(hi+1).mapIndexedNotNull { offset,cells ->
+            fun v(i:Int)=if(i in cells.indices) cells[i].trim() else ""
+            val rawDate=v(dc)
+            val dateParts=rawDate.trim().split(Regex("\\s+"), limit=2)
+            val date=dateParts.firstOrNull().orEmpty()
+            val time=v(tc).ifBlank { dateParts.getOrNull(1).orEmpty() }
+            val amount=number(v(ac))
+            if(date.isBlank() || amount==null || amount==0L) return@mapIndexedNotNull null
+            val d=v(dir).replace("ي","ی").replace("ك","ک")
+            val direction=when {
+                d.contains("واریز") || d.contains("وارد") || d.contains("دریافت") -> StatementTransaction.Direction.INCOME
+                d.contains("برداشت") || d.contains("خارج") || d.contains("پرداخت") -> StatementTransaction.Direction.EXPENSE
+                else -> { warnings += "ردیف ${hi+offset+2}: نوع تراکنش مشخص نیست."; return@mapIndexedNotNull null }
+            }
+            StatementTransaction(date,time,kotlin.math.abs(amount),direction,number(v(bc)),v(desc),v(serial).takeIf { it.isNotBlank() },bank,hi+offset+2)
+        }
+        if(rows.isEmpty()) warnings += "هیچ تراکنش معتبری شناسایی نشد."
+        return StatementParseResult(bank,rows,warnings)
+    }
+    private fun canonical(s:String)=normalizeDigits(s).trim().replace("ي","ی").replace("ك","ک").replace("‌","").replace(" ","").lowercase(Locale.ROOT)
+    private fun number(s:String):Long?=normalizeDigits(s).replace(",","").replace("٬","").replace(" ","").replace("ریال","").replace("تومان","").trim().toLongOrNull()
+
+    private fun parseDelimited(text:String, delimiter:Char):List<List<String>> {
+        val result=mutableListOf<List<String>>(); var row=mutableListOf<String>(); val cell=StringBuilder(); var quoted=false; var i=0
+        while(i<text.length) { val ch=text[i]; when {
+            ch=='"' && quoted && i+1<text.length && text[i+1]=='"' -> { cell.append('"'); i++ }
+            ch=='"' -> quoted=!quoted
+            ch==delimiter && !quoted -> { row+=cell.toString(); cell.clear() }
+            (ch=='\n'||ch=='\r') && !quoted -> { if(ch=='\r'&&i+1<text.length&&text[i+1]=='\n') i++; row+=cell.toString(); if(row.any{it.isNotBlank()}) result+=row; row=mutableListOf(); cell.clear() }
+            else -> cell.append(ch)
+        }; i++ }
+        row+=cell.toString(); if(row.any{it.isNotBlank()}) result+=row
+        return result
+    }
+    private fun readSharedStrings(bytes:ByteArray):List<String> {
+        val p=Xml.newPullParser(); p.setInput(ByteArrayInputStream(bytes),"UTF-8"); val out=mutableListOf<String>(); val b=StringBuilder(); var inside=false; var e=p.eventType
+        while(e!=XmlPullParser.END_DOCUMENT) { when(e) {
+            XmlPullParser.START_TAG -> if(p.name=="si"){inside=true;b.clear()}
+            XmlPullParser.TEXT -> if(inside)b.append(p.text)
+            XmlPullParser.END_TAG -> if(p.name=="si"){out+=b.toString();inside=false}
+        }; e=p.next() }; return out
+    }
+    private fun readWorksheet(bytes:ByteArray,shared:List<String>):List<List<String>> {
+        val p=Xml.newPullParser(); p.setInput(ByteArrayInputStream(bytes),"UTF-8"); val rows=mutableListOf<List<String>>()
+        var row:MutableMap<Int,String>?=null; var index=0; var type=""; var value=""; var inValue=false; var e=p.eventType
+        while(e!=XmlPullParser.END_DOCUMENT) { when(e) {
+            XmlPullParser.START_TAG -> when(p.name) {
+                "row" -> row=mutableMapOf()
+                "c" -> { index=columnIndex(p.getAttributeValue(null,"r")?:"A1"); type=p.getAttributeValue(null,"t")?:""; value="" }
+                "v","t" -> inValue=true
+            }
+            XmlPullParser.TEXT -> if(inValue)value+=p.text
+            XmlPullParser.END_TAG -> when(p.name) {
+                "v","t" -> inValue=false
+                "c" -> row?.set(index,if(type=="s")shared.getOrNull(value.toIntOrNull()?:-1).orEmpty() else value)
+                "row" -> { val m=row.orEmpty(); rows+=(0..(m.keys.maxOrNull()?:-1)).map{m[it].orEmpty()}; row=null }
+            }
+        }; e=p.next() }; return rows
+    }
+    private fun columnIndex(ref:String):Int { var n=0; ref.takeWhile{it.isLetter()}.forEach{n=n*26+(it.uppercaseChar()-'A'+1)}; return n-1 }
+}

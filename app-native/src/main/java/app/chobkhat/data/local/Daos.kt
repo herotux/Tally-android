@@ -19,6 +19,9 @@ interface AccountDao {
     @Query("SELECT * FROM accounts WHERE id = :accountId LIMIT 1")
     suspend fun get(accountId: String): AccountEntity?
 
+    @Query("SELECT * FROM accounts")
+    suspend fun getAllNow(): List<AccountEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(account: AccountEntity)
 
@@ -117,6 +120,9 @@ interface SmsInboxDao {
 
     @Query("UPDATE sms_inbox SET reviewed = 1 WHERE id = :id")
     suspend fun markReviewed(id: String)
+
+    @Query("UPDATE sms_inbox SET accountId = :accountId WHERE id = :id")
+    suspend fun assignAccount(id: String, accountId: String)
 
     @Query("UPDATE sms_inbox SET accountId = :targetAccountId WHERE accountId = :sourceAccountId")
     suspend fun moveAccountMessages(sourceAccountId: String, targetAccountId: String): Int
@@ -475,4 +481,20 @@ interface FinancialCommitmentDao {
 
     @Query("UPDATE financial_commitments SET status = :status WHERE id = :id")
     suspend fun setStatus(id: String, status: String)
+}
+
+
+@Dao
+interface TransactionDraftDao {
+    @Query("SELECT * FROM transaction_drafts ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<TransactionDraftEntity>>
+
+    @Query("SELECT * FROM transaction_drafts WHERE id = :id LIMIT 1")
+    suspend fun get(id: String): TransactionDraftEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: TransactionDraftEntity)
+
+    @Query("DELETE FROM transaction_drafts WHERE id = :id")
+    suspend fun delete(id: String): Int
 }

@@ -210,14 +210,14 @@ private val accountBankRegistry = listOf(
     AccountBankDefinition("central-bank", "010", listOf("636795"))
 )
 
-private fun bankIdFromCard(card: String): String? {
+internal fun bankIdFromCard(card: String): String? {
     val digits = accountDigits(card)
     return accountBankRegistry.flatMap { bank -> bank.bins.map { it to bank } }
         .sortedByDescending { it.first.length }
         .firstOrNull { (prefix, _) -> digits.startsWith(prefix) }?.second?.id
 }
 
-private fun bankIdFromSheba(sheba: String): String? {
+internal fun bankIdFromSheba(sheba: String): String? {
     val compact = sheba.trim().uppercase().replace(" ", "")
     if (!validSheba(compact)) return null
     val code = compact.substring(4, 7)
@@ -283,6 +283,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var chosen by remember { mutableStateOf(setOf<String>()) }
     var manualSender by remember { mutableStateOf("") }
     var showSenderPicker by remember { mutableStateOf(false) }
+    var smsTemplateAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val loanRecords by db.tallyBackup().observeOperationalRecords("loans").collectAsState(initial = emptyList())
     val assetRecords by db.tallyBackup().observeOperationalRecords("assets").collectAsState(initial = emptyList())
@@ -1206,6 +1207,13 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         }
                     }) { Text("بلو؛ دریافت اعلان") }
                 }
+                Text("تنظیمات پیشرفته پیامک", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                OutlinedButton(
+                    onClick = { smsTemplateAccount = account; selectedAccount = null },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("تعریف قالب اختصاصی واریز و برداشت")
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(manualSender, { manualSender = it }, modifier = Modifier.weight(1f),
                         label = { Text("شماره فرستنده جدید") }, singleLine = true)
@@ -1394,6 +1402,23 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                 }) { Text("اشتراک‌گذاری") }
             },
             dismissButton = { TextButton(onClick = { showShareDialog = false }) { Text("انصراف") } }
+        )
+    }
+
+    smsTemplateAccount?.let { templateAccount ->
+        AccountSmsTemplateEditor(
+            account = templateAccount,
+            onDismiss = {
+                smsTemplateAccount = null
+                selectedAccount = templateAccount
+            },
+            onSave = { updated ->
+                scope.launch {
+                    db.accounts().upsert(updated)
+                    smsTemplateAccount = null
+                    selectedAccount = updated
+                }
+            }
         )
     }
 

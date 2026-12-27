@@ -220,3 +220,22 @@ data class FinancialCommitmentEntity(
     val payloadJson: String = "{}",
     val createdAt: Long = System.currentTimeMillis()
 )
+
+
+/** A transaction captured quickly and completed later by the user. Drafts never affect account balances. */
+@Entity(tableName = "transaction_drafts", indices = [Index(value = ["updatedAt"])])
+data class TransactionDraftEntity(
+    @PrimaryKey val id: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val kind: String = "expense",
+    val title: String = "",
+    val amountMinor: Long? = null,
+    val category: String = "",
+    val description: String = "",
+    val accountId: String = "",
+    val occurredAtEpochMillis: Long = System.currentTimeMillis(),
+    val imageUrisJson: String = "[]",
+    val audioPath: String = "",
+    @ColumnInfo(defaultValue = "''") val targetAccountId: String = ""
+)

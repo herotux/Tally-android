@@ -264,8 +264,6 @@ fun HomeScreen(
             Surface(modifier = Modifier.weight(1f).clickable { showPeriodDialog = true }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Text(monthLabel, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.width(7.dp))
-                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "انتخاب بازه زمانی", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             IconButton(enabled = selectedRange.end < now, onClick = {
@@ -385,17 +383,14 @@ fun HomeScreen(
                         }
                     }
             },
-            "sms" to {
-                    SmsInboxSection()
-            },
         )
         val prefs = context.getSharedPreferences("chobkhat_preferences", android.content.Context.MODE_PRIVATE)
-        val savedOrder = (prefs.getString("home_section_order", null) ?: "balance,chart,monthly,weekly,accounts,recent,sms")
+        val savedOrder = (prefs.getString("home_section_order", null) ?: "balance,chart,monthly,weekly,accounts,recent")
             .split(",").map { it.trim() }.filter { it in homeSections }.distinct()
         val sectionOrder = savedOrder + homeSections.keys.filter { it !in savedOrder }
         val visibleSections = remember(prefs) {
             prefs.getStringSet("home_visible_sections", null)
-                ?: setOf("balance", "chart", "monthly", "weekly", "accounts", "recent", "sms")
+                ?: setOf("balance", "chart", "monthly", "weekly", "accounts", "recent")
         }
         sectionOrder.filter { it in visibleSections }.forEach { section -> homeSections[section]?.invoke() }
         Spacer(Modifier.height(8.dp))

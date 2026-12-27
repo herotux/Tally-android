@@ -56,6 +56,7 @@ fun CreateExpenseScreen(
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var receiptPaths by remember { mutableStateOf(emptyList<String>()) }
 
     LaunchedEffect(accounts) {
         if (selectedAccountId == null) selectedAccountId = accounts.firstOrNull()?.id
@@ -161,6 +162,7 @@ fun CreateExpenseScreen(
         )
 
         OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#خرید_خانه، #خوراک، #ضروری") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, singleLine = true)
+        ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
 
         if (accounts.isEmpty()) {
             Text(
@@ -195,7 +197,7 @@ fun CreateExpenseScreen(
                                         amountMinor = -amount,
                                         occurredAtEpochMillis = System.currentTimeMillis(),
                                         kind = "expense",
-                                        payloadJson = org.json.JSONObject().put("category", category).put("counterpartyId", selectedCounterpartyId.orEmpty()).put("hashtags", parseTransactionHashtags(hashtagsText)).toString()
+                                        payloadJson = org.json.JSONObject().put("category", category).put("counterpartyId", selectedCounterpartyId.orEmpty()).put("hashtags", parseTransactionHashtags(hashtagsText)).put("receiptImagePaths", org.json.JSONArray().apply { receiptPaths.forEach(::put) }).toString()
                                     )
                                 )
                                 database.accounts().adjustBalance(account.id, -amount)
