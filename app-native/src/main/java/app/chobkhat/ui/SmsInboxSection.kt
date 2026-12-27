@@ -73,6 +73,13 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                             Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(message.receivedAt)),
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        if (message.accountId == null) {
+                            Text(
+                                "حساب نامشخص؛ شماره حساب این پیامک با حساب‌های معرفی‌شده تطبیق داده نشد و به هیچ حسابی متصل نشده است.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                         Text(message.body, style = MaterialTheme.typography.bodyMedium)
                         OutlinedButton(onClick = {
                             scope.launch { db.smsInbox().markReviewed(message.id) }
