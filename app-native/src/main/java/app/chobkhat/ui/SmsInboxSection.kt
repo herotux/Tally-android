@@ -125,7 +125,11 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                 scope.launch {
                                     runCatching { SmsHistoryImporter.importRange(context, startDate, endDate) }
                                         .onSuccess { result ->
-                                            importSummary = "بررسی‌شده: ${result.scanned} پیامک • واردشده: ${result.imported} • تکراری/قبلاً ثبت‌شده: ${result.duplicates} • پیامک با فرستنده نامرتبط: ${result.ignoredSenders}"
+                                            importSummary = if (result.linkedSenderCount == 0) {
+                                                "هنوز فرستنده پیامک بانکی به هیچ حسابی متصل نشده است. ابتدا فرستنده بانک را در تنظیمات همان حساب ثبت کن."
+                                            } else {
+                                                "بررسی‌شده: ${result.scanned} پیامک • واردشده: ${result.imported} • تکراری/قبلاً ثبت‌شده: ${result.duplicates} • پیامک با فرستنده نامرتبط: ${result.ignoredSenders}"
+                                            }
                                         }
                                         .onFailure { importError = it.message ?: "خواندن پیامک‌ها انجام نشد." }
                                     importing = false
