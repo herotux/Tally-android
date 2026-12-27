@@ -40,6 +40,8 @@ internal object SmsAccountRouter {
         }
         return when {
             matches.size == 1 -> matches.single().first
+            matches.size > 1 -> null
+            accounts.size == 1 && digits(accounts.single().second).length < 8 -> accounts.single().first
             else -> null
         }
     }
