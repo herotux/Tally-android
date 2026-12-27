@@ -456,7 +456,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
         TransactionEditSheet(
             item = tx, transferInfo = transfer, accounts = accounts.filter { !it.archived },
             counterparties = counterparties, onDismiss = { editingId = null },
-            onSave = { title, amount, destinationAmount, accountId, destinationId, dateMillis, category, description, personId ->
+            onSave = { title, amount, destinationAmount, accountId, destinationId, dateMillis, category, description, personId, receiptPaths ->
                 scope.launch {
                     runCatching {
                         db.withTransaction {
@@ -472,8 +472,9 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                     db.accounts().adjustBalance(sourceOld.accountId, -sourceOld.amountMinor)
                                     db.accounts().adjustBalance(destinationOld.accountId, -destinationOld.amountMinor)
                                     val group = transactionMeta(sourceOld).optString("transferGroupId").ifBlank { UUID.randomUUID().toString() }
-                                    val sourceMeta = transactionMeta(sourceOld).put("transferGroupId", group).put("category", "جابجایی").put("description", description)
-                                    val destMeta = transactionMeta(destinationOld).put("transferGroupId", group).put("category", "جابجایی")
+                                    val receiptArray = org.json.JSONArray().apply { receiptPaths.forEach(::put) }
+                                    val sourceMeta = transactionMeta(sourceOld).put("transferGroupId", group).put("category", "جابجایی").put("description", description).put("receiptImagePaths", receiptArray)
+                                    val destMeta = transactionMeta(destinationOld).put("transferGroupId", group).put("category", "جابجایی").put("receiptImagePaths", receiptArray)
                                     db.transactions().upsert(sourceOld.copy(accountId = accountId, title = title, amountMinor = -amount,
                                         occurredAtEpochMillis = dateMillis, payloadJson = sourceMeta.toString()))
                                     db.transactions().upsert(destinationOld.copy(accountId = targetTo, title = title, amountMinor = destinationAmount,
@@ -485,6 +486,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                         .put("destinationAccountId", targetTo).put("to", targetTo)
                                         .put("toAmount", destinationAmount).put("amount", amount)
                                         .put("category", "جابجایی").put("description", description)
+                                        .put("receiptImagePaths", org.json.JSONArray().apply { receiptPaths.forEach(::put) })
                                     db.transactions().upsert(current.copy(accountId = accountId, title = title, amountMinor = amount,
                                         occurredAtEpochMillis = dateMillis, payloadJson = meta.toString()))
                                 }
@@ -499,6 +501,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier) {
                                 }
                                 val meta = transactionMeta(current).put("category", category).put("description", description)
                                     .put("counterpartyId", personId.orEmpty())
+                                    .put("receiptImagePaths", org.json.JSONArray().apply { receiptPaths.forEach(::put) })
                                 db.accounts().adjustBalance(current.accountId, -transactionBalanceDelta(current))
                                 db.accounts().adjustBalance(accountId, newDelta)
                                 db.transactions().upsert(current.copy(accountId = accountId, title = title, amountMinor = signed,
@@ -598,7 +601,7 @@ private fun DetailLine(label: String, value: String) {
 private fun TransactionEditSheet(
     item: TransactionEntity, transferInfo: TransferInfo?, accounts: List<AccountEntity>,
     counterparties: List<CounterpartyEntity>, onDismiss: () -> Unit,
-    onSave: (String, Long, Long, String, String?, Long, String, String, String?) -> Unit
+    onSave: (String, Long, Long, String, String?, Long, String, String, String?, List<String>) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val db = remember(context) { DatabaseProvider.get(context) }
@@ -612,6 +615,7 @@ private fun TransactionEditSheet(
     var category by remember(item.id) { mutableStateOf(transactionMeta(item).optString("category")) }
     var description by remember(item.id) { mutableStateOf(transactionMeta(item).optString("description")) }
     var personId by remember(item.id) { mutableStateOf(transactionMeta(item).optString("counterpartyId").takeIf { it.isNotBlank() }) }
+    var receiptPaths by remember(item.id) { mutableStateOf(runCatching { val array = transactionMeta(item).optJSONArray("receiptImagePaths") ?: org.json.JSONArray(); (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) } }.getOrDefault(emptyList())) }
     var showDate by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val dateLabel = SimpleDateFormat("EEEE d MMMM yyyy", ULocale("fa_IR@calendar=persian")).format(Date(dateMillis))
@@ -636,6 +640,7 @@ private fun TransactionEditSheet(
                 OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, singleLine = true)
                 CounterpartyPicker(database = db, selectedId = personId, onSelected = { personId = it?.id }, label = "طرف‌حساب")
             }
+            ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             Button(onClick = {
                 val n = amount.toLongOrNull()
@@ -646,7 +651,7 @@ private fun TransactionEditSheet(
                     accountId.isBlank() -> error = "حساب را انتخاب کن."
                     isTransfer && (destinationId.isBlank() || destinationId == accountId) -> error = "حساب مقصد باید متفاوت باشد."
                     else -> onSave(title.trim(), n, destinationValue, accountId, if (isTransfer) destinationId else null,
-                        dateMillis, category, description.trim(), personId)
+                        dateMillis, category, description.trim(), personId, receiptPaths)
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره تغییرات") }
         }
