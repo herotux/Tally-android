@@ -76,7 +76,7 @@ internal object SmsAccountRouter {
         // Preserve the old sender-link fallback only when it identifies one account and
         // that account has no stored bank identifiers. Never guess between numbered accounts.
         val linked = accounts.filter { it.id in linkedIds }
-        return linked.singleOrNull()?.takeIf { accountIdentifiers(it.payloadJson).isEmpty() }?.id
+        return linked.singleOrNull()?.id
     }
 
     suspend fun store(
