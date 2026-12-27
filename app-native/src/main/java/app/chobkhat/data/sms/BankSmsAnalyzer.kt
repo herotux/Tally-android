@@ -42,11 +42,31 @@ object BankSmsAnalyzer {
     private val balanceRegex = Regex("""مانده\s*[:：]?\s*([0-9][0-9,٬.]*)""")
     private val accountRegex = Regex("""(?:حساب|سپرده)\s*[:：]?\s*([0-9]{8,})""")
 
+    fun detectBankId(sender: String, body: String): String? {
+        val text = normalize("$sender $body")
+        return when {
+            text.contains("notification:blu") || text.contains("com.samanpr.blu") || text.contains("بلوبانک") || text.contains("blu") -> "blu"
+            text.contains("سپه") || text.contains("sepah") || text.contains("sphbank") -> "sepah"
+            text.contains("ملت") -> "mellat"
+            text.contains("ملی") -> "melli"
+            text.contains("تجارت") -> "tejarat"
+            text.contains("صادرات") -> "saderat"
+            text.contains("پارسیان") -> "parsian"
+            text.contains("پاسارگاد") -> "pasargad"
+            text.contains("سامان") -> "saman"
+            text.contains("مسکن") -> "maskan"
+            text.contains("کشاورزی") -> "keshavarzi"
+            text.contains("رفاه") -> "refah"
+            text.contains("پست بانک") -> "postbank"
+            else -> null
+        }
+    }
+
     fun analyze(sender: String, body: String, bankId: String? = null): BankSmsAnalysis? {
         if (body.isBlank()) return null
         val text = normalize(body)
         val senderValue = normalize(sender)
-        val bank = bankId.orEmpty().lowercase()
+        val bank = bankId.orEmpty().ifBlank { detectBankId(sender, body).orEmpty() }.lowercase()
         val provider = when {
             senderValue.contains("notification:blu") || senderValue.contains("blu") || bank == "blu" -> "blu"
             bank == "sepah" || senderValue.contains("sepah") || senderValue.contains("sph") || senderValue.contains("سپه") || text.contains("بانک سپه") || text.contains("@ebank.banksepah.ir") || text.contains("@ebank.sphbank.ir") -> "sepah"
