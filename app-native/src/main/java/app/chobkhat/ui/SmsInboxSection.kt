@@ -127,7 +127,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                 val storedBankId = runCatching { JSONObject(linkedAccount?.payloadJson ?: "{}").optString("bankId") }.getOrNull().orEmpty()
                 val detectedBankId = storedBankId.ifBlank { BankSmsAnalyzer.detectBankId(message.sender, message.body) ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban).orEmpty() }
                 val parsed = BankSmsAnalyzer.analyze(message.sender, message.body, detectedBankId)
-                val bankName = smsBankName(parsed?.provider ?: detectedBankId.ifBlank { "generic" }, message.sender, message.body)
+                val bankName = smsBankName(parsed?.provider?.takeIf { it != "generic" } ?: detectedBankId.ifBlank { "generic" }, message.sender, message.body)
                 val selectedId = message.accountId ?: selectedAccountIds[message.id].orEmpty()
                 val account = accounts.firstOrNull { it.id == selectedId }
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
