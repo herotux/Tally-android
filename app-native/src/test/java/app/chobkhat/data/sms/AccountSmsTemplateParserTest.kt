@@ -1,24 +1,13 @@
 package app.chobkhat.data.sms
 
-import app.chobkhat.data.local.AccountEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import org.json.JSONObject
 
 class AccountSmsTemplateParserTest {
-    private fun account(income: String, expense: String, unit: String = "IRR") = AccountEntity(
-        id = "a", name = "حساب آزمایشی", balanceMinor = 0L,
-        payloadJson = JSONObject()
-            .put("smsIncomeTemplate", income)
-            .put("smsExpenseTemplate", expense)
-            .put("smsTemplateUnit", unit)
-            .toString()
-    )
-
     @Test fun matchesPersianDepositAndBalance() {
-        val result = AccountSmsTemplateParser.analyze(
-            account("واریز مبلغ {amount} ریال مانده {balance}", ""),
+        val result = AccountSmsTemplateParser.match(
+            "واریز مبلغ {amount} ریال مانده {balance}", "income", "IRR",
             "بانک نمونه: واریز مبلغ 2,500,000 ریال مانده 8,000,000"
         )
         assertEquals("income", result?.kind)
@@ -27,8 +16,8 @@ class AccountSmsTemplateParserTest {
     }
 
     @Test fun matchesWithdrawalAndTomanUnit() {
-        val result = AccountSmsTemplateParser.analyze(
-            account("", "خرید {amount} تومان از کارت", "IRT"),
+        val result = AccountSmsTemplateParser.match(
+            "خرید {amount} تومان از کارت", "expense", "IRT",
             "خرید ۱۲۵٬۰۰۰ تومان از کارت"
         )
         assertEquals("expense", result?.kind)
@@ -36,13 +25,13 @@ class AccountSmsTemplateParserTest {
     }
 
     @Test fun requiresAmountPlaceholderAndMatchingLiteralText() {
-        assertNull(AccountSmsTemplateParser.analyze(account("واریز مبلغ", ""), "واریز مبلغ 5000"))
-        assertNull(AccountSmsTemplateParser.analyze(account("برداشت {amount}", ""), "واریز 5000"))
+        assertNull(AccountSmsTemplateParser.match("واریز مبلغ", "income", "IRR", "واریز مبلغ 5000"))
+        assertNull(AccountSmsTemplateParser.match("برداشت {amount}", "expense", "IRR", "واریز 5000"))
     }
 
     @Test fun extractsAccountNumberWhenDefined() {
-        val result = AccountSmsTemplateParser.analyze(
-            account("واریز {amount} به حساب {account}", ""),
+        val result = AccountSmsTemplateParser.match(
+            "واریز {amount} به حساب {account}", "income", "IRR",
             "واریز 100000 به حساب 123456789012"
         )
         assertEquals("123456789012", result?.accountNumber)
