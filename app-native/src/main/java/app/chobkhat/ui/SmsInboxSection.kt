@@ -50,7 +50,13 @@ private fun smsBankName(provider: String, sender: String, body: String): String 
 
 private data class SmsBankIdentifiers(val card: String, val account: String, val iban: String)
 private fun extractSmsBankIdentifiers(body: String): SmsBankIdentifiers {
-    val normalized = smsDigits(body)
+    val normalized = body.map { ch ->
+        when (ch) {
+            in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar()
+            in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar()
+            else -> ch
+        }
+    }.joinToString("")
     val card = Regex("""(?<!\d)(\d{16})(?!\d)""").find(normalized)?.groupValues?.get(1).orEmpty()
     val account = Regex("""(?:حساب|سپرده)\s*[:：]?\s*([0-9۰-۹]{8,20})""").find(body)
         ?.groupValues?.get(1)?.let(::smsDigits).orEmpty()
