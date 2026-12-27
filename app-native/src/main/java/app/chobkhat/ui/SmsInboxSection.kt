@@ -32,7 +32,8 @@ import app.chobkhat.core.date.financeNextMonth
 import app.chobkhat.core.date.financeTodayDate
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.sms.SmsHistoryImporter
-import java.text.DateFormat
+import android.icu.text.SimpleDateFormat
+import android.icu.util.ULocale
 import java.util.Date
 import kotlinx.coroutines.launch
 
@@ -155,7 +156,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(message.sender.ifBlank { "فرستنده نامشخص" }, style = MaterialTheme.typography.titleSmall)
-                            Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(message.receivedAt)),
+                            Text(SimpleDateFormat("d MMM yyyy، HH:mm", ULocale("fa_IR@calendar=persian")).format(Date(message.receivedAt)),
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(message.body, style = MaterialTheme.typography.bodyMedium)
