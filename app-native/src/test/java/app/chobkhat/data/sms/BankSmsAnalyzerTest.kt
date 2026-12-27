@@ -49,4 +49,40 @@ class BankSmsAnalyzerTest {
         assertEquals("blu", parsed!!.provider)
         assertEquals("expense", parsed.kind)
     }
+
+    @Test fun bluLegacyNotificationPhraseRecognizesWithdrawal() {
+        val parsed = BankSmsAnalyzer.analyze(
+            "notification:blu",
+            "بلو\\nبرداشت پول\\nحمید عزیز، 1,300,000 ریال از حساب شما پرید\\nموجودی: 3,234,807 ریال\\n13:54\\n1405.09.24",
+            null
+        )
+        assertNotNull(parsed)
+        assertEquals("blu", parsed!!.provider)
+        assertEquals("expense", parsed.kind)
+        assertEquals(1_300_000L, parsed.amountMinor)
+        assertEquals(3_234_807L, parsed.balanceAfterMinor)
+    }
+
+    @Test fun bluLegacyTransferNotificationIsWithdrawalWhenMoneyLeavesAccount() {
+        val parsed = BankSmsAnalyzer.analyze(
+            "notification:blu",
+            "بلو\\nانتقال پل\\nحمید عزیز، 100,000,000 ریال از حساب شما پرید\\nموجودی: 4,534,807 ریال",
+            null
+        )
+        assertNotNull(parsed)
+        assertEquals("expense", parsed!!.kind)
+        assertEquals(100_000_000L, parsed.amountMinor)
+    }
+
+    @Test fun bluLegacyDepositPhraseRecognizesIncome() {
+        val parsed = BankSmsAnalyzer.analyze(
+            "notification:blu",
+            "بلو\\nواریز وجه\\n2,500,000 ریال به حساب شما نشست\\nموجودی: 5,000,000 ریال",
+            null
+        )
+        assertNotNull(parsed)
+        assertEquals("income", parsed!!.kind)
+        assertEquals(2_500_000L, parsed.amountMinor)
+        assertEquals(5_000_000L, parsed.balanceAfterMinor)
+    }
 }
