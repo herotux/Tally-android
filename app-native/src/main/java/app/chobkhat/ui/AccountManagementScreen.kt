@@ -283,7 +283,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
     var chosen by remember { mutableStateOf(setOf<String>()) }
     var manualSender by remember { mutableStateOf("") }
     var showSenderPicker by remember { mutableStateOf(false) }
-    var showSmsTemplateEditor by remember { mutableStateOf(false) }
+    var smsTemplateAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val loanRecords by db.tallyBackup().observeOperationalRecords("loans").collectAsState(initial = emptyList())
     val assetRecords by db.tallyBackup().observeOperationalRecords("assets").collectAsState(initial = emptyList())
@@ -1208,11 +1208,12 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                         }
                     }) { Text("بلو؛ دریافت اعلان") }
                 }
+                Text("تنظیمات پیشرفته پیامک", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 OutlinedButton(
-                    onClick = { showSmsTemplateEditor = true },
+                    onClick = { smsTemplateAccount = account; selectedAccount = null },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("قالب پیامک اختصاصی واریز و برداشت")
+                    Text("تعریف قالب اختصاصی واریز و برداشت")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(manualSender, { manualSender = it }, modifier = Modifier.weight(1f),
@@ -1405,15 +1406,18 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
         )
     }
 
-    if (showSmsTemplateEditor && account != null) {
+    smsTemplateAccount?.let { templateAccount ->
         AccountSmsTemplateEditor(
-            account = account,
-            onDismiss = { showSmsTemplateEditor = false },
+            account = templateAccount,
+            onDismiss = {
+                smsTemplateAccount = null
+                selectedAccount = templateAccount
+            },
             onSave = { updated ->
                 scope.launch {
                     db.accounts().upsert(updated)
+                    smsTemplateAccount = null
                     selectedAccount = updated
-                    showSmsTemplateEditor = false
                 }
             }
         )
