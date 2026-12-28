@@ -171,4 +171,74 @@ class BankSmsAnalyzerTest {
         assertEquals(850_000L, parsed.amountMinor)
     }
 
+
+
+    @Test fun genericRejectsBareDepositColonWithoutBankEvidence() {
+        assertNull(BankSmsAnalyzer.analyze("100", "واریز: ۳,۶۰۰,۰۰۰ ریال", null))
+    }
+
+    @Test fun genericRejectsAmountWithoutLedgerVerb() {
+        assertNull(BankSmsAnalyzer.analyze("100", "مبلغ ۳,۶۰۰,۰۰۰ ریال مانده ۵,۰۰۰,۰۰۰ ریال", null))
+    }
+
+    @Test fun genericRejectsFailedTransactionEvenWhenItHasBankEvidence() {
+        assertNull(BankSmsAnalyzer.analyze(
+            "100",
+            "بانک نمونه برداشت از حساب مبلغ ۸۵۰,۰۰۰ ریال انجام نشد",
+            null
+        ))
+    }
+
+    @Test fun genericRejectsCarrierPackageAdvertisementEvenWhenItContainsAmount() {
+        assertNull(BankSmsAnalyzer.analyze(
+            "MCI",
+            "همراه اول بسته اینترنت ۱۰ گیگابایتی با مبلغ ۱۲۰,۰۰۰ ریال فقط امروز",
+            null
+        ))
+    }
+
+    @Test fun genericAcceptsDebitWithExplicitAccountAndBalanceEvidence() {
+        val parsed = BankSmsAnalyzer.analyze(
+            "100",
+            "برداشت از حساب مبلغ ۸۵۰,۰۰۰ ریال مانده ۲,۰۰۰,۰۰۰ ریال",
+            null
+        )
+        assertNotNull(parsed)
+        assertEquals("expense", parsed!!.kind)
+        assertEquals(850_000L, parsed.amountMinor)
+    }
+
+    @Test fun genericDoesNotRejectBankTransactionBecauseDescriptionContainsChargeWord() {
+        val parsed = BankSmsAnalyzer.analyze(
+            "100",
+            "برداشت از حساب مبلغ ۱۰۰,۰۰۰ ریال بابت شارژ کیف پول مانده ۹۰۰,۰۰۰ ریال",
+            null
+        )
+        assertNotNull(parsed)
+        assertEquals("expense", parsed!!.kind)
+    }
+
+    @Test fun sepahRejectsNonCanonicalDepositWithoutColon() {
+        assertNull(BankSmsAnalyzer.analyze(
+            "100",
+            "بانک سپه واریز ۳,۶۰۰,۰۰۰ ریال حساب:۲۰۳۰۳۳۲۰۱۰۸ مانده:۵,۰۰۰,۰۰۰",
+            "sepah"
+        ))
+    }
+
+    @Test fun classifierSeparatesOtpSecurityAndUnknownMessages() {
+        assertEquals(
+            SmsMessageClass.OTP,
+            SmsMessageClassifier.classify("100", "رمز پویا: ۱۲۳۴۵۶")
+        )
+        assertEquals(
+            SmsMessageClass.SECURITY,
+            SmsMessageClassifier.classify("100", "ورود به موبایل بانک با موفقیت انجام شد")
+        )
+        assertEquals(
+            SmsMessageClass.UNKNOWN,
+            SmsMessageClassifier.classify("100", "واریز: ۳۰۰,۰۰۰ ریال")
+        )
+    }
+
 }
