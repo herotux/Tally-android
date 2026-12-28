@@ -123,7 +123,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                     placeholder = { Text("توضیحات") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null) },
                     trailingIcon = { TinyAsrVoiceButton(onText = { description = it }) },
                     singleLine = true, shape = RoundedCornerShape(16.dp))
-                OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#حقوق، #خرید_خانه، #قسط") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, trailingIcon = { TinyAsrVoiceButton(onText = { hashtagsText = it }) }, singleLine = true, shape = RoundedCornerShape(16.dp))
+                OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#حقوق، #خرید_خانه، #قسط") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, singleLine = true, shape = RoundedCornerShape(16.dp))
                 ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
                 if (type != "transfer") {
                     CounterpartyPicker(
