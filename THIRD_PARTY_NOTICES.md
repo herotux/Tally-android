@@ -10,3 +10,10 @@ Tally's own code is under the [MIT License](LICENSE). It ships with these third-
 | [AndroidX WebKit](https://developer.android.com/jetpack/androidx/releases/webkit) 1.11.0 | Gradle dependency | [Apache License 2.0](LICENSES/Apache-2.0.txt) |
 
 The Material Symbols glyphs are used unmodified apart from being subset. The Onest font files are unmodified.
+
+| [TinyASR](https://github.com/dkaraush/tinyasr) Rust speech-recognition engine and Persian `fa.tzf.gz` model | `app-native/src/main/cpp/`, downloaded on first use | [GNU GPL v3 or later](LICENSES/GPL-3.0.txt) |
+| [Silero VAD](https://github.com/snakers4/silero-vad), distributed in the official TinyASR model repository | Downloaded with the TinyASR model assets | MIT; see the upstream TinyASR model repository notices |
+
+TinyASR is pinned to upstream commit `39021c5372df3d311c9968583c60331e03ab097b`. The Persian model is downloaded from the official Hugging Face repository and verified against SHA-256 `88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f`. The VAD archive is verified against SHA-256 `4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13`.
+
+The corresponding TinyASR source is available at https://github.com/dkaraush/tinyasr at the pinned revision above. The JNI bridge and build script are included in this repository. When distributing the combined application, provide the complete corresponding source and build instructions as required by GPL-3.0-or-later.
