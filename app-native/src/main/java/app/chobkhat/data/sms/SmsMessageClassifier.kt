@@ -35,7 +35,7 @@ internal object SmsMessageClassifier {
         .replace("\u200c", "")
         .lowercase()
 
-    private val amountPattern = Regex("""(?:مبلغ\s*[:：]?\s*[0-9][0-9,٬.]*|[0-9][0-9,٬.]*\s*(?:ریال|تومان))""")
+    private val amountPattern = Regex("""(?:مبلغ\s*[:：]?\s*[0-9][0-9,٬.]*|(?:واریز|وصول|برداشت|خرید\s*اینترنتی)\s*[:：]\s*[0-9][0-9,٬.]*|[0-9][0-9,٬.]*\s*(?:ریال|تومان))""")
     private val numericPattern = Regex("""[0-9][0-9,٬.]*""")
     private val ledgerVerbPattern = Regex(
         """(?:واریز|وصول|برداشت|خرید\s*(?:اینترنتی|با\s*کارت)|تراکنش\s*خرید|کسر\s*از\s*(?:حساب|کارت)|پرداخت\s*از\s*(?:حساب|کارت))"""
