@@ -132,6 +132,15 @@ interface SmsInboxDao {
 }
 
 @Dao
+interface SmsAccountSuggestionDecisionDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM sms_account_suggestion_decisions WHERE accountNumber = :accountNumber)")
+    suspend fun isDismissed(accountNumber: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun dismiss(item: SmsAccountSuggestionDecisionEntity)
+}
+
+@Dao
 interface AccountSmsSenderDao {
     @Query("SELECT * FROM account_sms_senders WHERE accountId = :accountId ORDER BY addedAt")
     fun observeForAccount(accountId: String): Flow<List<AccountSmsSenderEntity>>
