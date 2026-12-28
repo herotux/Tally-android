@@ -56,6 +56,12 @@ internal object SmsAccountRouter {
         }
     }
 
+    /** Sepah messages are routed only by an exact full bank-account number in the SMS body. */
+    internal fun resolveSepahAccountId(accounts: List<Pair<String, String>>, messageBody: String): String? {
+        val matches = accounts.filter { (_, rawNumber) -> containsFullNumber(messageBody, rawNumber) }
+        return matches.singleOrNull()?.first
+    }
+
     private fun accountIdentifiers(payloadJson: String): List<String> = runCatching {
         val meta = JSONObject(payloadJson)
         listOf("bankAccountNumber", "bankCardNumber", "bankIban", "bankSheba", "iban")
@@ -70,6 +76,17 @@ internal object SmsAccountRouter {
         provider: String,
         linkedIds: Set<String>
     ): String? {
+        // Sepah is strict: no sender-only, bank-only, card, IBAN, or partial-number routing.
+        // The full bankAccountNumber must appear in the actual transaction SMS.
+        if (provider == "sepah") {
+            val sepahAccounts = accounts.mapNotNull { account ->
+                val meta = runCatching { JSONObject(account.payloadJson) }.getOrNull() ?: return@mapNotNull null
+                if (!meta.optString("bankId").equals("sepah", true)) return@mapNotNull null
+                account.id to meta.optString("bankAccountNumber")
+            }
+            return resolveSepahAccountId(sepahAccounts, body)
+        }
+
         // A per-account template may extract an account number that can distinguish
         // two accounts sharing the same bank sender.
         val templateMatches = accounts.filter { account ->
@@ -124,7 +141,16 @@ internal object SmsAccountRouter {
 
         val accounts = db.accounts().getAllNow()
         val detectedBankId = BankSmsAnalyzer.detectBankId(sender, body) ?: analysis?.provider ?: "generic"
+
+        // Sepah has a dedicated, known format. Unknown/non-transactional Sepah messages
+        // are discarded instead of appearing in the manual transaction review inbox.
+        if (detectedBankId == "sepah" && analysis == null) return
+
         val accountId = routeAccount(accounts, body, detectedBankId, links.map { it.accountId }.toSet())
+
+        // A valid Sepah transaction is still ignored unless its full account number
+        // matches exactly one configured Sepah account.
+        if (detectedBankId == "sepah" && accountId == null) return
 
         val normalizedBody = body.map { ch ->
             when (ch) {
