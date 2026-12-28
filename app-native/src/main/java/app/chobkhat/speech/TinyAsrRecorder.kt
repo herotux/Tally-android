@@ -6,7 +6,6 @@ import android.media.MediaRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -73,7 +72,15 @@ class TinyAsrRecorder(private val engine: TinyAsrEngine) : AutoCloseable {
                     }
                 }
             } catch (error: Throwable) {
-                if (!stopping.get()) withContext(Dispatchers.Main) { onError(error) }
+                if (!stopping.get()) {
+                    stopping.set(true)
+                    runCatching { recorder.stop() }
+                    recorder.release()
+                    audioRecord = null
+                    recordingJob = null
+                    runCatching { engine.finish() }
+                    withContext(Dispatchers.Main) { onError(error) }
+                }
             }
         }
     }
