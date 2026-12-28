@@ -11,6 +11,8 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Locale
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.zip.ZipInputStream
 
 enum class StatementUnit { RIAL, TOMAN }
@@ -75,37 +77,86 @@ object BankStatementImporters {
     }
     private fun parseTable(records: List<List<String>>, bank: String): StatementParseResult {
         val hi = records.indexOfFirst { row ->
-            val h=row.joinToString(" ").replace("ي","ی").replace("ك","ک")
-            h.contains("مبلغ") && h.contains("تاریخ") && (h.contains("شرح") || h.contains("نوع تراکنش") || h.contains("نوع عملیات"))
+            val h = row.joinToString(" ").replace("ي", "ی").replace("ك", "ک")
+            val hasDate = h.contains("تاریخ")
+            val hasSingleAmount = h.contains("مبلغ")
+            val hasDebitCredit = h.contains("برداشت") && h.contains("واریز")
+            hasDate && (hasSingleAmount || hasDebitCredit) &&
+                (h.contains("شرح") || h.contains("نوع تراکنش") || h.contains("نوع عملیات"))
         }
-        require(hi >= 0) { "سربرگ تراکنش‌ها شناسایی نشد؛ ستون‌های تاریخ، مبلغ و شرح/نوع تراکنش لازم است." }
-        val headers=records[hi].map(::canonical)
-        fun col(vararg aliases:String)=headers.indexOfFirst { h -> aliases.any { h==canonical(it) || h.contains(canonical(it)) } }
-        val dc=col("تاریخ تراکنش","تاریخ"); val tc=col("ساعت تراکنش","ساعت"); val ac=col("مبلغ تراکنش","مبلغ")
-        val bc=col("موجودی","مانده"); val desc=col("شرح تراکنش","شرح","توضیحات")
-        val dir=col("نوع تراکنش","نوع عملیات","وضعیت"); val serial=col("سریال تراکنش","شماره پیگیری","شناسه واریز","سریال")
-        val warnings=mutableListOf<String>()
-        val rows=records.drop(hi+1).mapIndexedNotNull { offset,cells ->
-            fun v(i:Int)=if(i in cells.indices) cells[i].trim() else ""
-            val rawDate=v(dc)
-            val dateParts=rawDate.trim().split(Regex("\\s+"), limit=2)
-            val date=dateParts.firstOrNull().orEmpty()
-            val time=v(tc).ifBlank { dateParts.getOrNull(1).orEmpty() }
-            val amount=number(v(ac))
-            if(date.isBlank() || amount==null || amount==0L) return@mapIndexedNotNull null
-            val d=v(dir).replace("ي","ی").replace("ك","ک")
-            val direction=when {
-                d.contains("واریز") || d.contains("وارد") || d.contains("دریافت") -> StatementTransaction.Direction.INCOME
-                d.contains("برداشت") || d.contains("خارج") || d.contains("پرداخت") -> StatementTransaction.Direction.EXPENSE
-                else -> { warnings += "ردیف ${hi+offset+2}: نوع تراکنش مشخص نیست."; return@mapIndexedNotNull null }
+        require(hi >= 0) {
+            "سربرگ تراکنش‌ها شناسایی نشد؛ ستون تاریخ و مبلغ یا ستون‌های برداشت و واریز به‌همراه شرح لازم است."
+        }
+        val headers = records[hi].map(::canonical)
+        fun col(vararg aliases: String) = headers.indexOfFirst { h ->
+            aliases.any { h == canonical(it) || h.contains(canonical(it)) }
+        }
+        val dc = col("تاریخ تراکنش", "تاریخ")
+        val tc = col("ساعت تراکنش", "ساعت")
+        val ac = col("مبلغ تراکنش", "مبلغ")
+        val debit = col("برداشت")
+        val credit = col("واریز")
+        val bc = col("موجودی", "مانده")
+        val desc = col("شرح تراکنش", "شرح سند", "شرح", "توضیحات")
+        val dir = col("نوع تراکنش", "نوع عملیات", "وضعیت")
+        val serial = col("سریال تراکنش", "شماره سند", "شماره پیگیری", "شناسه واریز", "سریال")
+        val warnings = mutableListOf<String>()
+        val rows = records.drop(hi + 1).mapIndexedNotNull { offset, cells ->
+            fun v(i: Int) = if (i in cells.indices) cells[i].trim() else ""
+            val rawDate = v(dc)
+            val dateParts = rawDate.trim().split(Regex("\\s+"), limit = 2)
+            val date = dateParts.firstOrNull().orEmpty()
+            val time = v(tc).ifBlank { dateParts.getOrNull(1).orEmpty() }
+            val debitAmount = if (debit >= 0) number(v(debit)) ?: 0L else 0L
+            val creditAmount = if (credit >= 0) number(v(credit)) ?: 0L else 0L
+            val singleAmount = if (ac >= 0) number(v(ac)) else null
+            val amount: Long
+            val direction: StatementTransaction.Direction
+            when {
+                debit >= 0 && credit >= 0 && debitAmount > 0L && creditAmount > 0L -> {
+                    warnings += "ردیف ${hi + offset + 2}: هم‌زمان مبلغ برداشت و واریز دارد و وارد نشد."
+                    return@mapIndexedNotNull null
+                }
+                debit >= 0 && credit >= 0 && debitAmount > 0L -> {
+                    amount = debitAmount
+                    direction = StatementTransaction.Direction.EXPENSE
+                }
+                debit >= 0 && credit >= 0 && creditAmount > 0L -> {
+                    amount = creditAmount
+                    direction = StatementTransaction.Direction.INCOME
+                }
+                singleAmount != null && singleAmount != 0L -> {
+                    amount = kotlin.math.abs(singleAmount)
+                    val d = v(dir).replace("ي", "ی").replace("ك", "ک")
+                    direction = when {
+                        d.contains("واریز") || d.contains("وارد") || d.contains("دریافت") -> StatementTransaction.Direction.INCOME
+                        d.contains("برداشت") || d.contains("خارج") || d.contains("پرداخت") -> StatementTransaction.Direction.EXPENSE
+                        else -> {
+                            warnings += "ردیف ${hi + offset + 2}: نوع تراکنش مشخص نیست."
+                            return@mapIndexedNotNull null
+                        }
+                    }
+                }
+                else -> return@mapIndexedNotNull null
             }
-            StatementTransaction(date,time,kotlin.math.abs(amount),direction,number(v(bc)),v(desc),v(serial).takeIf { it.isNotBlank() },bank,hi+offset+2)
+            if (date.isBlank() || amount == 0L) return@mapIndexedNotNull null
+            StatementTransaction(
+                date, time, amount, direction, number(v(bc)), v(desc),
+                v(serial).takeIf { it.isNotBlank() }, bank, hi + offset + 2
+            )
         }
-        if(rows.isEmpty()) warnings += "هیچ تراکنش معتبری شناسایی نشد."
-        return StatementParseResult(bank,rows,warnings)
+        if (rows.isEmpty()) warnings += "هیچ تراکنش معتبری شناسایی نشد."
+        return StatementParseResult(bank, rows, warnings)
     }
     private fun canonical(s:String)=normalizeDigits(s).trim().replace("ي","ی").replace("ك","ک").replace("‌","").replace(" ","").lowercase(Locale.ROOT)
-    private fun number(s:String):Long?=normalizeDigits(s).replace(",","").replace("٬","").replace(" ","").replace("ریال","").replace("تومان","").trim().toLongOrNull()
+    private fun number(s: String): Long? {
+        val cleaned = normalizeDigits(s)
+            .replace(",", "").replace("٬", "").replace(" ", "")
+            .replace("ریال", "").replace("تومان", "").trim()
+        return cleaned.toBigDecimalOrNull()
+            ?.setScale(0, RoundingMode.HALF_UP)
+            ?.let { runCatching { it.longValueExact() }.getOrNull() }
+    }
 
     private fun parseDelimited(text:String, delimiter:Char):List<List<String>> {
         val result=mutableListOf<List<String>>(); var row=mutableListOf<String>(); val cell=StringBuilder(); var quoted=false; var i=0
