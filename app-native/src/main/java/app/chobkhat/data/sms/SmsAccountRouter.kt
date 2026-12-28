@@ -74,7 +74,8 @@ internal object SmsAccountRouter {
         accounts: List<app.chobkhat.data.local.AccountEntity>,
         body: String,
         provider: String,
-        linkedIds: Set<String>
+        linkedIds: Set<String>,
+        extractedAccountNumber: String?
     ): String? {
         // Sepah is strict: no sender-only, bank-only, card, IBAN, or partial-number routing.
         // The full bankAccountNumber must appear in the actual transaction SMS.
@@ -102,6 +103,9 @@ internal object SmsAccountRouter {
         if (identifierMatches.size == 1) return identifierMatches.single().id
         if (identifierMatches.size > 1) return null
 
+        // An explicit but unmatched account number must never fall through to a bank/sender guess.
+        if (!extractedAccountNumber.isNullOrBlank()) return null
+
         if (provider != "generic") {
             val bankMatches = accounts.filter { account ->
                 runCatching { JSONObject(account.payloadJson).optString("bankId").equals(provider, true) }.getOrDefault(false)
@@ -127,30 +131,30 @@ internal object SmsAccountRouter {
         val links = db.accountSmsSenders().findEnabledSenders().filter {
             normalizeSender(it.sender) == normalizeSender(sender)
         }
-        val analysis = BankSmsAnalyzer.analyze(sender, body)
-        val normalizedText = (sender + " " + body).lowercase()
-        val looksBankRelated = listOf("بانک", "سپرده", "حساب شما", "واریز", "برداشت", "بلوبانک", "sepah", "saman", "mellat")
-            .any { normalizedText.contains(it) }
-        // Keep unknown formats from known bank senders or clearly bank-related messages
-        // for manual review; never ingest ordinary personal conversations.
-        val looksLikeOtp = listOf("رمز پویا", "کد تایید", "کد تأیید", "رمز یکبار مصرف", "otp")
-            .any { normalizedText.contains(it) }
-        // Never import OTP/verification messages, even when the sender is linked to an account.
-        if (looksLikeOtp) return
-        if (links.isEmpty() && analysis == null && !looksBankRelated) return
-
         val accounts = db.accounts().getAllNow()
-        val detectedBankId = BankSmsAnalyzer.detectBankId(sender, body) ?: analysis?.provider ?: "generic"
+        val linkedIds = links.map { it.accountId }.toSet()
+        val analysis = BankSmsAnalyzer.analyze(sender, body)
+        val hasMatchingCustomTemplate = accounts.any { account ->
+            account.id in linkedIds && AccountSmsTemplateParser.analyze(account, body) != null
+        }
 
-        // Sepah has a dedicated, known format. Unknown/non-transactional Sepah messages
-        // are discarded instead of appearing in the manual transaction review inbox.
+        // A linked sender is not enough: only a recognized transaction or a matching
+        // account-specific template may enter the review inbox. This blocks ads, OTPs,
+        // bills and carrier top-ups that happen to contain an amount.
+        if (analysis == null && !hasMatchingCustomTemplate) return
+
+        val detectedBankId = BankSmsAnalyzer.detectBankId(sender, body) ?: analysis?.provider ?: "generic"
         if (detectedBankId == "sepah" && analysis == null) return
 
-        val accountId = routeAccount(accounts, body, detectedBankId, links.map { it.accountId }.toSet())
+        val accountNumber = analysis?.accountNumber?.let(::digits).orEmpty()
+        if (accountNumber.isNotBlank() &&
+            db.smsAccountSuggestionDecisions().isDismissed(accountNumber)
+        ) return
 
-        // A valid Sepah transaction is still ignored unless its full account number
-        // matches exactly one configured Sepah account.
-        if (detectedBankId == "sepah" && accountId == null) return
+        val accountId = routeAccount(
+            accounts, body, detectedBankId, linkedIds,
+            analysis?.accountNumber
+        )
 
         val normalizedBody = body.map { ch ->
             when (ch) {
