@@ -34,6 +34,34 @@ import java.util.UUID
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+private fun smsNormalizedNumber(value: String): String = value.mapNotNull { ch ->
+    when (ch) {
+        in '۰'..'۹' -> (ch.code - '۰'.code).toString()
+        in '٠'..'٩' -> (ch.code - '٠'.code).toString()
+        else -> if (ch.isDigit()) ch.toString() else null
+    }
+}.joinToString("")
+
+private fun findAccountForSms(accounts: List<AccountEntity>, body: String, accountNumber: String): AccountEntity? {
+    val normalizedBody = smsNormalizedNumber(body)
+    val identifiers = linkedSetOf<String>()
+    if (accountNumber.isNotBlank()) identifiers += smsNormalizedNumber(accountNumber)
+    Regex("""(?<!\\d)\\d{16}(?!\\d)""").findAll(normalizedBody).forEach { identifiers += it.value }
+    Regex("""(?i)IR\\s*([0-9]{24})""").findAll(body).forEach { identifiers += "IR" + smsNormalizedNumber(it.groupValues[1]) }
+    val candidates = identifiers.filter { it.length >= 8 }
+    if (candidates.isEmpty()) return null
+    val matches = accounts.filter { account ->
+        val payload = runCatching { JSONObject(account.payloadJson) }.getOrDefault(JSONObject())
+        val saved = listOf("bankAccountNumber", "bankCardNumber", "bankIban", "accountNumber", "cardNumber", "iban")
+            .map { payload.optString(it) }.filter { it.isNotBlank() }.map { raw ->
+                if (raw.startsWith("IR", true)) "IR" + smsNormalizedNumber(raw.drop(2)) else smsNormalizedNumber(raw)
+            }
+        saved.any { stored -> candidates.any { candidate ->
+            stored == candidate || (stored.length >= 8 && candidate.length >= 8 && stored.takeLast(16) == candidate.takeLast(16))
+        } }
+    }
+    return matches.singleOrNull()
+}
 private fun smsDigits(value: String): String = value.mapNotNull { ch ->
     when (ch) {
         in '۰'..'۹' -> (ch.code - '۰'.code).toString()
@@ -147,7 +175,17 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                 val identifiers = remember(message.id) { extractSmsBankIdentifiers(message.body) }
                 var receiptPaths by remember(message.id) { mutableStateOf(emptyList<String>()) }
                 val selectedId = message.accountId ?: selectedAccountIds[message.id].orEmpty()
-                val account = accounts.firstOrNull { it.id == selectedId } ?: linkedAccount
+                val extractedNumber = identifiers.account.ifBlank { BankSmsAnalyzer.analyze(message.sender, message.body)?.accountNumber.orEmpty() }
+                val autoMatchedAccount = remember(accounts, message.id, message.body, extractedNumber) {
+                    findAccountForSms(accounts, message.body, extractedNumber)
+                }
+                val account = accounts.firstOrNull { it.id == selectedId } ?: linkedAccount ?: autoMatchedAccount
+                LaunchedEffect(message.id, message.accountId, autoMatchedAccount?.id) {
+                    if (message.accountId.isNullOrBlank() && autoMatchedAccount != null) {
+                        selectedAccountIds[message.id] = autoMatchedAccount.id
+                        db.smsInbox().assignAccount(message.id, autoMatchedAccount.id)
+                    }
+                }
                 val storedBankId = runCatching { JSONObject(account?.payloadJson ?: "{}").optString("bankId") }.getOrNull().orEmpty()
                 val detectedBankId = storedBankId.ifBlank { BankSmsAnalyzer.detectBankId(message.sender, message.body) ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban).orEmpty() }
                 val parsed = account?.let { AccountSmsTemplateParser.analyze(it, message.body) }
