@@ -386,8 +386,8 @@ private fun GoalsReportScreen(modifier: Modifier = Modifier) {
         Text("روند نتیجه را از میزان انجام کارها جدا ببین.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ReportMetricCard("اهداف فعال", formatGoalNumber(activeCount.toDouble()), Modifier.weight(1f))
-            ReportMetricCard("تکمیل‌شده", formatGoalNumber(completedCount.toDouble()), Modifier.weight(1f))
+            ReportMetricCard("اهداف فعال", NumberFormat.getNumberInstance(Locale("fa", "IR")).format(activeCount), Modifier.weight(1f))
+            ReportMetricCard("تکمیل‌شده", NumberFormat.getNumberInstance(Locale("fa", "IR")).format(completedCount), Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
         if (goals.isEmpty()) EmptyPlanner("هنوز هدفی برای گزارش وجود ندارد", "بعد از تعریف هدف، روند و پیش‌بینی آن را اینجا می‌بینی.")
