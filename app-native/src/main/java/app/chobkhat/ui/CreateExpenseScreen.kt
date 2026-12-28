@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import app.chobkhat.core.format.formatAmount
 import app.chobkhat.data.local.AccountEntity
+import app.chobkhat.speech.TinyAsrVoiceButton
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
 import kotlinx.coroutines.launch
@@ -161,7 +162,7 @@ fun CreateExpenseScreen(
             label = "طرف‌حساب / فروشنده (اختیاری)"
         )
 
-        OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#خرید_خانه، #خوراک، #ضروری") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, singleLine = true)
+        OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#خرید_خانه، #خوراک، #ضروری") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, trailingIcon = { TinyAsrVoiceButton(onText = { hashtagsText = it }) }, singleLine = true)
         ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
 
         if (accounts.isEmpty()) {
