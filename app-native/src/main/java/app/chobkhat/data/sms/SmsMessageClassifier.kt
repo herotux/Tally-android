@@ -36,6 +36,7 @@ internal object SmsMessageClassifier {
         .lowercase()
 
     private val amountPattern = Regex("""(?:مبلغ\s*[:：]?\s*[0-9][0-9,٬.]*|[0-9][0-9,٬.]*\s*(?:ریال|تومان))""")
+    private val numericPattern = Regex("""[0-9][0-9,٬.]*""")
     private val ledgerVerbPattern = Regex(
         """(?:واریز|وصول|برداشت|خرید\s*(?:اینترنتی|با\s*کارت)|تراکنش\s*خرید|کسر\s*از\s*(?:حساب|کارت)|پرداخت\s*از\s*(?:حساب|کارت))"""
     )
@@ -106,7 +107,7 @@ internal object SmsMessageClassifier {
 
         // Dedicated parsers are responsible for validating their bank's exact template.
         if (provider == "sepah" || provider == "blu") {
-            return if (ledgerVerbPattern.containsMatchIn(text) && amountPattern.containsMatchIn(text)) {
+            return if (ledgerVerbPattern.containsMatchIn(text) && numericPattern.containsMatchIn(text)) {
                 SmsMessageClass.TRANSACTION_CANDIDATE
             } else {
                 SmsMessageClass.INFORMATIONAL
