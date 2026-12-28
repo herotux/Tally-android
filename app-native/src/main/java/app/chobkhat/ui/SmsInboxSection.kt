@@ -152,6 +152,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                 val detectedBankId = storedBankId.ifBlank { BankSmsAnalyzer.detectBankId(message.sender, message.body) ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban).orEmpty() }
                 val parsed = account?.let { AccountSmsTemplateParser.analyze(it, message.body) }
                     ?: BankSmsAnalyzer.analyze(message.sender, message.body, detectedBankId)
+                val suggestedAccountNumber = identifiers.account.ifBlank { parsed?.accountNumber.orEmpty() }
                 val bankName = smsBankName(detectedBankId.ifBlank { "generic" }, message.sender, message.body)
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
@@ -180,7 +181,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                         }
                         if (account == null) {
                             Text(
-                                if (parsed != null && identifiers.account.isNotBlank())
+                                if (parsed != null && suggestedAccountNumber.isNotBlank())
                                     "این تراکنش بانکی است، اما شماره حساب آن در حساب‌های ثبت‌شده پیدا نشد."
                                 else "حساب متناظر پیدا نشد. می‌توانی حساب موجود را دستی انتخاب کنی.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -204,7 +205,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                             }
                             if (parsed != null && identifiers.account.isNotBlank()) {
                                 Text(
-                                    "شماره حساب شناسایی‌شده: ${identifiers.account}",
+                                    "شماره حساب شناسایی‌شده: ${suggestedAccountNumber}",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -225,7 +226,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                         scope.launch {
                                             if (suppressFutureSuggestions) {
                                                 db.smsAccountSuggestionDecisions().dismiss(
-                                                    SmsAccountSuggestionDecisionEntity(identifiers.account)
+                                                    SmsAccountSuggestionDecisionEntity(suggestedAccountNumber)
                                                 )
                                             }
                                             db.smsInbox().markReviewed(message.id)
@@ -300,6 +301,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     createAccountFor?.let { message ->
         val identifiers = extractSmsBankIdentifiers(message.body)
         val parsed = BankSmsAnalyzer.analyze(message.sender, message.body)
+        val suggestedAccountNumber = identifiers.account.ifBlank { parsed?.accountNumber.orEmpty() }
         val inferredProvider = parsed?.provider?.takeIf { it != "generic" }
             ?: BankSmsAnalyzer.detectBankId(message.sender, message.body)
             ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban) ?: "generic"
@@ -312,7 +314,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                     Text("حسابی با اطلاعات قابل استخراج از پیامک ساخته می‌شود. موجودی اولیه صفر است و می‌توانی بعداً اطلاعات حساب را کامل کنی.")
                     OutlinedTextField(newAccountName, { newAccountName = it }, label = { Text("نام حساب") }, singleLine = true)
                     if (identifiers.card.isNotBlank()) Text("شماره کارت شناسایی‌شده: •••• ${identifiers.card.takeLast(4)}")
-                    if (identifiers.account.isNotBlank()) Text("شماره حساب شناسایی‌شده: •••• ${identifiers.account.takeLast(4)}")
+                    if (suggestedAccountNumber.isNotBlank()) Text("شماره حساب شناسایی‌شده: •••• ${suggestedAccountNumber.takeLast(4)}")
                     if (identifiers.iban.isNotBlank()) Text("شماره شبا شناسایی‌شده: •••• ${identifiers.iban.takeLast(4)}")
                 }
             },
@@ -329,8 +331,8 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                         .put("bankName", bankName)
                         .put("bankCardNumber", identifiers.card)
                         .put("bankCardLast4", identifiers.card.takeLast(4))
-                        .put("bankAccountNumber", identifiers.account)
-                        .put("bankAccountLast4", identifiers.account.takeLast(4))
+                        .put("bankAccountNumber", suggestedAccountNumber)
+                        .put("bankAccountLast4", suggestedAccountNumber.takeLast(4))
                         .put("bankIban", identifiers.iban)
                         .put("bankIbanLast4", smsDigits(identifiers.iban).takeLast(4))
                     val newAccount = AccountEntity(
