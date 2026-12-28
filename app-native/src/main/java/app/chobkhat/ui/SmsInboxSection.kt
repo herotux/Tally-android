@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,22 +44,31 @@ private fun smsNormalizedNumber(value: String): String = value.mapNotNull { ch -
 }.joinToString("")
 
 private fun findAccountForSms(accounts: List<AccountEntity>, body: String, accountNumber: String): AccountEntity? {
-    val normalizedBody = smsNormalizedNumber(body)
-    val identifiers = linkedSetOf<String>()
-    if (accountNumber.isNotBlank()) identifiers += smsNormalizedNumber(accountNumber)
-    Regex("""(?<!\d)\d{16}(?!\d)""").findAll(normalizedBody).forEach { identifiers += it.value }
-    Regex("""(?i)IR\s*([0-9]{24})""").findAll(normalizedBody).forEach { identifiers += "IR" + smsNormalizedNumber(it.groupValues[1]) }
-    val candidates = identifiers.filter { it.length >= 8 }
+    val identifiers = extractSmsBankIdentifiers(body)
+    fun normalizeIdentifier(raw: String): String {
+        val trimmed = raw.trim()
+        val prefix = if (trimmed.startsWith("IR", true)) "IR" else ""
+        return prefix + smsNormalizedNumber(if (prefix.isNotEmpty()) trimmed.drop(2) else trimmed)
+    }
+    val candidates = buildSet {
+        listOf(identifiers.card, identifiers.account, identifiers.iban, accountNumber)
+            .filter { it.isNotBlank() }
+            .map(::normalizeIdentifier)
+            .filter { it.length >= 8 }
+            .forEach(::add)
+    }
     if (candidates.isEmpty()) return null
+    val detectedBankId = BankSmsAnalyzer.detectBankId("", body).orEmpty()
     val matches = accounts.filter { account ->
         val payload = runCatching { JSONObject(account.payloadJson) }.getOrDefault(JSONObject())
+        val savedBankId = payload.optString("bankId")
+        val bankCompatible = detectedBankId.isBlank() || savedBankId.isBlank() ||
+            savedBankId.equals(detectedBankId, ignoreCase = true)
         val saved = listOf("bankAccountNumber", "bankCardNumber", "bankIban", "accountNumber", "cardNumber", "iban")
-            .map { payload.optString(it) }.filter { it.isNotBlank() }.map { raw ->
-                if (raw.startsWith("IR", true)) "IR" + smsNormalizedNumber(raw.drop(2)) else smsNormalizedNumber(raw)
-            }
-        saved.any { stored -> candidates.any { candidate ->
-            stored == candidate || (stored.length >= 8 && candidate.length >= 8 && stored.takeLast(16) == candidate.takeLast(16))
-        } }
+            .map { payload.optString(it) }
+            .filter { it.isNotBlank() }
+            .map(::normalizeIdentifier)
+        bankCompatible && saved.any { it in candidates }
     }
     return matches.singleOrNull()
 }
@@ -98,6 +108,53 @@ private fun extractSmsBankIdentifiers(body: String): SmsBankIdentifiers {
     return SmsBankIdentifiers(card, account, iban)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SmsAccountPickerSheet(
+    accounts: List<AccountEntity>,
+    selectedId: String,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit
+) {
+    var search by remember { mutableStateOf("") }
+    val filtered = remember(accounts, search) {
+        accounts.filter { account ->
+            account.name.contains(search.trim(), ignoreCase = true) ||
+                account.currencyCode.contains(search.trim(), ignoreCase = true) ||
+                account.payloadJson.contains(search.trim(), ignoreCase = true) ||
+                search.isBlank()
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Text("انتخاب حساب", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = search, onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                placeholder = { Text("جستجوی نام یا شماره حساب") },
+                shape = RoundedCornerShape(12.dp)
+            )
+            Spacer(Modifier.height(6.dp))
+            LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(filtered, key = { it.id }) { account ->
+                    ListItem(
+                        headlineContent = { Text(account.name, maxLines = 1) },
+                        supportingContent = { Text(account.currencyCode, style = MaterialTheme.typography.labelSmall) },
+                        trailingContent = { if (account.id == selectedId) Text("✓", color = MaterialTheme.colorScheme.primary) },
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(account.id) }
+                    )
+                }
+                if (filtered.isEmpty()) item {
+                    Text("حسابی پیدا نشد.", Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SmsInboxSection(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -117,6 +174,8 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     var importing by remember { mutableStateOf(false) }
     var importStatus by remember { mutableStateOf<String?>(null) }
     var createAccountFor by remember { mutableStateOf<SmsInboxEntity?>(null) }
+    var selectedSmsId by remember { mutableStateOf<String?>(null) }
+    var accountPickerMessageId by remember { mutableStateOf<String?>(null) }
     var newAccountName by remember { mutableStateOf("") }
     val selectedAccountIds = remember { mutableStateMapOf<String, String>() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -192,9 +251,29 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                     ?: BankSmsAnalyzer.analyze(message.sender, message.body, detectedBankId)
                 val suggestedAccountNumber = identifiers.account.ifBlank { parsed?.accountNumber.orEmpty() }
                 val bankName = smsBankName(detectedBankId.ifBlank { "generic" }, message.sender, message.body)
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable { selectedSmsId = message.id },
+                    shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(bankName, style = MaterialTheme.typography.titleSmall)
+                            Text(parsed?.let { "${if (it.kind == "income") "واریز" else "برداشت"} · ${it.amountMinor} ریال" } ?: "نیازمند بررسی",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(jalaliDate.format(Date(message.receivedAt)) + " · " + message.sender,
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        Text("بررسی", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                if (selectedSmsId == message.id) ModalBottomSheet(
+                    onDismissRequest = { selectedSmsId = null },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                ) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 26.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(bankName, style = MaterialTheme.typography.titleSmall)
@@ -226,21 +305,10 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                 color = MaterialTheme.colorScheme.error
                             )
                             var suppressFutureSuggestions by remember(message.id) { mutableStateOf(false) }
-                            var expanded by remember(message.id) { mutableStateOf(false) }
-                            Box {
-                                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("انتخاب حساب موجود")
-                                }
-                                DropdownMenu(expanded, { expanded = false }) {
-                                    accounts.filter { !it.archived }.forEach { item ->
-                                        DropdownMenuItem(text = { Text(item.name) }, onClick = {
-                                            selectedAccountIds[message.id] = item.id
-                                            scope.launch { db.smsInbox().assignAccount(message.id, item.id) }
-                                            expanded = false
-                                        })
-                                    }
-                                }
-                            }
+                            OutlinedButton(onClick = {
+                                selectedSmsId = null
+                                accountPickerMessageId = message.id
+                            }, modifier = Modifier.fillMaxWidth()) { Text("انتخاب حساب موجود") }
                             if (parsed != null && identifiers.account.isNotBlank()) {
                                 Text(
                                     "شماره حساب شناسایی‌شده: ${suggestedAccountNumber}",
@@ -274,21 +342,12 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                 ) { Text("رد پیشنهاد") }
                             }
                         } else {
-                            var changeAccountExpanded by remember(message.id) { mutableStateOf(false) }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("حساب پیشنهادی: ${account.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                                Box {
-                                    TextButton(onClick = { changeAccountExpanded = true }) { Text("تغییر حساب") }
-                                    DropdownMenu(changeAccountExpanded, { changeAccountExpanded = false }) {
-                                        accounts.filter { !it.archived }.forEach { item ->
-                                            DropdownMenuItem(text = { Text(item.name) }, onClick = {
-                                                selectedAccountIds[message.id] = item.id
-                                                scope.launch { db.smsInbox().assignAccount(message.id, item.id) }
-                                                changeAccountExpanded = false
-                                            })
-                                        }
-                                    }
-                                }
+                                TextButton(onClick = {
+                                    selectedSmsId = null
+                                    accountPickerMessageId = message.id
+                                }) { Text("تغییر حساب") }
                             }
                             if (parsed != null) {
                                 ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
@@ -327,10 +386,28 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                             }
                         }
                         Text(message.body, style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = { scope.launch { db.smsInbox().markReviewed(message.id) } },
-                            modifier = Modifier.fillMaxWidth()) { Text("نادیده‌گرفتن پیامک") }
+                        OutlinedButton(onClick = {
+                            scope.launch { db.smsInbox().markReviewed(message.id) }
+                            selectedSmsId = null
+                        }, modifier = Modifier.fillMaxWidth()) { Text("نادیده‌گرفتن پیامک") }
+                    }
                     }
                 }
+            }
+        }
+        accountPickerMessageId?.let { targetId ->
+            val targetMessage = messages.firstOrNull { it.id == targetId }
+            if (targetMessage != null) {
+                SmsAccountPickerSheet(
+                    accounts = accounts.filter { !it.archived },
+                    selectedId = selectedAccountIds[targetId] ?: targetMessage.accountId.orEmpty(),
+                    onDismiss = { accountPickerMessageId = null },
+                    onPick = { accountId ->
+                        selectedAccountIds[targetId] = accountId
+                        scope.launch { db.smsInbox().assignAccount(targetId, accountId) }
+                        accountPickerMessageId = null
+                    }
+                )
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
