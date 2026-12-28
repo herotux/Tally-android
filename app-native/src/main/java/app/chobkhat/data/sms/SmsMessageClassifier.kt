@@ -35,7 +35,7 @@ internal object SmsMessageClassifier {
         .replace("\u200c", "")
         .lowercase()
 
-    private val amountPattern = Regex("""(?:^|[^0-9])([0-9][0-9,٬.]*)\s*(?:ریال|تومان)?""")
+    private val amountPattern = Regex("""(?:مبلغ\s*[:：]?\s*[0-9][0-9,٬.]*|[0-9][0-9,٬.]*\s*(?:ریال|تومان))""")
     private val ledgerVerbPattern = Regex(
         """(?:واریز|وصول|برداشت|خرید\s*(?:اینترنتی|با\s*کارت)|تراکنش\s*خرید|کسر\s*از\s*(?:حساب|کارت)|پرداخت\s*از\s*(?:حساب|کارت))"""
     )
@@ -45,7 +45,6 @@ internal object SmsMessageClassifier {
 
         val text = normalize(body)
         val senderText = normalize(sender)
-        val combined = "$senderText $text"
 
         // Authentication and one-time codes are never completed money movements.
         if (
