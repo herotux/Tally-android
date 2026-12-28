@@ -106,8 +106,20 @@ internal object SmsMessageClassifier {
             ?: BankSmsAnalyzer.detectBankId(sender, body)
 
         // Dedicated parsers are responsible for validating their bank's exact template.
-        if (provider == "sepah" || provider == "blu") {
+        if (provider == "sepah") {
             return if (ledgerVerbPattern.containsMatchIn(text) && numericPattern.containsMatchIn(text)) {
+                SmsMessageClass.TRANSACTION_CANDIDATE
+            } else {
+                SmsMessageClass.INFORMATIONAL
+            }
+        }
+        if (provider == "blu") {
+            val bluMovement = listOf("از حساب شما پرید", "به حساب شما نشست")
+                .any(text::contains)
+            return if (
+                (ledgerVerbPattern.containsMatchIn(text) || bluMovement) &&
+                amountPattern.containsMatchIn(text)
+            ) {
                 SmsMessageClass.TRANSACTION_CANDIDATE
             } else {
                 SmsMessageClass.INFORMATIONAL
