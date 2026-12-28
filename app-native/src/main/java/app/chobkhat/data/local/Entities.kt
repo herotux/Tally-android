@@ -37,6 +37,12 @@ data class SmsInboxEntity(
     @ColumnInfo(defaultValue = "'sms'") val source: String = "sms"
 )
 
+@Entity(tableName = "sms_account_suggestion_decisions")
+data class SmsAccountSuggestionDecisionEntity(
+    @PrimaryKey val accountNumber: String,
+    val dismissedAt: Long = System.currentTimeMillis()
+)
+
 @Entity(tableName = "account_sms_senders", primaryKeys = ["accountId", "sender"])
 data class AccountSmsSenderEntity(
     val accountId: String,
