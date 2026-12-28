@@ -102,7 +102,7 @@ androidComponents {
 dependencies {
     implementation 'io.coil-kt:coil-compose:2.7.0'
     implementation 'io.coil-kt:coil-svg:2.7.0'
-    // Bundled on-device OCR; no network permission or cloud processing.
+    // On-device OCR; image processing stays on the device.
     implementation 'com.google.mlkit:text-recognition:16.0.1'
     implementation 'com.google.zxing:core:3.5.3'
     implementation platform('androidx.compose:compose-bom:2024.09.03')
