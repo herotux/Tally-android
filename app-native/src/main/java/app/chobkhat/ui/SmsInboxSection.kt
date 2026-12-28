@@ -213,7 +213,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                         checked = suppressFutureSuggestions,
                                         onCheckedChange = { suppressFutureSuggestions = it }
                                     )
-                                    Text("برای این شماره دیگر پیشنهاد نده", style = MaterialTheme.typography.bodySmall)
+                                    Text("اگر رد کردم، برای این شماره دیگر نپرس", style = MaterialTheme.typography.bodySmall)
                                 }
                                 OutlinedButton(onClick = {
                                     createAccountFor = message
