@@ -84,5 +84,21 @@ class BankSmsAnalyzerTest {
         assertEquals("income", parsed!!.kind)
         assertEquals(2_500_000L, parsed.amountMinor)
         assertEquals(5_000_000L, parsed.balanceAfterMinor)
+    } 
+    @Test fun sepahLoginNotificationIsNotATransaction() {
+        assertNull(BankSmsAnalyzer.analyze("100", "بانک سپه\nورود به موبايل بانک\n1405/10/2\n19:37", "sepah"))
     }
+
+    @Test fun sepahCardAuthorizationOtpIsNotATransaction() {
+        assertNull(BankSmsAnalyzer.analyze(
+            "100",
+            "بانک سپه\n621986*5174 انتقال\nمبلغ 3,600,000 ريال\nرمز: 123456\n@ebank.banksepah.ir\nاعتبار 13:18:50",
+            "sepah"
+        ))
+    }
+
+    @Test fun sepahUnknownBankNoticeIsNotATransaction() {
+        assertNull(BankSmsAnalyzer.analyze("100", "بانک سپه\nاعلان خدمات بانکی و ورود به موبايل بانک", "sepah"))
+    }
+
 }
