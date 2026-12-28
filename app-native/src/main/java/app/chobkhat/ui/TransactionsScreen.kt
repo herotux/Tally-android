@@ -20,6 +20,8 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Refresh
+import app.chobkhat.data.sms.SmsImportManager
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -145,6 +147,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Un
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
 
     val selectedRange = selectedPeriod?.let { homeDateRange(it, periodAnchor, rangeStart, rangeEnd) }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
@@ -212,7 +215,7 @@ fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Un
         minAmountFilter, maxAmountFilter).count { it.isNotBlank() } + if (typeFilter != TransactionFilter.ALL) 1 else 0
     val persianDate = remember { SimpleDateFormat("d MMMM yyyy", ULocale("fa_IR@calendar=persian")) }
 
-    Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
         ChobPageHeader(
             title = "تراکنش‌ها",
             subtitle = "${visible.size} مورد از ${transactions.size} تراکنش"
@@ -225,6 +228,20 @@ fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Un
             TextButton(onClick = onStatementImportClick) { Text("واردسازی") }
             TextButton(onClick = onDraftsClick) {
                 Text(if (pendingDrafts.isEmpty()) "پیش‌نویس‌ها" else "پیش‌نویس‌ها (${pendingDrafts.size})")
+            }
+            IconButton(onClick = {
+                if (!refreshing) scope.launch {
+                    refreshing = true
+                    runCatching {
+                        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                            SmsImportManager.importRecent(context, db) else 0
+                    }.onSuccess { count -> notice = if (count > 0) "$count پیامک جدید بررسی شد." else "اطلاعات تراکنش‌ها به‌روز است." }
+                     .onFailure { notice = it.localizedMessage ?: "به‌روزرسانی انجام نشد." }
+                    refreshing = false
+                }
+            }, enabled = !refreshing) {
+                if (refreshing) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Outlined.Refresh, contentDescription = "به‌روزرسانی تراکنش‌ها")
             }
             Spacer(Modifier.weight(1f))
             androidx.compose.material3.BadgedBox(badge = {
@@ -318,10 +335,10 @@ fun TransactionsScreen(modifier: Modifier = Modifier, onSmsReviewClick: () -> Un
                     }
                     Surface(
                         modifier = Modifier.fillMaxWidth().clickable { selectedId = tx.id },
-                        shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(horizontal = 11.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Surface(Modifier.size(42.dp), shape = RoundedCornerShape(12.dp), color = color.copy(alpha = .12f)) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(when {
@@ -711,17 +728,40 @@ private fun TransactionEditSheet(
         onApply = { _, _, start, _ -> dateMillis = start; showDate = false })
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TransactionAccountPicker(title: String, selectedId: String, accounts: List<AccountEntity>, onPick: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+    val selected = accounts.firstOrNull { it.id == selectedId }
+    val filtered = remember(accounts, search) {
+        accounts.filter { it.name.contains(search.trim(), true) || it.currencyCode.contains(search.trim(), true) || it.payloadJson.contains(search.trim(), true) || search.isBlank() }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(accounts.firstOrNull { it.id == selectedId }?.name ?: "انتخاب حساب")
+        Surface(Modifier.fillMaxWidth().clickable { search = ""; expanded = true }, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+            Row(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(selected?.name ?: "انتخاب حساب", Modifier.weight(1f))
+                Text("⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DropdownMenu(expanded, { expanded = false }) {
-                accounts.forEach { account -> DropdownMenuItem(text = { Text(account.name) }, onClick = { onPick(account.id); expanded = false }) }
+        }
+    }
+    if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Text("انتخاب حساب", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("جستجوی حساب") }, shape = RoundedCornerShape(12.dp))
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(filtered, key = { it.id }) { account ->
+                    ListItem(
+                        headlineContent = { Text(account.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(account.currencyCode, style = MaterialTheme.typography.labelSmall) },
+                        trailingContent = { if (account.id == selectedId) Text("✓", color = MaterialTheme.colorScheme.primary) },
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(account.id); expanded = false }
+                    )
+                }
+                if (filtered.isEmpty()) item { Text("حسابی پیدا نشد.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }
