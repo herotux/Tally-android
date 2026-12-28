@@ -141,6 +141,28 @@ object BankSmsAnalyzer {
     }
 
     /**
+     * Compatibility parser for Blu notification variants that use explicit transaction
+     * labels and an amount, rather than the newer "پرید/نشست" wording.
+     * Keep this provider-specific and require the amount to be attached to the label.
+     */
+    private fun parseDirectional(provider: String, text: String): BankSmsAnalysis? {
+        val withdrawal = Regex(
+            """(?:برداشت|خرید|پرداخت|انتقال)[^\\n]{0,35}?(?:مبلغ\\s*[:：]?\\s*)?([0-9][0-9,٬.]*)"""
+        )
+        capture(text, withdrawal)?.let {
+            return result(provider, "expense", it, text, "تراکنش بلوبانک", "medium")
+        }
+
+        val income = Regex(
+            """(?:واریز|دریافت)[^\\n]{0,35}?(?:مبلغ\\s*[:：]?\\s*)?([0-9][0-9,٬.]*)"""
+        )
+        capture(text, income)?.let {
+            return result(provider, "income", it, text, "واریز بلوبانک", "medium")
+        }
+        return null
+    }
+
+    /**
      * Generic parser accepts only unmistakable bank-ledger wording.
      * Amounts and words such as "خرید" or "پرداخت" alone are never sufficient.
      */
