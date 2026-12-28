@@ -88,8 +88,20 @@ internal object SmsAccountRouter {
             return resolveSepahAccountId(sepahAccounts, body)
         }
 
-        // A per-account template may extract an account number that can distinguish
-        // two accounts sharing the same bank sender.
+        // If the SMS exposes an account number, route only by that exact bankAccountNumber.
+        // A matching card/IBAN or a single account from the same bank must not override a mismatch.
+        if (!extractedAccountNumber.isNullOrBlank()) {
+            val exactMatches = accounts.filter { account ->
+                val stored = runCatching {
+                    JSONObject(account.payloadJson).optString("bankAccountNumber")
+                }.getOrDefault("")
+                digits(stored) == digits(extractedAccountNumber)
+            }
+            return exactMatches.singleOrNull()?.id
+        }
+
+        // A per-account template may extract an account number when the generic parser
+        // cannot identify a standard account-number field.
         val templateMatches = accounts.filter { account ->
             val extracted = AccountSmsTemplateParser.analyze(account, body)?.accountNumber
             !extracted.isNullOrBlank() && accountIdentifiers(account.payloadJson).any { it == digits(extracted) }
@@ -102,9 +114,6 @@ internal object SmsAccountRouter {
         }
         if (identifierMatches.size == 1) return identifierMatches.single().id
         if (identifierMatches.size > 1) return null
-
-        // An explicit but unmatched account number must never fall through to a bank/sender guess.
-        if (!extractedAccountNumber.isNullOrBlank()) return null
 
         if (provider != "generic") {
             val bankMatches = accounts.filter { account ->
