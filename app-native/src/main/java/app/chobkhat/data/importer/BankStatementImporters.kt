@@ -11,7 +11,6 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Locale
-import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.zip.ZipInputStream
 
