@@ -89,7 +89,8 @@ class BankStatementImportersTest {
 
     @Test fun parsesScientificNotationAmounts() {
         val parsed = BankStatementImporters.parseCsv(
-            "تاریخ تراکنش,مبلغ تراکنش,نوع تراکنش,شرح تراکنش\\n1405/10/06,4.3469707E7,برداشت,آزمایش"
+            """تاریخ تراکنش,مبلغ تراکنش,نوع تراکنش,شرح تراکنش
+1405/10/06,4.3469707E7,برداشت,آزمایش"""
         )
         assertEquals(1, parsed.rows.size)
         assertEquals(43469707L, parsed.rows.single().amount)
