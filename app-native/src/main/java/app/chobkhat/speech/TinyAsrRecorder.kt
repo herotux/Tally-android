@@ -98,11 +98,20 @@ class TinyAsrRecorder(private val engine: TinyAsrEngine) : AutoCloseable {
     override fun close() {
         stopping.set(true)
         runCatching { audioRecord?.stop() }
-        recordingJob?.cancel()
+        val activeJob = recordingJob
         recordingJob = null
-        audioRecord?.release()
-        audioRecord = null
-        engine.close()
+        if (activeJob != null) {
+            activeJob.invokeOnCompletion {
+                audioRecord?.release()
+                audioRecord = null
+                engine.close()
+            }
+            activeJob.cancel()
+        } else {
+            audioRecord?.release()
+            audioRecord = null
+            engine.close()
+        }
     }
 
     private companion object {
