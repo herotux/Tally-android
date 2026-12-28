@@ -149,6 +149,17 @@ class BankSmsAnalyzerTest {
         ))
     }
 
+    @Test fun genericRecognizesInternetCardPurchaseWhenBankEvidenceExists() {
+        val parsed = BankSmsAnalyzer.analyze(
+            "100",
+            "خرید اینترنتی مبلغ ۸۰,۰۰۰ ریال کارت ۶۲۱۹۸۶******۱۲۳۴ مانده ۴۰۰,۰۰۰ ریال",
+            null
+        )
+        assertNotNull(parsed)
+        assertEquals("expense", parsed!!.kind)
+        assertEquals(80_000L, parsed.amountMinor)
+    }
+
     @Test fun genericStillRecognizesBankTransferWithBalance() {
         val parsed = BankSmsAnalyzer.analyze(
             "100",
