@@ -3,10 +3,9 @@ package app.chobkhat.data.importer
 import android.icu.text.SimpleDateFormat
 import android.icu.util.ULocale
 import android.icu.util.TimeZone
-import android.util.Xml
 import app.chobkhat.data.local.TransactionEntity
 import org.json.JSONObject
-import org.xmlpull.v1.XmlPullParser
+import javax.xml.parsers.DocumentBuilderFactory
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.security.MessageDigest
@@ -170,30 +169,56 @@ object BankStatementImporters {
         row+=cell.toString(); if(row.any{it.isNotBlank()}) result+=row
         return result
     }
-    private fun readSharedStrings(bytes:ByteArray):List<String> {
-        val p=Xml.newPullParser(); p.setInput(ByteArrayInputStream(bytes),"UTF-8"); val out=mutableListOf<String>(); val b=StringBuilder(); var inside=false; var e=p.eventType
-        while(e!=XmlPullParser.END_DOCUMENT) { when(e) {
-            XmlPullParser.START_TAG -> if(p.name=="si"){inside=true;b.clear()}
-            XmlPullParser.TEXT -> if(inside)b.append(p.text)
-            XmlPullParser.END_TAG -> if(p.name=="si"){out+=b.toString();inside=false}
-        }; e=p.next() }; return out
+    private fun parseXml(bytes: ByteArray): org.w3c.dom.Document {
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            isExpandEntityReferences = false
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+        }
+        return factory.newDocumentBuilder().parse(ByteArrayInputStream(bytes))
     }
-    private fun readWorksheet(bytes:ByteArray,shared:List<String>):List<List<String>> {
-        val p=Xml.newPullParser(); p.setInput(ByteArrayInputStream(bytes),"UTF-8"); val rows=mutableListOf<List<String>>()
-        var row:MutableMap<Int,String>?=null; var index=0; var type=""; var value=""; var inValue=false; var e=p.eventType
-        while(e!=XmlPullParser.END_DOCUMENT) { when(e) {
-            XmlPullParser.START_TAG -> when(p.name) {
-                "row" -> row=mutableMapOf()
-                "c" -> { index=columnIndex(p.getAttributeValue(null,"r")?:"A1"); type=p.getAttributeValue(null,"t")?:""; value="" }
-                "v","t" -> inValue=true
+
+    private fun readSharedStrings(bytes: ByteArray): List<String> {
+        val document = parseXml(bytes)
+        val items = document.getElementsByTagNameNS("*", "si")
+        return (0 until items.length).map { index ->
+            val item = items.item(index) as org.w3c.dom.Element
+            val texts = item.getElementsByTagNameNS("*", "t")
+            (0 until texts.length).joinToString("") { textIndex ->
+                texts.item(textIndex).textContent.orEmpty()
             }
-            XmlPullParser.TEXT -> if(inValue)value+=p.text
-            XmlPullParser.END_TAG -> when(p.name) {
-                "v","t" -> inValue=false
-                "c" -> row?.set(index,if(type=="s")shared.getOrNull(value.toIntOrNull()?:-1).orEmpty() else value)
-                "row" -> { val m=row.orEmpty(); rows+=(0..(m.keys.maxOrNull()?:-1)).map{m[it].orEmpty()}; row=null }
+        }
+    }
+
+    private fun readWorksheet(bytes: ByteArray, shared: List<String>): List<List<String>> {
+        val document = parseXml(bytes)
+        val rowNodes = document.getElementsByTagNameNS("*", "row")
+        val rows = mutableListOf<List<String>>()
+        for (rowIndex in 0 until rowNodes.length) {
+            val rowElement = rowNodes.item(rowIndex) as org.w3c.dom.Element
+            val cells = rowElement.getElementsByTagNameNS("*", "c")
+            val values = mutableMapOf<Int, String>()
+            for (cellIndex in 0 until cells.length) {
+                val cell = cells.item(cellIndex) as org.w3c.dom.Element
+                val ref = cell.getAttribute("r").ifBlank { "A1" }
+                val type = cell.getAttribute("t")
+                val valueNodes = cell.getElementsByTagNameNS("*", "v")
+                val inlineTextNodes = cell.getElementsByTagNameNS("*", "t")
+                val raw = when {
+                    valueNodes.length > 0 -> valueNodes.item(0).textContent.orEmpty()
+                    inlineTextNodes.length > 0 -> (0 until inlineTextNodes.length)
+                        .joinToString("") { inlineTextNodes.item(it).textContent.orEmpty() }
+                    else -> ""
+                }
+                values[columnIndex(ref)] = if (type == "s") {
+                    shared.getOrNull(raw.toIntOrNull() ?: -1).orEmpty()
+                } else raw
             }
-        }; e=p.next() }; return rows
+            rows += (0..(values.keys.maxOrNull() ?: -1)).map { values[it].orEmpty() }
+        }
+        return rows
     }
     private fun columnIndex(ref:String):Int { var n=0; ref.takeWhile{it.isLetter()}.forEach{n=n*26+(it.uppercaseChar()-'A'+1)}; return n-1 }
 }
