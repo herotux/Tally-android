@@ -26,15 +26,17 @@ object AccountSmsTemplateParser {
         val normalizedBody = normalizeText(body)
         val otpMarkers = listOf("رمز پویا", "کد تایید", "کد تأیید", "رمز یکبار مصرف", "otp")
         if (otpMarkers.any { normalizedBody.contains(normalizeText(it)) }) return null
-        val regex = runCatching { compile(normalizeText(template)) }.getOrNull() ?: return null
-        val found = regex.find(normalizedBody) ?: return null
-        val amountRaw = found.groups["amount"]?.value ?: return null
+        val compiled = runCatching { compile(normalizeText(template)) }.getOrNull() ?: return null
+        val found = compiled.regex.find(normalizedBody) ?: return null
+        val amountRaw = compiled.groupIndices["amount"]?.let { found.groups[it]?.value } ?: return null
         val amount = digits(amountRaw).toLongOrNull()?.takeIf { it > 0L } ?: return null
         val multiplier = if (unit == "IRT") 10L else 1L
         val amountMinor = runCatching { Math.multiplyExact(amount, multiplier) }.getOrNull() ?: return null
-        val balance = found.groups["balance"]?.value?.let { digits(it).toLongOrNull() }
+        val balance = compiled.groupIndices["balance"]?.let { found.groups[it]?.value }
+            ?.let { digits(it).toLongOrNull() }
             ?.let { runCatching { Math.multiplyExact(it, multiplier) }.getOrNull() }
-        val account = found.groups["account"]?.value?.let(::digits)?.takeIf { it.isNotBlank() }
+        val account = compiled.groupIndices["account"]?.let { found.groups[it]?.value }
+            ?.let(::digits)?.takeIf { it.isNotBlank() }
         return BankSmsAnalysis(
             provider = "custom",
             kind = kind,
@@ -46,8 +48,15 @@ object AccountSmsTemplateParser {
         )
     }
 
-    private fun compile(template: String): Regex {
+    private data class CompiledTemplate(
+        val regex: Regex,
+        val groupIndices: Map<String, Int>
+    )
+
+    private fun compile(template: String): CompiledTemplate {
         val out = StringBuilder()
+        val groupIndices = mutableMapOf<String, Int>()
+        var groupIndex = 0
         var cursor = 0
         placeholder.findAll(template).forEach { match ->
             appendLiteral(out, template.substring(cursor, match.range.first))
@@ -56,11 +65,13 @@ object AccountSmsTemplateParser {
                 "account" -> "[0-9]{6,24}"
                 else -> "[0-9]+(?:[,٬،.\\s]+[0-9]+)*"
             }
-            out.append("(?<").append(name).append(">").append(capture).append(")")
+            groupIndex += 1
+            groupIndices.putIfAbsent(name, groupIndex)
+            out.append("(").append(capture).append(")")
             cursor = match.range.last + 1
         }
         appendLiteral(out, template.substring(cursor))
-        return Regex(out.toString())
+        return CompiledTemplate(Regex(out.toString()), groupIndices)
     }
 
     private fun appendLiteral(out: StringBuilder, value: String) {
