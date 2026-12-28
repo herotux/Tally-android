@@ -52,11 +52,12 @@ object BankStatementImporters {
 
     fun toEntity(accountId: String, accountCurrency: String, sourceUnit: StatementUnit, row: StatementTransaction): TransactionEntity {
         val amount = convertUnit(row.amount, sourceUnit, accountCurrency)
-        val formatter = SimpleDateFormat("yyyy/MM/dd HH:mm", ULocale("en_US@calendar=persian"))
-        formatter.isLenient = false
-        formatter.timeZone = TimeZone.getDefault()
         val date = normalizeDigits(row.dateText).replace('-', '/')
         val time = normalizeDigits(row.timeText).ifBlank { "00:00" }
+        val pattern = if (time.count { it == ':' } >= 2) "yyyy/MM/dd HH:mm:ss" else "yyyy/MM/dd HH:mm"
+        val formatter = SimpleDateFormat(pattern, ULocale("en_US@calendar=persian"))
+        formatter.isLenient = false
+        formatter.timeZone = TimeZone.getDefault()
         val timestamp = requireNotNull(runCatching { formatter.parse("$date $time") }.getOrNull()) { "تاریخ نامعتبر: $date $time" }.time
         val fingerprint = row.serial?.takeIf { it.isNotBlank() }?.let { "$accountId|${row.sourceBank}|$it" }
             ?: listOf(accountId,date,time,amount,row.direction.name,row.description,row.balance ?: "").joinToString("|")
