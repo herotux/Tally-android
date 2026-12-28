@@ -109,7 +109,6 @@ private fun extractSmsBankIdentifiers(body: String): SmsBankIdentifiers {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SmsAccountPickerSheet(
     accounts: List<AccountEntity>,
