@@ -29,7 +29,8 @@ class TinyAsrRecorder(private val engine: TinyAsrEngine) : AutoCloseable {
         engine.load(onProgress)
         engine.start()
 
-        val recorder = withContext(Dispatchers.IO) {
+        val recorder = try {
+            withContext(Dispatchers.IO) {
             val minimum = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
@@ -53,6 +54,10 @@ class TinyAsrRecorder(private val engine: TinyAsrEngine) : AutoCloseable {
                     "شروع ضبط صدا ناموفق بود."
                 }
             }
+            }
+        } catch (error: Throwable) {
+            runCatching { engine.finish() }
+            throw error
         }
 
         audioRecord = recorder
@@ -85,14 +90,14 @@ class TinyAsrRecorder(private val engine: TinyAsrEngine) : AutoCloseable {
         }
     }
 
-    suspend fun stop(): String {
+    suspend fun stop(): String = withContext(Dispatchers.IO) {
         stopping.set(true)
         runCatching { audioRecord?.stop() }
         recordingJob?.join()
         recordingJob = null
         audioRecord?.release()
         audioRecord = null
-        return engine.finish()
+        engine.finish()
     }
 
     override fun close() {
