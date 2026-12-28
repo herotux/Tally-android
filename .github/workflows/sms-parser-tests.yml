@@ -1,0 +1,47 @@
+name: SMS parser regression tests
+
+on:
+  push:
+    branches:
+      - feature/sms-parser-hardening
+  pull_request:
+    branches:
+      - rewrite/native-kotlin-foundation
+    paths:
+      - "app-native/src/main/java/app/chobkhat/data/sms/**"
+      - "app-native/src/test/java/app/chobkhat/data/sms/**"
+      - "app-native/build.gradle"
+      - "build.gradle"
+      - "settings.gradle"
+      - ".github/workflows/sms-parser-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sms-parser-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Native Kotlin unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Run native unit tests
+        run: gradle :app-native:testDebugUnitTest --no-daemon --max-workers=2 --console=plain --no-configuration-cache
