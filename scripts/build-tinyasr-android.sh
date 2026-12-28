@@ -35,7 +35,7 @@ if [[ -n "${PREFIX:-}" && -x "$PREFIX/bin/clang" && -x "$PREFIX/bin/llvm-ar" ]];
     CC="$BUILD/termux-android-clang"
     cat > "$CC" <<EOF
 #!/usr/bin/env bash
-exec "$PREFIX/bin/clang" --target=aarch64-linux-android24 "$@"
+exec "$PREFIX/bin/clang" --target=aarch64-linux-android24 "\$@"
 EOF
     chmod +x "$CC"
     AR="$PREFIX/bin/llvm-ar"
