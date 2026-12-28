@@ -43,7 +43,7 @@ private fun smsNormalizedNumber(value: String): String = value.mapNotNull { ch -
     }
 }.joinToString("")
 
-private fun findAccountForSms(accounts: List<AccountEntity>, body: String, accountNumber: String): AccountEntity? {
+private fun findAccountForSms(accounts: List<AccountEntity>, sender: String, body: String, accountNumber: String): AccountEntity? {
     val identifiers = extractSmsBankIdentifiers(body)
     fun normalizeIdentifier(raw: String): String {
         val trimmed = raw.trim()
@@ -58,7 +58,7 @@ private fun findAccountForSms(accounts: List<AccountEntity>, body: String, accou
             .forEach(::add)
     }
     if (candidates.isEmpty()) return null
-    val detectedBankId = BankSmsAnalyzer.detectBankId("", body).orEmpty()
+    val detectedBankId = BankSmsAnalyzer.detectBankId(sender, body) ?: bankIdFromCard(identifiers.card) ?: bankIdFromSheba(identifiers.iban).orEmpty()
     val matches = accounts.filter { account ->
         val payload = runCatching { JSONObject(account.payloadJson) }.getOrDefault(JSONObject())
         val savedBankId = payload.optString("bankId")
@@ -236,7 +236,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                 val selectedId = message.accountId ?: selectedAccountIds[message.id].orEmpty()
                 val extractedNumber = identifiers.account.ifBlank { BankSmsAnalyzer.analyze(message.sender, message.body)?.accountNumber.orEmpty() }
                 val autoMatchedAccount = remember(accounts, message.id, message.body, extractedNumber) {
-                    findAccountForSms(accounts, message.body, extractedNumber)
+                    findAccountForSms(accounts, message.sender, message.body, extractedNumber)
                 }
                 val account = accounts.firstOrNull { it.id == selectedId } ?: linkedAccount ?: autoMatchedAccount
                 LaunchedEffect(message.id, message.accountId, autoMatchedAccount?.id) {
@@ -309,7 +309,7 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                 selectedSmsId = null
                                 accountPickerMessageId = message.id
                             }, modifier = Modifier.fillMaxWidth()) { Text("انتخاب حساب موجود") }
-                            if (parsed != null && identifiers.account.isNotBlank()) {
+                            if (parsed != null && suggestedAccountNumber.isNotBlank()) {
                                 Text(
                                     "شماره حساب شناسایی‌شده: ${suggestedAccountNumber}",
                                     style = MaterialTheme.typography.bodySmall
