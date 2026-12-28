@@ -63,6 +63,16 @@ class BankSmsAnalyzerTest {
         assertEquals(3_234_807L, parsed.balanceAfterMinor)
     }
 
+    @Test fun bluTransferPhrasePassesFirstStageClassifier() {
+        assertEquals(
+            SmsMessageClass.TRANSACTION_CANDIDATE,
+            SmsMessageClassifier.classify(
+                "notification:blu",
+                "بلو\\nانتقال پل\\n100,000,000 ریال از حساب شما پرید\\nموجودی: 4,534,807 ریال"
+            )
+        )
+    }
+
     @Test fun bluLegacyTransferNotificationIsWithdrawalWhenMoneyLeavesAccount() {
         val parsed = BankSmsAnalyzer.analyze(
             "notification:blu",
