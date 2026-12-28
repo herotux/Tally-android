@@ -2,6 +2,7 @@ package app.chobkhat.data.importer
 
 import android.icu.text.SimpleDateFormat
 import android.icu.util.ULocale
+import android.icu.util.TimeZone
 import android.util.Xml
 import app.chobkhat.data.local.TransactionEntity
 import org.json.JSONObject
@@ -10,7 +11,6 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Locale
-import java.util.TimeZone
 import java.util.zip.ZipInputStream
 
 enum class StatementUnit { RIAL, TOMAN }
