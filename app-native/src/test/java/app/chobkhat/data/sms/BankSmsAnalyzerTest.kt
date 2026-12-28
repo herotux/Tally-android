@@ -74,6 +74,17 @@ class BankSmsAnalyzerTest {
         assertEquals(100_000_000L, parsed.amountMinor)
     }
 
+    @Test fun bluLegacyNotificationDoesNotMistakeDateForAmount() {
+        val parsed = BankSmsAnalyzer.analyze(
+            "notification:blu",
+            "بلو\\nبرداشت پول\\nتاریخ 1405/09/24\\nمبلغ 1,300,000 ریال از حساب شما پرید\\nموجودی: 3,234,807 ریال",
+            null
+        )
+        assertNotNull(parsed)
+        assertEquals(1_300_000L, parsed!!.amountMinor)
+        assertEquals("expense", parsed.kind)
+    }
+
     @Test fun bluLegacyDepositPhraseRecognizesIncome() {
         val parsed = BankSmsAnalyzer.analyze(
             "notification:blu",
