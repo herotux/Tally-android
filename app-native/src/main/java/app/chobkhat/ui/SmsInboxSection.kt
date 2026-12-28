@@ -46,8 +46,8 @@ private fun findAccountForSms(accounts: List<AccountEntity>, body: String, accou
     val normalizedBody = smsNormalizedNumber(body)
     val identifiers = linkedSetOf<String>()
     if (accountNumber.isNotBlank()) identifiers += smsNormalizedNumber(accountNumber)
-    Regex("""(?<!\\d)\\d{16}(?!\\d)""").findAll(normalizedBody).forEach { identifiers += it.value }
-    Regex("""(?i)IR\\s*([0-9]{24})""").findAll(body).forEach { identifiers += "IR" + smsNormalizedNumber(it.groupValues[1]) }
+    Regex("""(?<!\d)\d{16}(?!\d)""").findAll(normalizedBody).forEach { identifiers += it.value }
+    Regex("""(?i)IR\s*([0-9]{24})""").findAll(normalizedBody).forEach { identifiers += "IR" + smsNormalizedNumber(it.groupValues[1]) }
     val candidates = identifiers.filter { it.length >= 8 }
     if (candidates.isEmpty()) return null
     val matches = accounts.filter { account ->
