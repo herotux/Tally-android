@@ -24,6 +24,7 @@ import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.AccountSmsSenderEntity
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.SmsInboxEntity
+import app.chobkhat.data.local.SmsAccountSuggestionDecisionEntity
 import app.chobkhat.data.local.TransactionEntity
 import app.chobkhat.data.sms.AccountSmsTemplateParser
 import app.chobkhat.data.sms.BankSmsAnalyzer
@@ -178,8 +179,14 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (account == null) {
-                            Text("حساب متناظر پیدا نشد. حساب را دستی انتخاب کن یا حساب بانکی جدید بساز.",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            Text(
+                                if (parsed != null && identifiers.account.isNotBlank())
+                                    "این تراکنش بانکی است، اما شماره حساب آن در حساب‌های ثبت‌شده پیدا نشد."
+                                else "حساب متناظر پیدا نشد. می‌توانی حساب موجود را دستی انتخاب کنی.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            var suppressFutureSuggestions by remember(message.id) { mutableStateOf(false) }
                             var expanded by remember(message.id) { mutableStateOf(false) }
                             Box {
                                 OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -195,10 +202,38 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
-                            OutlinedButton(onClick = {
-                                createAccountFor = message
-                                newAccountName = bankName
-                            }, modifier = Modifier.fillMaxWidth()) { Text("ایجاد حساب بانکی جدید") }
+                            if (parsed != null && identifiers.account.isNotBlank()) {
+                                Text(
+                                    "شماره حساب شناسایی‌شده: ${identifiers.account}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = suppressFutureSuggestions,
+                                        onCheckedChange = { suppressFutureSuggestions = it }
+                                    )
+                                    Text("برای این شماره دیگر پیشنهاد نده", style = MaterialTheme.typography.bodySmall)
+                                }
+                                OutlinedButton(onClick = {
+                                    createAccountFor = message
+                                    newAccountName = bankName
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("ساخت حساب با این شماره")
+                                }
+                                TextButton(
+                                    onClick = {
+                                        scope.launch {
+                                            if (suppressFutureSuggestions) {
+                                                db.smsAccountSuggestionDecisions().dismiss(
+                                                    SmsAccountSuggestionDecisionEntity(identifiers.account)
+                                                )
+                                            }
+                                            db.smsInbox().markReviewed(message.id)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("رد پیشنهاد") }
+                            }
                         } else {
                             var changeAccountExpanded by remember(message.id) { mutableStateOf(false) }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
