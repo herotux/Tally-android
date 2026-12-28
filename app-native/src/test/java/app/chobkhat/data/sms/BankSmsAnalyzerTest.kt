@@ -101,4 +101,63 @@ class BankSmsAnalyzerTest {
         assertNull(BankSmsAnalyzer.analyze("100", "بانک سپه\nاعلان خدمات بانکی و ورود به موبايل بانک", "sepah"))
     }
 
+    @Test fun genericIgnoresMobileOperatorInternetPackageAdvertisementWithAmount() {
+        assertNull(BankSmsAnalyzer.analyze(
+            "9000",
+            "همراه اول: بسته اینترنت ۱۰ گیگابایتی با مبلغ ۱۲۰,۰۰۰ ریال فقط امروز",
+            null
+        ))
+    }
+
+    @Test fun genericIgnoresBankingPasswordMessageEvenWhenItContainsAnAmount() {
+        assertNull(BankSmsAnalyzer.analyze(
+            "100",
+            "رمز بانکی شما ۱۲۳۴۵۶ است؛ مبلغ تراکنش ۵۰۰,۰۰۰ ریال",
+            null
+        ))
+    }
+
+    @Test fun genericIgnoresTelephoneBillPaymentNotice() {
+        assertNull(BankSmsAnalyzer.analyze(
+            "3000",
+            "قبض تلفن شما به مبلغ ۲۵۰,۰۰۰ ریال صادر شد. شناسه قبض ۱۲۳۴۵",
+            null
+        ))
+    }
+
+    @Test fun genericIgnoresSimCardTopUpNotice() {
+        assertNull(BankSmsAnalyzer.analyze(
+            "3000",
+            "شارژ سیم کارت شما به مبلغ ۱۰۰,۰۰۰ ریال با موفقیت انجام شد",
+            null
+        ))
+    }
+
+    @Test fun genericIgnoresInternetPackagePurchaseNotice() {
+        assertNull(BankSmsAnalyzer.analyze(
+            "3000",
+            "خرید بسته اینترنت به مبلغ ۸۰,۰۰۰ ریال انجام شد",
+            null
+        ))
+    }
+
+    @Test fun genericIgnoresUtilityBillPaymentNotice() {
+        assertNull(BankSmsAnalyzer.analyze(
+            "3000",
+            "پرداخت قبض برق به مبلغ ۷۵۰,۰۰۰ ریال ثبت شد",
+            null
+        ))
+    }
+
+    @Test fun genericStillRecognizesBankTransferWithBalance() {
+        val parsed = BankSmsAnalyzer.analyze(
+            "100",
+            "بانک نمونه: برداشت از حساب مبلغ ۸۵۰,۰۰۰ ریال مانده ۲,۰۰۰,۰۰۰ ریال",
+            null
+        )
+        assertNotNull(parsed)
+        assertEquals("expense", parsed!!.kind)
+        assertEquals(850_000L, parsed.amountMinor)
+    }
+
 }
