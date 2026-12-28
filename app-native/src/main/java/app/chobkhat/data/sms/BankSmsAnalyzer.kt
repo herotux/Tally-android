@@ -170,9 +170,13 @@ object BankSmsAnalyzer {
         }
 
         // Card purchases are accepted only when the message identifies a bank/card transaction.
-        val cardPurchase = Regex("""(?:خرید\s*(?:با\s*)?کارت|تراکنش\s*خرید)\s*(?:مبلغ)?\s*[:：]?\s*([0-9][0-9,٬.]*)""")
+        val cardPurchase = Regex("""(?:خرید\s*(?:اینترنتی|با\s*کارت)|تراکنش\s*خرید)\s*(?:مبلغ)?\s*[:：]?\s*([0-9][0-9,٬.]*)""")
         capture(text, cardPurchase)?.let {
             if (hasBankContext) return result("generic", "expense", it, text, "خرید بانکی", "medium")
+        }
+        val accountPayment = Regex("""(?:پرداخت|کسر)\s*از\s*(?:حساب|کارت)\s*(?:مبلغ)?\s*[:：]?\s*([0-9][0-9,٬.]*)""")
+        capture(text, accountPayment)?.let {
+            if (hasBankContext) return result("generic", "expense", it, text, "پرداخت بانکی", "medium")
         }
         return null
     }
