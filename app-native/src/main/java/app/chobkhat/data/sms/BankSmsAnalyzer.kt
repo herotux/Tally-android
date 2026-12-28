@@ -164,14 +164,14 @@ object BankSmsAnalyzer {
 
     private fun parseBluDirectional(text: String): BankSmsAnalysis? {
         val income = Regex(
-            """(?:واریز|دریافت)\s*(?:وجه\s*)?(?:مبلغ\s*)?[:：]?\s*([0-9][0-9,٬.]*)"""
+            """(?:واریز|دریافت)\s*(?:به\s*حساب(?:\s*شما)?\s*)?(?:وجه\s*)?(?:مبلغ\s*[:：]?\s*|[:：]\s*)([0-9][0-9,٬.]*)"""
         )
         capture(text, income)?.let {
             return result("blu", "income", it, text, "واریز بلوبانک", "medium")
         }
 
         val expense = Regex(
-            """(?:برداشت|انتقال|خرید)\s*(?:وجه\s*)?(?:از\s*حساب\s*)?(?:مبلغ\s*)?[:：]?\s*([0-9][0-9,٬.]*)"""
+            """(?:برداشت|انتقال|خرید)\s*(?:از\s*(?:حساب|کارت)(?:\s*شما)?\s*)?(?:وجه\s*)?(?:مبلغ\s*[:：]?\s*|[:：]\s*)([0-9][0-9,٬.]*)"""
         )
         capture(text, expense)?.let {
             return result("blu", "expense", it, text, "تراکنش بلوبانک", "medium")
@@ -186,28 +186,28 @@ object BankSmsAnalyzer {
      */
     private fun parseGeneric(text: String): BankSmsAnalysis? {
         val income = Regex(
-            """(?:واریز|وصول)\s*(?:مبلغ\s*)?[:：]?\s*([0-9][0-9,٬.]*)"""
+            """(?:واریز|وصول)\s*(?:به\s*حساب(?:\s*شما)?\s*)?(?:مبلغ\s*[:：]?\s*|[:：]\s*)([0-9][0-9,٬.]*)"""
         )
         capture(text, income)?.let {
             return result("generic", "income", it, text, "واریز بانکی", "high")
         }
 
         val withdrawal = Regex(
-            """برداشت\s*(?:از\s*(?:حساب|سپرده|کارت))?\s*(?:مبلغ\s*)?[:：]?\s*([0-9][0-9,٬.]*)"""
+            """برداشت\s*(?:از\s*(?:حساب|سپرده|کارت)(?:\s*شما)?\s*)?(?:مبلغ\s*[:：]?\s*|[:：]\s*)([0-9][0-9,٬.]*)"""
         )
         capture(text, withdrawal)?.let {
             return result("generic", "expense", it, text, "برداشت بانکی", "high")
         }
 
         val cardPurchase = Regex(
-            """(?:خرید\s*(?:اینترنتی|با\s*کارت)|تراکنش\s*خرید)\s*(?:مبلغ\s*)?[:：]?\s*([0-9][0-9,٬.]*)"""
+            """(?:خرید\s*(?:اینترنتی|با\s*کارت)|تراکنش\s*خرید)\s*(?:مبلغ\s*[:：]?\s*|[:：]\s*)([0-9][0-9,٬.]*)"""
         )
         capture(text, cardPurchase)?.let {
             return result("generic", "expense", it, text, "خرید بانکی", "medium")
         }
 
         val accountPayment = Regex(
-            """(?:پرداخت|کسر)\s*از\s*(?:حساب|کارت)\s*(?:مبلغ\s*)?[:：]?\s*([0-9][0-9,٬.]*)"""
+            """(?:پرداخت|کسر)\s*از\s*(?:حساب|کارت)(?:\s*شما)?\s*(?:مبلغ\s*[:：]?\s*|[:：]\s*)([0-9][0-9,٬.]*)"""
         )
         capture(text, accountPayment)?.let {
             return result("generic", "expense", it, text, "پرداخت بانکی", "medium")
