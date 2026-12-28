@@ -140,30 +140,41 @@ object BankSmsAnalyzer {
         return parseDirectional("blu", text)
     }
 
-    /** Conservative fallback for other banks; unknown wording is left for manual review. */
+    /**
+     * Generic parser accepts only unmistakable bank-ledger wording.
+     * Amounts and words such as "خرید" or "پرداخت" alone are never sufficient.
+     */
     private fun parseGeneric(text: String): BankSmsAnalysis? {
-        if ((text.contains("رمز") || text.contains("رمز پویا") || text.contains("کد تایید") ||
-                text.contains("کد تأیید") || text.contains("اعتبار")) && !text.contains("مانده")) return null
-        return parseDirectional("generic", text)
+        val nonBankServices = listOf(
+            "رمز", "کد تایید", "کد تأیید", "کد امنیتی", "رمز پویا", "رمز یکبار مصرف", "otp",
+            "همراه اول", "ایرانسل", "رایتل", "بسته اینترنت", "بسته‌ی اینترنت", "شارژ سیم کارت",
+            "شارژ سیم‌کارت", "شارژ", "قبض", "شناسه قبض", "پرداخت قبض", "تبریک", "پیشنهاد ویژه",
+            "تخفیف", "جشنواره", "هدیه اینترنت"
+        )
+        if (nonBankServices.any(text::contains)) return null
+
+        val hasBankContext = listOf(
+            "حساب", "سپرده", "کارت", "مانده", "موجودی", "تراکنش", "شماره پیگیری",
+            "پذیرنده", "پایانه", "بانک"
+        ).any(text::contains)
+
+        val income = Regex("""(?:واریز|وصول)\s*(?:مبلغ)?\s*[:：]?\s*([0-9][0-9,٬.]*)""")
+        val withdrawal = Regex("""برداشت\s*(?:از\s*(?:حساب|سپرده|کارت))?\s*(?:مبلغ)?\s*[:：]?\s*([0-9][0-9,٬.]*)""")
+        capture(text, income)?.let {
+            if (hasBankContext || Regex("""واریز\s*[:：]""").containsMatchIn(text)) {
+                return result("generic", "income", it, text, "واریز بانکی", "high")
+            }
+        }
+        capture(text, withdrawal)?.let {
+            if (hasBankContext) return result("generic", "expense", it, text, "برداشت بانکی", "high")
+        }
+
+        // Card purchases are accepted only when the message identifies a bank/card transaction.
+        val cardPurchase = Regex("""(?:خرید\s*(?:با\s*)?کارت|تراکنش\s*خرید)\s*(?:مبلغ)?\s*[:：]?\s*([0-9][0-9,٬.]*)""")
+        capture(text, cardPurchase)?.let {
+            if (hasBankContext) return result("generic", "expense", it, text, "خرید بانکی", "medium")
+        }
+        return null
     }
 
-    private fun parseDirectional(provider: String, text: String): BankSmsAnalysis? {
-        val income = Regex("""(?:واریز|وصول)\s*(?:مبلغ)?\s*[:：]?\s*([0-9][0-9,٬.]*)""")
-        val expense = Regex("""(?:برداشت|خرید اینترنتی|خرید|پرداخت|کسر)\s*(?:مبلغ)?\s*[:：]?\s*([0-9][0-9,٬.]*)""")
-        capture(text, income)?.let {
-            return result(provider, "income", it, text, "واریز بانکی", "medium")
-        }
-        capture(text, expense)?.let {
-            return result(provider, "expense", it, text, "برداشت بانکی", "medium")
-        }
-        // Some bank templates put the amount first and the direction later.
-        val amount = capture(text, Regex("""مبلغ\s*[:：]?\s*([0-9][0-9,٬.]*)""")) ?: return null
-        return when {
-            Regex("""واریز|وصول""").containsMatchIn(text) ->
-                result(provider, "income", amount, text, "واریز بانکی", "low")
-            Regex("""برداشت|خرید|پرداخت|کسر""").containsMatchIn(text) ->
-                result(provider, "expense", amount, text, "برداشت بانکی", "low")
-            else -> null
-        }
-    }
 }
