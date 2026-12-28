@@ -5,8 +5,10 @@ on:
     branches:
       - rewrite/native-kotlin-foundation
       - feature/goals-engine-foundation
+      - feature/tinyasr-voice-input
     paths:
       - "app-native/**"
+      - "scripts/build-tinyasr-android.sh"
       - "build.gradle"
       - "settings.gradle"
       - "gradle/**"
@@ -14,6 +16,7 @@ on:
   pull_request:
     paths:
       - "app-native/**"
+      - "scripts/build-tinyasr-android.sh"
       - "build.gradle"
       - "settings.gradle"
       - "gradle/**"
@@ -23,7 +26,6 @@ on:
 permissions:
   contents: write
 
-# Prevent older builds from publishing after a newer commit.
 concurrency:
   group: native-android-${{ github.ref }}
   cancel-in-progress: true
@@ -38,6 +40,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018"
+      - name: Install Rust toolchain for Android
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target aarch64-linux-android
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.7"
@@ -54,6 +63,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018"
+      - name: Install Rust toolchain for Android
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target aarch64-linux-android
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.7"
@@ -67,7 +83,7 @@ jobs:
             exit 1
           fi
           encoded=$(printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | tr '_-' '/+' | tr -cd 'A-Za-z0-9+/')
-          case $((${#encoded} % 4)) in
+          case $(("${#encoded}" % 4)) in
             1) echo "::error::Invalid base64 length"; exit 1 ;;
             2) encoded="${encoded}==" ;;
             3) encoded="${encoded}=" ;;
