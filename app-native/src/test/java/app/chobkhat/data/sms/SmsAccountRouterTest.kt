@@ -66,4 +66,48 @@ class SmsAccountRouterTest {
             )
         )
     }
+    @Test
+    fun sepahRoutesOnlyWhenFullBankAccountNumberAppears() {
+        assertEquals(
+            "sepah-primary",
+            SmsAccountRouter.resolveSepahAccountId(
+                listOf("sepah-primary" to "20303320108", "sepah-secondary" to "99887766554"),
+                "بانک سپه\nبرداشت:3,600,000\nحساب: ۲۰۳۰۳۳۲۰۱۰۸\nمانده:35,959"
+            )
+        )
+    }
+
+    @Test
+    fun sepahDoesNotRouteWhenAccountNumberIsMissingEvenForOneAccount() {
+        assertEquals(
+            null,
+            SmsAccountRouter.resolveSepahAccountId(
+                listOf("sepah-primary" to "20303320108"),
+                "بانک سپه\nبرداشت:3,600,000\nمانده:35,959"
+            )
+        )
+    }
+
+    @Test
+    fun sepahDoesNotRouteByLastFourDigits() {
+        assertEquals(
+            null,
+            SmsAccountRouter.resolveSepahAccountId(
+                listOf("sepah-primary" to "20303320108"),
+                "بانک سپه\nبرداشت:3,600,000\nحساب: 20108"
+            )
+        )
+    }
+
+    @Test
+    fun sepahDoesNotGuessWhenMultipleConfiguredAccountsMatchMessage() {
+        assertEquals(
+            null,
+            SmsAccountRouter.resolveSepahAccountId(
+                listOf("first" to "20303320108", "second" to "20303320108"),
+                "بانک سپه\nواریز:3,600,000\nحساب:20303320108"
+            )
+        )
+    }
+
 }
