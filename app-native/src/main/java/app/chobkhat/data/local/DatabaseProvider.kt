@@ -287,6 +287,11 @@ object DatabaseProvider {
     @Volatile
     private var instance: ChobKhatDatabase? = null
 
+    fun closeForRestore() = synchronized(this) {
+        instance?.close()
+        instance = null
+    }
+
     fun get(context: Context): ChobKhatDatabase =
         instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
