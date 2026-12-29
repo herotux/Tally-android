@@ -265,12 +265,16 @@ object FullBackupManager {
             check(mkdirs()) { "ساخت پوشه بررسی پشتیبان ناموفق بود." }
         }
         try {
+            require(archive.length() <= MAX_ARCHIVE_BYTES) { "حجم فایل پشتیبان بیش از حد مجاز است." }
             var expandedBytes = 0L
+            val extractedEntries = mutableSetOf<String>()
             ZipInputStream(FileInputStream(archive)).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     val name = entry.name
-                    require(!entry.isDirectory && isAllowedPath(name)) { "ساختار فایل پشتیبان معتبر نیست." }
+                    require(!entry.isDirectory && isAllowedPath(name) && extractedEntries.add(name)) {
+                        "ساختار فایل پشتیبان معتبر نیست یا مسیر تکراری دارد."
+                    }
                     val output = File(root, name)
                     require(output.canonicalPath.startsWith(root.canonicalPath + File.separator)) {
                         "مسیر غیرمجاز در فایل پشتیبان شناسایی شد."
@@ -300,14 +304,20 @@ object FullBackupManager {
             for (index in 0 until entries.length()) {
                 val item = entries.getJSONObject(index)
                 val path = item.getString("path")
-                require(isAllowedPath(path) && declared.add(path)) { "فهرست فایل‌های پشتیبان معتبر نیست." }
+                require(path != MANIFEST && isAllowedPath(path) && declared.add(path)) {
+                    "فهرست فایل‌های پشتیبان معتبر نیست."
+                }
                 val file = File(root, path)
                 require(file.isFile && file.length() == item.getLong("size") &&
                     sha256(file).equals(item.getString("sha256"), ignoreCase = true)) {
                     "اعتبارسنجی فایل پشتیبان ناموفق بود: ${File(path).name}"
                 }
             }
-            require(File(root, MAIN_DB).isFile && File(root, GOALS_DB).isFile) {
+            require(declared == (extractedEntries - MANIFEST)) {
+                "محتوای فایل پشتیبان با فهرست اعتبارسنجی آن مطابقت ندارد."
+            }
+            require(MAIN_DB in declared && GOALS_DB in declared &&
+                File(root, MAIN_DB).isFile && File(root, GOALS_DB).isFile) {
                 "یکی از پایگاه‌داده‌های اصلی در پشتیبان وجود ندارد."
             }
             return root
