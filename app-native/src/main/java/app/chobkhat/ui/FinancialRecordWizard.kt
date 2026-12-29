@@ -52,6 +52,7 @@ import app.chobkhat.data.local.FinancialInstallmentCalculator
 import app.chobkhat.data.local.InstallmentInterestMode
 import app.chobkhat.data.local.InstallmentPattern
 import app.chobkhat.data.local.InstallmentScheduleSpec
+import app.chobkhat.speech.TinyAsrVoiceButton
 import org.json.JSONObject
 
 internal enum class FinancialWizardType { INSTALLMENT, CHECK, LEND, BORROW }
@@ -564,7 +565,9 @@ internal fun FinancialRecordWizardSheet(
                     }
                     else -> {
                         OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(),
-                            label = { Text("توضیحات (اختیاری)") }, minLines = 3)
+                            label = { Text("توضیحات (اختیاری)") },
+                            trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> note = if (note.isBlank()) recognized else "$note ${recognized.trim()}" }) },
+                            minLines = 3)
                         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("خلاصه اطلاعات", fontWeight = FontWeight.Bold)
