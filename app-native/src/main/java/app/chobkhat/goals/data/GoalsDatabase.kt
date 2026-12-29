@@ -315,6 +315,11 @@ abstract class GoalsDatabase : RoomDatabase() {
 
         @Volatile private var instance: GoalsDatabase? = null
 
+        fun closeForRestore() = synchronized(this) {
+            instance?.close()
+            instance = null
+        }
+
         fun get(context: Context): GoalsDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
