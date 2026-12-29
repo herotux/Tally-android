@@ -57,7 +57,7 @@ object FullBackupManager {
             val prefsDir = File(app.applicationInfo.dataDir, "shared_prefs")
             if (prefsDir.isDirectory) {
                 prefsDir.walkTopDown().filter { it.isFile }.forEach { file ->
-                    sources += ArchiveFile("preferences/${file.relativeTo(prefsDir).invariantSeparatorsPath}", file)
+                    sources += ArchiveFile("preferences/${file.relativeTo(prefsDir).path.replace(File.separatorChar, '/')}", file)
                 }
             }
             if (app.filesDir.isDirectory) {
