@@ -145,15 +145,14 @@ object FullBackupManager {
             removeSidecars(goalsTarget)
 
             val stagedPrefs = File(extracted, "preferences")
-            if (stagedPrefs.exists()) {
-                check(prefsDir.exists() || prefsDir.mkdirs())
-                stagedPrefs.copyRecursively(prefsDir, overwrite = true)
-            }
+            prefsDir.deleteRecursively()
+            if (stagedPrefs.exists()) stagedPrefs.copyRecursively(prefsDir, overwrite = true)
+            else check(prefsDir.mkdirs() || prefsDir.isDirectory)
+
             val stagedFiles = File(extracted, "files")
-            if (stagedFiles.exists()) {
-                check(filesDir.exists() || filesDir.mkdirs())
-                stagedFiles.copyRecursively(filesDir, overwrite = true)
-            }
+            filesDir.deleteRecursively()
+            if (stagedFiles.exists()) stagedFiles.copyRecursively(filesDir, overwrite = true)
+            else check(filesDir.mkdirs() || filesDir.isDirectory)
 
             val manifest = JSONObject(File(extracted, MANIFEST).readText(Charsets.UTF_8))
             val report = Report(mainTarget.length(), goalsTarget.length(),
@@ -163,14 +162,10 @@ object FullBackupManager {
             if (databasesClosed) {
                 restoreDatabaseFamily(File(oldDb, "chobkhat.db"), mainTarget)
                 restoreDatabaseFamily(File(oldDb, "chobkhat_goals.db"), goalsTarget)
-                if (oldPrefs.exists()) {
-                    prefsDir.deleteRecursively()
-                    oldPrefs.copyRecursively(prefsDir, overwrite = true)
-                }
-                if (oldFiles.exists()) {
-                    filesDir.deleteRecursively()
-                    oldFiles.copyRecursively(filesDir, overwrite = true)
-                }
+                prefsDir.deleteRecursively()
+                if (oldPrefs.exists()) oldPrefs.copyRecursively(prefsDir, overwrite = true)
+                filesDir.deleteRecursively()
+                if (oldFiles.exists()) oldFiles.copyRecursively(filesDir, overwrite = true)
                 DatabaseProvider.closeForRestore()
                 GoalsDatabase.closeForRestore()
             }
