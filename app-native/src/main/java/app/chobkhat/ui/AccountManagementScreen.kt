@@ -75,6 +75,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import app.chobkhat.speech.TinyAsrVoiceButton
 import app.chobkhat.data.local.CounterpartyEntity
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.AccountSmsSenderEntity
@@ -618,7 +619,8 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                     OutlinedTextField(counterpartyEmail, { counterpartyEmail = it },
                         modifier = Modifier.fillMaxWidth(), label = { Text("رایانامه (اختیاری)") }, singleLine = true)
                     OutlinedTextField(counterpartyNote, { counterpartyNote = it },
-                        modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, minLines = 2)
+                        modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") },
+                        trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> counterpartyNote = if (counterpartyNote.isBlank()) recognized else "$counterpartyNote ${recognized.trim()}" }) }, minLines = 2)
                 }
             },
             confirmButton = {
@@ -1076,7 +1078,7 @@ fun AccountManagementScreen(modifier: Modifier = Modifier) {
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
-                            OutlinedTextField(correctionNote, { correctionNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("علت اصلاح (اختیاری)") }, minLines = 2)
+                            OutlinedTextField(correctionNote, { correctionNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("علت اصلاح (اختیاری)") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> correctionNote = if (correctionNote.isBlank()) recognized else "$correctionNote ${recognized.trim()}" }) }, minLines = 2)
                             Text("اختلاف موجودی به‌صورت رویداد مستقل در تاریخچه ثبت می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Button(onClick = {
                                 val raw = correctionBalance.toLongOrNull()
