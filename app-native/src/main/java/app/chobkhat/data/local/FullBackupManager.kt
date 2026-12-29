@@ -2,7 +2,6 @@ package app.chobkhat.data.local
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import android.os.Build
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.chobkhat.goals.data.GoalsDatabase
 import org.json.JSONArray
@@ -119,8 +118,6 @@ object FullBackupManager {
         val rollback = File(app.cacheDir, "full-restore-rollback-${System.nanoTime()}").apply {
             check(mkdirs()) { "ساخت فضای امن بازیابی ناموفق بود." }
         }
-        val dbDir = app.getDatabasePath("chobkhat.db").parentFile!!
-        val goalsDir = app.getDatabasePath("chobkhat_goals.db").parentFile!!
         val prefsDir = File(app.applicationInfo.dataDir, "shared_prefs")
         val filesDir = app.filesDir
         val oldDb = File(rollback, "database").apply { mkdirs() }
@@ -136,8 +133,8 @@ object FullBackupManager {
             validateDatabase(goalsSource)
             copyDatabaseFamily(mainTarget, oldDb)
             copyDatabaseFamily(goalsTarget, oldDb)
-            if (prefsDir.exists()) check(prefsDir.copyRecursively(oldPrefs, overwrite = true))
-            if (filesDir.exists()) check(filesDir.copyRecursively(oldFiles, overwrite = true))
+            if (prefsDir.exists()) prefsDir.copyRecursively(oldPrefs, overwrite = true)
+            if (filesDir.exists()) filesDir.copyRecursively(oldFiles, overwrite = true)
 
             DatabaseProvider.closeForRestore()
             GoalsDatabase.closeForRestore()
@@ -261,9 +258,11 @@ object FullBackupManager {
         }
     }
 
-    private fun isAllowedPath(path: String): Boolean =
-        path == MANIFEST || path == MAIN_DB || path == GOALS_DB ||
+    private fun isAllowedPath(path: String): Boolean {
+        if (path.startsWith("/") || path.contains('\\') || path.split('/').any { it.isBlank() || it == "." || it == ".." }) return false
+        return path == MANIFEST || path == MAIN_DB || path == GOALS_DB ||
             path.startsWith("preferences/") || path.startsWith("files/")
+    }
 
     private fun validateDatabase(file: File) {
         val database = SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
