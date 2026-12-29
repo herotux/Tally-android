@@ -131,14 +131,13 @@ object FullBackupManager {
         try {
             validateDatabase(mainSource)
             validateDatabase(goalsSource)
+            DatabaseProvider.closeForRestore()
+            GoalsDatabase.closeForRestore()
+            databasesClosed = true
             copyDatabaseFamily(mainTarget, oldDb)
             copyDatabaseFamily(goalsTarget, oldDb)
             if (prefsDir.exists()) prefsDir.copyRecursively(oldPrefs, overwrite = true)
             if (filesDir.exists()) filesDir.copyRecursively(oldFiles, overwrite = true)
-
-            DatabaseProvider.closeForRestore()
-            GoalsDatabase.closeForRestore()
-            databasesClosed = true
 
             check(mainSource.copyTo(mainTarget, overwrite = true).length() == mainSource.length())
             check(goalsSource.copyTo(goalsTarget, overwrite = true).length() == goalsSource.length())
