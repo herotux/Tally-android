@@ -120,7 +120,7 @@ object FullBackupManager {
         }
         val prefsDir = File(app.applicationInfo.dataDir, "shared_prefs")
         val filesDir = app.filesDir
-        val oldDb = File(rollback, "database").apply { mkdirs() }
+        val oldDb = File(rollback, "database").apply { check(mkdirs()) }
         val oldPrefs = File(rollback, "shared_prefs")
         val oldFiles = File(rollback, "files")
         val mainTarget = app.getDatabasePath("chobkhat.db")
@@ -128,16 +128,38 @@ object FullBackupManager {
         val mainSource = File(extracted, MAIN_DB)
         val goalsSource = File(extracted, GOALS_DB)
         var databasesClosed = false
+        var rollbackReady = false
+        var keepRollback = false
         try {
             validateDatabase(mainSource)
             validateDatabase(goalsSource)
+
+            // Close both Room pools before taking the rollback snapshot or replacing files.
             DatabaseProvider.closeForRestore()
             GoalsDatabase.closeForRestore()
             databasesClosed = true
+
+            // Finish and verify the complete rollback snapshot BEFORE changing any live data.
             copyDatabaseFamily(mainTarget, oldDb)
             copyDatabaseFamily(goalsTarget, oldDb)
-            if (prefsDir.exists()) prefsDir.copyRecursively(oldPrefs, overwrite = true)
-            if (filesDir.exists()) filesDir.copyRecursively(oldFiles, overwrite = true)
+            val oldMainDatabase = File(oldDb, "chobkhat.db")
+            val oldGoalsDatabase = File(oldDb, "chobkhat_goals.db")
+            check(oldMainDatabase.isFile && oldGoalsDatabase.isFile) {
+                "تهیه نسخه نجات از پایگاه‌داده‌های فعلی کامل نشد."
+            }
+            validateDatabase(oldMainDatabase)
+            validateDatabase(oldGoalsDatabase)
+            if (prefsDir.exists()) {
+                check(prefsDir.copyRecursively(oldPrefs, overwrite = true)) {
+                    "تهیه نسخه نجات از تنظیمات ناموفق بود."
+                }
+            }
+            if (filesDir.exists()) {
+                check(filesDir.copyRecursively(oldFiles, overwrite = true)) {
+                    "تهیه نسخه نجات از فایل‌های داخلی ناموفق بود."
+                }
+            }
+            rollbackReady = true
 
             check(mainSource.copyTo(mainTarget, overwrite = true).length() == mainSource.length())
             check(goalsSource.copyTo(goalsTarget, overwrite = true).length() == goalsSource.length())
@@ -146,33 +168,76 @@ object FullBackupManager {
 
             val stagedPrefs = File(extracted, "preferences")
             prefsDir.deleteRecursively()
-            if (stagedPrefs.exists()) stagedPrefs.copyRecursively(prefsDir, overwrite = true)
-            else check(prefsDir.mkdirs() || prefsDir.isDirectory)
+            if (stagedPrefs.exists()) {
+                check(stagedPrefs.copyRecursively(prefsDir, overwrite = true)) {
+                    "بازیابی تنظیمات کامل نشد."
+                }
+            }
 
             val stagedFiles = File(extracted, "files")
             filesDir.deleteRecursively()
-            if (stagedFiles.exists()) stagedFiles.copyRecursively(filesDir, overwrite = true)
-            else check(filesDir.mkdirs() || filesDir.isDirectory)
+            if (stagedFiles.exists()) {
+                check(stagedFiles.copyRecursively(filesDir, overwrite = true)) {
+                    "بازیابی فایل‌های داخلی کامل نشد."
+                }
+            } else {
+                check(filesDir.mkdirs() || filesDir.isDirectory)
+            }
+
+            // Validate the installed databases, not only the archive copies.
+            validateDatabase(mainTarget)
+            validateDatabase(goalsTarget)
 
             val manifest = JSONObject(File(extracted, MANIFEST).readText(Charsets.UTF_8))
-            val report = Report(mainTarget.length(), goalsTarget.length(),
+            return Report(mainTarget.length(), goalsTarget.length(),
                 manifest.getJSONArray("entries").length(), manifest.getLong("createdAt"))
-            return report
         } catch (error: Exception) {
-            if (databasesClosed) {
-                restoreDatabaseFamily(File(oldDb, "chobkhat.db"), mainTarget)
-                restoreDatabaseFamily(File(oldDb, "chobkhat_goals.db"), goalsTarget)
-                prefsDir.deleteRecursively()
-                if (oldPrefs.exists()) oldPrefs.copyRecursively(prefsDir, overwrite = true)
-                filesDir.deleteRecursively()
-                if (oldFiles.exists()) oldFiles.copyRecursively(filesDir, overwrite = true)
-                DatabaseProvider.closeForRestore()
-                GoalsDatabase.closeForRestore()
+            if (databasesClosed && rollbackReady) {
+                try {
+                    restoreDatabaseFamily(File(oldDb, "chobkhat.db"), mainTarget)
+                    restoreDatabaseFamily(File(oldDb, "chobkhat_goals.db"), goalsTarget)
+                    validateDatabase(mainTarget)
+                    validateDatabase(goalsTarget)
+
+                    prefsDir.deleteRecursively()
+                    if (oldPrefs.exists()) {
+                        check(oldPrefs.copyRecursively(prefsDir, overwrite = true)) {
+                            "بازگردانی تنظیمات قبلی ناموفق بود."
+                        }
+                    }
+
+                    filesDir.deleteRecursively()
+                    if (oldFiles.exists()) {
+                        check(oldFiles.copyRecursively(filesDir, overwrite = true)) {
+                            "بازگردانی فایل‌های قبلی ناموفق بود."
+                        }
+                    } else {
+                        check(filesDir.mkdirs() || filesDir.isDirectory)
+                    }
+
+                    DatabaseProvider.closeForRestore()
+                    GoalsDatabase.closeForRestore()
+                } catch (rollbackError: Exception) {
+                    // Never delete the only remaining recovery snapshot after rollback failure.
+                    keepRollback = true
+                    throw IllegalStateException(
+                        "بازیابی و بازگردانی خودکار هر دو با خطا روبه‌رو شدند. نسخه نجات قبلی حذف نشده و در این مسیر باقی مانده است: ${rollback.absolutePath}. خطای بازیابی: ${error.message}. خطای بازگردانی: ${rollbackError.message}",
+                        rollbackError
+                    )
+                }
+                throw IllegalStateException(
+                    "بازیابی کامل نشد؛ اطلاعات قبلی با موفقیت از نسخه نجات بازگردانده شد: ${error.message}",
+                    error
+                )
             }
-            throw IllegalStateException("بازیابی کامل نشد؛ نسخه قبلی اطلاعات حفظ و برگردانده شد: ${error.message}", error)
+
+            throw IllegalStateException(
+                "بازیابی پیش از جایگزینی اطلاعات متوقف شد؛ نسخه فعلی دست‌کاری نشده است: ${error.message}",
+                error
+            )
         } finally {
             extracted.deleteRecursively()
-            rollback.deleteRecursively()
+            if (!keepRollback) rollback.deleteRecursively()
         }
     }
 
@@ -282,11 +347,18 @@ object FullBackupManager {
     }
 
     private fun restoreDatabaseFamily(source: File, destination: File) {
+        check(source.isFile) { "نسخه نجات پایگاه‌داده پیدا نشد: ${source.name}" }
         removeSidecars(destination)
-        if (source.isFile) source.copyTo(destination, overwrite = true)
+        check(source.copyTo(destination, overwrite = true).length() == source.length()) {
+            "بازگردانی پایگاه‌داده کامل نشد: ${source.name}"
+        }
         listOf("-wal", "-shm").forEach { suffix ->
             val saved = File(source.parentFile, source.name + suffix)
-            if (saved.isFile) saved.copyTo(File(destination.absolutePath + suffix), overwrite = true)
+            if (saved.isFile) {
+                check(saved.copyTo(File(destination.absolutePath + suffix), overwrite = true).length() == saved.length()) {
+                    "بازگردانی فایل جانبی پایگاه‌داده کامل نشد: ${saved.name}"
+                }
+            }
         }
     }
 
