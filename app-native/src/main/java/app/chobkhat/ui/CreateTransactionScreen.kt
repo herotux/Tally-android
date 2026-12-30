@@ -121,7 +121,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                 }
                 OutlinedTextField(value = description, onValueChange = { description = it }, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("توضیحات") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null) },
-                    trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else "$description ${recognized.trim()}" }) },
+                    trailingIcon = { TinyAsrVoiceButton(value = description, onValueChange = { description = it }) },
                     singleLine = true, shape = RoundedCornerShape(16.dp))
                 OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#حقوق، #خرید_خانه، #قسط") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, singleLine = true, shape = RoundedCornerShape(16.dp))
                 ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
