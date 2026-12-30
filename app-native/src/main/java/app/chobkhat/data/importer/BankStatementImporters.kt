@@ -38,7 +38,7 @@ object BankStatementImporters {
         ZipInputStream(input).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                if (entry.name == "xl/sharedStrings.xml" || entry.name.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml"))) entries[entry.name] = zip.readBytes()
+                if (entry.name == "xl/sharedStrings.xml" || (entry.name.startsWith("xl/worksheets/") && entry.name.endsWith(".xml") && !entry.isDirectory)) entries[entry.name] = zip.readBytes()
                 zip.closeEntry()
             }
         }
