@@ -705,7 +705,7 @@ private fun TransactionEditSheet(
             }
             if (!isTransfer) {
                 OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(), label = { Text("دسته‌بندی") }, singleLine = true)
-                OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else description + " " + recognized.trim() }) }, singleLine = true)
+                OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, trailingIcon = { TinyAsrVoiceButton(value = description, onValueChange = { description = it }) }, singleLine = true)
                 CounterpartyPicker(database = db, selectedId = personId, onSelected = { personId = it?.id }, label = "طرف‌حساب")
             }
             ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
