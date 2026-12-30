@@ -36,7 +36,7 @@ fun TinyAsrVoiceButton(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val recorder = remember(context) { TinyAsrRecorder(TinyAsrEngine(context)) }
+    val recorder = remember(context) { TinyAsrRecorder(TinyAsrRuntime.engine(context)) }
     var recording by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
 
