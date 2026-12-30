@@ -50,7 +50,9 @@ fun TinyAsrVoiceButton(
             runCatching {
                 recorder.start(
                     scope = scope,
-                    onText = onText,
+                    // Recorder callbacks are cumulative snapshots; keep them local.
+                    // The text field is updated exactly once when the user stops.
+                    onText = { _ -> },
                     onProgress = { _, _, _ -> },
                     onError = { error ->
                         recording = false
@@ -81,7 +83,10 @@ fun TinyAsrVoiceButton(
                 scope.launch {
                     loading = true
                     runCatching { recorder.stop() }
-                        .onSuccess(onText)
+                        .onSuccess { finalText ->
+                            val cleanText = finalText.trim()
+                            if (cleanText.isNotEmpty()) onText(cleanText)
+                        }
                         .onFailure { error ->
                             Toast.makeText(context, error.message ?: "پایان تشخیص گفتار ناموفق بود", Toast.LENGTH_LONG).show()
                         }
