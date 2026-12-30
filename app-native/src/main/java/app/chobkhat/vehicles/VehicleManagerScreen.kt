@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import app.chobkhat.core.format.formatAmount
+import app.chobkhat.speech.TinyAsrVoiceButton
 import app.chobkhat.core.date.financeDateMillis
 import app.chobkhat.core.date.financeDateLabel
 import app.chobkhat.core.date.financeTodayDate
@@ -368,7 +369,7 @@ private fun VehicleMoneyDialog(kind: String, accounts: List<AccountEntity>, onDi
             Box { OutlinedButton(onClick = { accountMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(accounts.firstOrNull { it.id == account }?.name ?: "انتخاب حساب") }
                 DropdownMenu(accountMenu, { accountMenu = false }) { accounts.forEach { DropdownMenuItem(text = { Text(it.name) }, onClick = { account = it.id; accountMenu = false }) } } }
             OutlinedTextField(km, { km = it.filter(Char::isDigit) }, label = { Text("کیلومتر (اختیاری)") }, singleLine = true)
-            OutlinedTextField(note, { note = it }, label = { Text("یادداشت") }, minLines = 2)
+            OutlinedTextField(note, { note = it }, label = { Text("یادداشت") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> note = if (note.isBlank()) recognized else note + " " + recognized.trim() }) }, minLines = 2)
         }
     }, confirmButton = { Button(onClick = { amount.toLongOrNull()?.takeIf { it > 0 }?.let { onSave(title.ifBlank { category }, category, it, account, km, note) } },
         enabled = amount.toLongOrNull()?.let { it > 0 } == true && account.isNotBlank()) { Text("ثبت و اتصال به حساب") } },
@@ -384,7 +385,7 @@ private fun VehicleServiceForm(onDismiss: () -> Unit, onSave: (String, String, S
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Box { OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(title) }
                 DropdownMenu(menu, { menu = false }) { VehicleCategories.serviceTypes.forEach { DropdownMenuItem(text = { Text(it) }, onClick = { title = it; menu = false }) } } }
-            OutlinedTextField(description, { description = it }, label = { Text("شرح کار") }, minLines = 2)
+            OutlinedTextField(description, { description = it }, label = { Text("شرح کار") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else description + " " + recognized.trim() }) }, minLines = 2)
             OutlinedTextField(km, { km = it.filter(Char::isDigit) }, label = { Text("کیلومتر هنگام سرویس") }, singleLine = true)
             OutlinedTextField(nextKm, { nextKm = it.filter(Char::isDigit) }, label = { Text("یادآوری در کیلومتر") }, singleLine = true)
             JalaliDatePickerField(value = nextDate, onValueChange = { nextDate = it }, label = "تاریخ سرویس بعدی (اختیاری)", allowEmpty = true)
