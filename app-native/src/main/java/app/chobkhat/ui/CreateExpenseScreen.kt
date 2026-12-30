@@ -54,6 +54,7 @@ fun CreateExpenseScreen(
     var selectedAccountId by remember { mutableStateOf<String?>(null) }
     var selectedCounterpartyId by remember { mutableStateOf<String?>(null) }
     var hashtagsText by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
     var accountMenuExpanded by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -162,7 +163,8 @@ fun CreateExpenseScreen(
             label = "طرف‌حساب / فروشنده (اختیاری)"
         )
 
-        OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#خرید_خانه، #خوراک، #ضروری") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, trailingIcon = { TinyAsrVoiceButton(onText = { hashtagsText = it }) }, singleLine = true)
+        OutlinedTextField(value = description, onValueChange = { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else description + " " + recognized.trim() }) }, minLines = 2)
+        OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#خرید_خانه، #خوراک، #ضروری") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, singleLine = true)
         ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
 
         if (accounts.isEmpty()) {
@@ -198,7 +200,7 @@ fun CreateExpenseScreen(
                                         amountMinor = -amount,
                                         occurredAtEpochMillis = System.currentTimeMillis(),
                                         kind = "expense",
-                                        payloadJson = org.json.JSONObject().put("category", category).put("counterpartyId", selectedCounterpartyId.orEmpty()).put("hashtags", parseTransactionHashtags(hashtagsText)).put("receiptImagePaths", org.json.JSONArray().apply { receiptPaths.forEach(::put) }).toString()
+                                        payloadJson = org.json.JSONObject().put("category", category).put("description", description.trim()).put("counterpartyId", selectedCounterpartyId.orEmpty()).put("hashtags", parseTransactionHashtags(hashtagsText)).put("receiptImagePaths", org.json.JSONArray().apply { receiptPaths.forEach(::put) }).toString()
                                     )
                                 )
                                 database.accounts().adjustBalance(account.id, -amount)
