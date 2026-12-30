@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import app.chobkhat.goals.data.*
 import app.chobkhat.ui.JalaliDatePickerField
 import app.chobkhat.ui.ChobPageHeader
+import app.chobkhat.speech.TinyAsrVoiceButton
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
 import androidx.room.withTransaction
@@ -563,7 +564,7 @@ private fun NoteDialog(note: PlannerNoteEntity?, goals: List<GoalSnapshot>, onDi
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (note == null) "یادداشت جدید" else "ویرایش یادداشت") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("عنوان") }, singleLine = true)
-            OutlinedTextField(body, { body = it }, label = { Text("متن یادداشت") }, minLines = 4)
+            OutlinedTextField(body, { body = it }, label = { Text("متن یادداشت") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> body = if (body.isBlank()) recognized else body + " " + recognized.trim() }) }, minLines = 4)
             GoalLinkPicker(goals, goalId, { goalId = it })
         } },
         confirmButton = { TextButton(enabled = title.isNotBlank() || body.isNotBlank(), onClick = { onSave(title, body, goalId) }) { Text("ذخیره") } },
@@ -587,7 +588,7 @@ private fun TaskDialog(
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (task == null) "کار جدید" else "ویرایش کار") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("عنوان کار") }, singleLine = true)
-            OutlinedTextField(description, { description = it }, label = { Text("توضیحات (اختیاری)") }, minLines = 2)
+            OutlinedTextField(description, { description = it }, label = { Text("توضیحات (اختیاری)") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else description + " " + recognized.trim() }) }, minLines = 2)
             JalaliDatePickerField(dueDate, { dueDate = it }, "تاریخ انجام", allowEmpty = true)
             Text("اولویت", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
