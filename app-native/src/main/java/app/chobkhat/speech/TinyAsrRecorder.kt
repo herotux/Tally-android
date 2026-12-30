@@ -109,13 +109,13 @@ class TinyAsrRecorder(private val engine: TinyAsrEngine) : AutoCloseable {
             activeJob.invokeOnCompletion {
                 audioRecord?.release()
                 audioRecord = null
-                engine.close()
+                engine.cancelSession()
             }
             activeJob.cancel()
         } else {
             audioRecord?.release()
             audioRecord = null
-            engine.close()
+            engine.cancelSession()
         }
     }
 
