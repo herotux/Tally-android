@@ -30,6 +30,9 @@ import app.chobkhat.data.local.TransactionEntity
 import app.chobkhat.data.sms.AccountSmsTemplateParser
 import app.chobkhat.data.sms.BankSmsAnalyzer
 import app.chobkhat.data.sms.SmsImportManager
+import app.chobkhat.core.date.financeTodayDate
+import app.chobkhat.core.date.financeNextMonth
+import androidx.compose.runtime.saveable.rememberSaveable
 import java.util.Date
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -172,6 +175,9 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
     var error by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     var importStatus by remember { mutableStateOf<String?>(null) }
+    var showRangeImport by rememberSaveable { mutableStateOf(false) }
+    var rangeStart by rememberSaveable { mutableStateOf(financeNextMonth(financeTodayDate(), -1)) }
+    var rangeEnd by rememberSaveable { mutableStateOf(financeTodayDate()) }
     var createAccountFor by remember { mutableStateOf<SmsInboxEntity?>(null) }
     var selectedSmsId by remember { mutableStateOf<String?>(null) }
     var accountPickerMessageId by remember { mutableStateOf<String?>(null) }
@@ -203,6 +209,37 @@ fun SmsInboxSection(modifier: Modifier = Modifier) {
             Text(if (importing) "در حال بررسی پیامک‌های قبلی…" else "واردکردن پیامک‌های قبلی")
         }
         importStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        OutlinedButton(
+            onClick = { showRangeImport = true },
+            enabled = hasReadPermission && !importing,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("ورود پیامک‌ها در بازه تاریخی") }
+        if (showRangeImport) {
+            AlertDialog(
+                onDismissRequest = { showRangeImport = false },
+                title = { Text("بازه ورود پیامک‌ها") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        JalaliDatePickerField(value = rangeStart, onValueChange = { rangeStart = it }, label = "از تاریخ")
+                        JalaliDatePickerField(value = rangeEnd, onValueChange = { rangeEnd = it }, label = "تا تاریخ")
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showRangeImport = false
+                        scope.launch {
+                            importing = true
+                            importStatus = null
+                            runCatching { SmsImportManager.importRange(context, db, rangeStart, rangeEnd) }
+                                .onSuccess { importStatus = "تعداد $it پیامک در بازه انتخابی بررسی شد؛ موارد نامرتبط یا تکراری دوباره ثبت نمی‌شوند." }
+                                .onFailure { importStatus = it.localizedMessage ?: "ورود پیامک‌ها انجام نشد." }
+                            importing = false
+                        }
+                    }, enabled = rangeStart.isNotBlank() && rangeEnd.isNotBlank()) { Text("شروع ورود") }
+                },
+                dismissButton = { TextButton(onClick = { showRangeImport = false }) { Text("انصراف") } }
+            )
+        }
         if (!hasBluNotificationAccess) {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

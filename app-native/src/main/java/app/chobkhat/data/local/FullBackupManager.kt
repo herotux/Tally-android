@@ -4,7 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.chobkhat.goals.data.GoalsDatabase
-import app.chobkhat.vehicles.VehicleDatabase
+import VehicleDatabase
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
