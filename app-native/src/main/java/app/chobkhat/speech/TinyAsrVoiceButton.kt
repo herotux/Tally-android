@@ -31,7 +31,8 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun TinyAsrVoiceButton(
-    onText: (String) -> Unit,
+    value: String,
+    onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -50,9 +51,16 @@ fun TinyAsrVoiceButton(
             runCatching {
                 recorder.start(
                     scope = scope,
-                    // Recorder callbacks are cumulative snapshots; keep them local.
-                    // The text field is updated exactly once when the user stops.
-                    onText = { _ -> },
+                    // TinyASR emits cumulative snapshots. Replace the live dictation
+                    // segment instead of appending each snapshot to the field.
+                    onText = { transcript ->
+                        val spoken = transcript.trim()
+                        if (spoken.isNotEmpty()) {
+                            val prefix = value.trimEnd()
+                            val separator = if (prefix.isEmpty()) "" else " "
+                            onValueChange(prefix + separator + spoken)
+                        }
+                    },
                     onProgress = { _, _, _ -> },
                     onError = { error ->
                         recording = false
@@ -85,7 +93,11 @@ fun TinyAsrVoiceButton(
                     runCatching { recorder.stop() }
                         .onSuccess { finalText ->
                             val cleanText = finalText.trim()
-                            if (cleanText.isNotEmpty()) onText(cleanText)
+                            if (cleanText.isNotEmpty()) {
+                                val prefix = value.trimEnd()
+                                val separator = if (prefix.isEmpty()) "" else " "
+                                onValueChange(prefix + separator + cleanText)
+                            }
                         }
                         .onFailure { error ->
                             Toast.makeText(context, error.message ?: "پایان تشخیص گفتار ناموفق بود", Toast.LENGTH_LONG).show()
