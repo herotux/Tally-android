@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import app.chobkhat.speech.TinyAsrVoiceButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -333,7 +334,7 @@ private fun CreateGoalDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان هدف") }, singleLine = true)
-                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("چرا این هدف مهم است؟") }, minLines = 2)
+                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("چرا این هدف مهم است؟") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else description + " " + recognized.trim() }) }, minLines = 2)
                 Text("شاخص نتیجه (اختیاری)", style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(value = metricTitle, onValueChange = { metricTitle = it }, label = { Text("مثلاً مبلغ پس‌انداز") }, singleLine = true)
                 OutlinedTextField(value = target, onValueChange = { target = it }, label = { Text("مقدار هدف (عدد)") }, singleLine = true)
@@ -392,7 +393,7 @@ private fun CreateSubgoalDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان زیرهدف") }, singleLine = true)
-                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("توضیحات") }, minLines = 2)
+                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("توضیحات") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else description + " " + recognized.trim() }) }, minLines = 2)
             }
         },
         confirmButton = {
