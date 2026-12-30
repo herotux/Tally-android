@@ -163,7 +163,7 @@ fun CreateExpenseScreen(
             label = "طرف‌حساب / فروشنده (اختیاری)"
         )
 
-        OutlinedTextField(value = description, onValueChange = { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else description + " " + recognized.trim() }) }, minLines = 2)
+        OutlinedTextField(value = description, onValueChange = { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, trailingIcon = { TinyAsrVoiceButton(value = description, onValueChange = { description = it }) }, minLines = 2)
         OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#خرید_خانه، #خوراک، #ضروری") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, singleLine = true)
         ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
 
