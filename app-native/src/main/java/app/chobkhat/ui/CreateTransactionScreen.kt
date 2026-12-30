@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
+import app.chobkhat.speech.TinyAsrVoiceButton
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionEntity
 import kotlinx.coroutines.launch
@@ -120,6 +121,7 @@ fun CreateTransactionScreen(initialType: String = "expense", onBack: () -> Unit,
                 }
                 OutlinedTextField(value = description, onValueChange = { description = it }, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("توضیحات") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null) },
+                    trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else "$description ${recognized.trim()}" }) },
                     singleLine = true, shape = RoundedCornerShape(16.dp))
                 OutlinedTextField(value = hashtagsText, onValueChange = { hashtagsText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("هشتگ‌ها") }, placeholder = { Text("#حقوق، #خرید_خانه، #قسط") }, supportingText = { Text("هشتگ‌ها را با فاصله یا ویرگول جدا کن.") }, singleLine = true, shape = RoundedCornerShape(16.dp))
                 ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })

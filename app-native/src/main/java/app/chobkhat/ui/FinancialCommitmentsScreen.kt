@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import app.chobkhat.core.format.formatAmount
 import app.chobkhat.data.local.*
+import app.chobkhat.speech.TinyAsrVoiceButton
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
 import org.json.JSONObject
@@ -1416,7 +1417,7 @@ private fun CommitmentEditor(initial: FinancialCommitmentEntity?, kind: String, 
                 OutlinedTextField(checkNo, { checkNo = it }, label = { Text("شماره چک") }, singleLine = true)
                 OutlinedTextField(bank, { bank = it }, label = { Text("بانک") }, singleLine = true)
             }
-            OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, minLines = 2)
+            OutlinedTextField(note, { note = it }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> note = if (note.isBlank()) recognized else "$note ${recognized.trim()}" }) }, label = { Text("توضیحات") }, minLines = 2)
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         } },
         confirmButton = { TextButton(onClick = {
@@ -1573,7 +1574,7 @@ private fun CommitmentPaymentDialog(item: FinancialCommitmentEntity, accounts: L
             AmountField(value = amount, onValueChange = { amount = it; error = "" },
                 label = "مبلغ این پرداخت", currency = if (item.currencyCode == "IRR") "ریال" else if (item.currencyCode == "IRT") "تومان" else item.currencyCode)
             JalaliDatePickerField(date, { date = it; error = "" }, "تاریخ پرداخت (شمسی)")
-            OutlinedTextField(note, { note = it }, label = { Text("توضیحات (اختیاری)") }, singleLine = true)
+            OutlinedTextField(note, { note = it }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> note = if (note.isBlank()) recognized else "$note ${recognized.trim()}" }) }, label = { Text("توضیحات (اختیاری)") }, singleLine = true)
             Box {
                 OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(matching.firstOrNull { it.id == accountId }?.name ?: "انتخاب حساب")
@@ -1749,7 +1750,7 @@ private fun BatchInstallmentPaymentDialog(
                     Text("نگهداری مبلغ مازاد به‌عنوان اعتبار برای اقساط آینده")
                 }
                 JalaliDatePickerField(date, { date = it; error = "" }, "تاریخ پرداخت (شمسی)")
-                OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(),
+                OutlinedTextField(note, { note = it }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> note = if (note.isBlank()) recognized else "$note ${recognized.trim()}" }) }, modifier = Modifier.fillMaxWidth(),
                     label = { Text("توضیحات (اختیاری)") }, singleLine = true)
                 Box {
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -1822,7 +1823,7 @@ private fun LoanCreateDialog(kind: String, accounts: List<AccountEntity>, onDism
                 DropdownMenu(expanded, { expanded = false }) { accounts.forEach { a -> DropdownMenuItem(text = { Text(a.name) }, onClick = { accountId = a.id; expanded = false }) } }
             }
             OutlinedTextField(due, { due = it.take(10) }, label = { Text("سررسید (شمسی)") }, singleLine = true)
-            OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
+            OutlinedTextField(note, { note = it }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> note = if (note.isBlank()) recognized else "$note ${recognized.trim()}" }) }, label = { Text("توضیحات") })
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         } },
         confirmButton = { TextButton(onClick = {
@@ -1954,7 +1955,7 @@ private fun LoanEditSheet(loan: FinancialLoanEntity, database: ChobKhatDatabase,
                 counterpartyId = selected?.id
                 if (selected != null) person = selected.name
             })
-            OutlinedTextField(note, { note = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, minLines = 2)
+            OutlinedTextField(note, { note = it }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> note = if (note.isBlank()) recognized else "$note ${recognized.trim()}" }) }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, minLines = 2)
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             Button(onClick = {
                 if (person.isBlank()) error = "نام طرف‌حساب را وارد کن."
@@ -2024,7 +2025,7 @@ private fun LoanEntryEditDialog(
                         label = if (entry.entryKind == "draw") "مبلغ اضافه توافقی" else "مبلغ اضافه دریافتی",
                         currency = loan.currencyCode)
                 }
-                OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
+                OutlinedTextField(note, { note = it }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> note = if (note.isBlank()) recognized else "$note ${recognized.trim()}" }) }, label = { Text("توضیحات") })
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
@@ -2094,7 +2095,7 @@ private fun LoanDrawDialog(loan: FinancialLoanEntity, accounts: List<AccountEnti
             OutlinedTextField(due, { due = it.take(10) }, label = { Text("سررسید اختیاری شمسی") }, singleLine = true)
             AmountField(value = fee, onValueChange = { fee = it }, label = if (loan.kind == "borrow") "هزینه اضافه روی بدهی" else "کارمزد انتقال", currency = loan.currencyCode)
             if (loan.kind == "lend") AmountField(value = extra, onValueChange = { extra = it }, label = "مبلغ اضافه مورد توافق", currency = loan.currencyCode)
-            OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
+            OutlinedTextField(note, { note = it }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> note = if (note.isBlank()) recognized else "$note ${recognized.trim()}" }) }, label = { Text("توضیحات") })
         } },
         confirmButton = { TextButton(enabled = (amount.financeLatinDigits().toLongOrNull() ?: 0L) > 0L &&
             (fee.financeLatinDigits().toLongOrNull()?.let { it >= 0L } == true) &&
@@ -2133,7 +2134,7 @@ private fun LoanPayment(loan: FinancialLoanEntity, remaining: Long, suggestedAmo
                 AmountField(value = fee, onValueChange = { fee = it }, label = "کارمزد انتقال", currency = loan.currencyCode)
             }
             if (loan.kind == "lend") AmountField(value = extra, onValueChange = { extra = it }, label = "مبلغ اضافه دریافتی", currency = loan.currencyCode)
-            OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
+            OutlinedTextField(note, { note = it }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> note = if (note.isBlank()) recognized else "$note ${recognized.trim()}" }) }, label = { Text("توضیحات") })
         } },
         confirmButton = { TextButton(enabled = (amount.financeLatinDigits().toLongOrNull()?.let { it in 1..remaining } == true) &&
             (fee.financeLatinDigits().toLongOrNull()?.let { it >= 0L } == true) &&

@@ -5,8 +5,10 @@ plugins {
 }
 
 def generatedVazirmatnRes = layout.buildDirectory.dir('generated/res/vazirmatn/main')
+def generatedTinyAsrJni = layout.buildDirectory.dir('generated/tinyasr/jniLibs')
 
 android.sourceSets.main.res.srcDir(generatedVazirmatnRes)
+android.sourceSets.main.jniLibs.srcDir(generatedTinyAsrJni)
 
 tasks.register('generateVazirmatnFonts') {
     inputs.files(fileTree('src/main/font-assets') { include '*.b64' })
@@ -25,8 +27,17 @@ tasks.register('generateVazirmatnFonts') {
     }
 }
 
+def tinyAsrLibrary = generatedTinyAsrJni.map { it.file('arm64-v8a/libtinyasr_jni.so') }
+tasks.register('buildTinyAsrNative', Exec) {
+    inputs.file(rootProject.file('scripts/build-tinyasr-android.sh'))
+    inputs.file(file('src/main/cpp/tinyasr_jni.c'))
+    outputs.file(tinyAsrLibrary)
+    commandLine 'bash', rootProject.file('scripts/build-tinyasr-android.sh').absolutePath
+}
+
 tasks.named('preBuild').configure {
     dependsOn tasks.named('generateVazirmatnFonts')
+    dependsOn tasks.named('buildTinyAsrNative')
 }
 
 def debugKeystore = file('../app/debug.keystore')
@@ -91,7 +102,7 @@ androidComponents {
 dependencies {
     implementation 'io.coil-kt:coil-compose:2.7.0'
     implementation 'io.coil-kt:coil-svg:2.7.0'
-    // Bundled on-device OCR; no network permission or cloud processing.
+    // On-device OCR; image processing stays on the device.
     implementation 'com.google.mlkit:text-recognition:16.0.1'
     implementation 'com.google.zxing:core:3.5.3'
     implementation platform('androidx.compose:compose-bom:2024.09.03')
