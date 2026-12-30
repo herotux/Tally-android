@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chobkhat.data.local.DatabaseProvider
+import app.chobkhat.data.local.FullBackupManager
 import app.chobkhat.data.local.TallyBackupImporter
 import app.chobkhat.data.local.InstallmentBackupManager
 import app.chobkhat.data.local.InstallmentBackupReport
@@ -41,6 +42,9 @@ import app.chobkhat.data.local.TallyRestoreReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import android.os.Handler
+import android.os.Looper
 
 @Composable
 fun AppSettingsScreen(
@@ -61,6 +65,52 @@ fun AppSettingsScreen(
     var restoreError by remember { mutableStateOf<String?>(null) }
     var pendingInstallmentJson by remember { mutableStateOf<String?>(null) }
     var installmentPreview by remember { mutableStateOf<InstallmentBackupReport?>(null) }
+    var fullBackupFile by remember { mutableStateOf<File?>(null) }
+    var fullBackupPreview by remember { mutableStateOf<FullBackupManager.Report?>(null) }
+
+    val fullBackupExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val temporary = File(context.cacheDir, "chobkhat-full-backup-${System.currentTimeMillis()}.zip")
+                try {
+                    val report = withContext(Dispatchers.IO) { FullBackupManager.create(context, temporary) }
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            temporary.inputStream().use { input -> input.copyTo(output) }
+                        } ?: error("فایل مقصد برای نوشتن باز نشد.")
+                    }
+                    onRestoreFinished("پشتیبان کامل چوب‌خط ذخیره شد؛ دو پایگاه‌داده، تنظیمات و فایل‌های داخلی همراه آن هستند.")
+                } catch (e: Exception) {
+                    restoreError = e.message ?: "ساخت پشتیبان کامل ناموفق بود."
+                } finally {
+                    temporary.delete()
+                }
+            }
+        }
+    }
+
+    val fullBackupImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val temporary = File(context.cacheDir, "chobkhat-restore-${System.currentTimeMillis()}.zip")
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            temporary.outputStream().use { output -> input.copyTo(output) }
+                        } ?: error("فایل پشتیبان قابل خواندن نیست.")
+                    }
+                    val report = withContext(Dispatchers.IO) { FullBackupManager.inspect(context, temporary) }
+                    fullBackupFile?.delete()
+                    fullBackupFile = temporary
+                    fullBackupPreview = report
+                    restoreError = null
+                } catch (e: Exception) {
+                    temporary.delete()
+                    restoreError = e.message ?: "فایل پشتیبان کامل معتبر نیست."
+                }
+            }
+        }
+    }
     val installmentExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             scope.launch {
@@ -162,7 +212,13 @@ fun AppSettingsScreen(
         SettingsEntry({ Icon(Icons.Outlined.PieChart, contentDescription = null) },
             "تنظیمات نمودار", "انتخاب شیوه نمایش مبلغ در مرکز نمودار خانه", onClick = onChartSettingsClick)
 
-        SettingsSectionHeading("پشتیبان و اطلاعات", "بازیابی اطلاعات ذخیره‌شده در نسخه تالی")
+        SettingsSectionHeading("پشتیبان و اطلاعات", "ذخیره و بازیابی کامل اطلاعات چوب‌خط")
+        SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
+            "گرفتن پشتیبان کامل", "حساب‌ها، تراکنش‌ها، اقساط، هدف‌ها، کارها، تنظیمات و فایل‌های داخلی",
+            onClick = { fullBackupExportPicker.launch("chobkhat-backup-${System.currentTimeMillis()}.zip") })
+        SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
+            "بازیابی پشتیبان کامل", "بازگردانی دو پایگاه‌داده و فایل‌های همراه؛ نیازمند راه‌اندازی دوباره برنامه",
+            onClick = { fullBackupImportPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) })
         SettingsEntry({ Icon(Icons.Outlined.Backup, contentDescription = null) },
             "ذخیره پشتیبان اقساط", "ذخیره برنامه‌ها، پرداخت‌های ناقص و چندقسطی، پیش‌پرداخت‌ها و تراکنش‌های مرتبط",
             onClick = { installmentExportPicker.launch("chobkhat-installments-backup.json") })
@@ -173,6 +229,54 @@ fun AppSettingsScreen(
             "بازیابی پشتیبان تالی", "جایگزینی اطلاعات فعلی با اطلاعات موجود در فایل پشتیبان",
             onClick = { picker.launch(arrayOf("application/json", "text/plain", "*/*")) })
         restoreError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+
+    val fullDetails = fullBackupPreview
+    if (fullBackupFile != null && fullDetails != null) {
+        AlertDialog(
+            onDismissRequest = {
+                fullBackupFile?.delete()
+                fullBackupFile = null
+                fullBackupPreview = null
+            },
+            title = { Text("تأیید بازیابی کامل") },
+            text = {
+                Text(
+                    "این عملیات اطلاعات فعلی را با نسخه داخل فایل جایگزین می‌کند.\n\n" +
+                    "حجم پایگاه‌داده مالی: ${fullDetails.mainDatabaseBytes / 1024} کیلوبایت\n" +
+                    "حجم پایگاه‌داده هدف‌ها: ${fullDetails.goalsDatabaseBytes / 1024} کیلوبایت\n" +
+                    "تعداد فایل‌های همراه: ${fullDetails.fileCount}\n\n" +
+                    "سلامت هر دو پایگاه‌داده و هش فایل‌های داخل پشتیبان بررسی شده است. پس از بازیابی، برنامه برای بارگذاری اطلاعات دوباره راه‌اندازی می‌شود."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val archive = fullBackupFile ?: return@TextButton
+                    fullBackupFile = null
+                    fullBackupPreview = null
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) { FullBackupManager.restore(context, archive) }
+                            archive.delete()
+                            onRestoreFinished("بازیابی کامل انجام شد؛ برنامه اکنون دوباره راه‌اندازی می‌شود.")
+                            Handler(Looper.getMainLooper()).postDelayed({
+                                android.os.Process.killProcess(android.os.Process.myPid())
+                            }, 1200L)
+                        } catch (e: Exception) {
+                            archive.delete()
+                            restoreError = e.message ?: "بازیابی کامل ناموفق بود."
+                        }
+                    }
+                }) { Text("جایگزینی و بازیابی") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    fullBackupFile?.delete()
+                    fullBackupFile = null
+                    fullBackupPreview = null
+                }) { Text("انصراف") }
+            }
+        )
     }
 
     val installmentDetails = installmentPreview
