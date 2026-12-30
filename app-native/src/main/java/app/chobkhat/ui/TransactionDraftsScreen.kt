@@ -143,7 +143,7 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 }.filter(Char::isDigit).joinToString("") }, modifier = Modifier.fillMaxWidth(),
                     label = { Text("مبلغ (اختیاری تا زمان ثبت نهایی)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(), label = { Text("دسته‌بندی") }, singleLine = true)
-                OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else description + " " + recognized.trim() }) }, minLines = 2)
+                OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, trailingIcon = { TinyAsrVoiceButton(value = description, onValueChange = { description = it }) }, minLines = 2)
                 Surface(Modifier.fillMaxWidth().clickable { showDateDialog = true }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     Text("تاریخ تراکنش: $dateLabel  ·  تغییر تاریخ", Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
                 }
