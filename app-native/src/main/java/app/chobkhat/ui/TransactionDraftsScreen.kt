@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
 import app.chobkhat.core.format.formatAmount
+import app.chobkhat.speech.TinyAsrVoiceButton
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.DatabaseProvider
 import app.chobkhat.data.local.TransactionDraftEntity
@@ -142,7 +143,7 @@ fun TransactionDraftsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 }.filter(Char::isDigit).joinToString("") }, modifier = Modifier.fillMaxWidth(),
                     label = { Text("مبلغ (اختیاری تا زمان ثبت نهایی)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(), label = { Text("دسته‌بندی") }, singleLine = true)
-                OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, minLines = 2)
+                OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else description + " " + recognized.trim() }) }, minLines = 2)
                 Surface(Modifier.fillMaxWidth().clickable { showDateDialog = true }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     Text("تاریخ تراکنش: $dateLabel  ·  تغییر تاریخ", Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
                 }
