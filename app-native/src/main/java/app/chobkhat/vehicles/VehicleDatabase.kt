@@ -135,6 +135,11 @@ abstract class VehicleDatabase : RoomDatabase() {
     companion object {
         @Volatile private var instance: VehicleDatabase? = null
 
+        fun closeForRestore() = synchronized(this) {
+            instance?.close()
+            instance = null
+        }
+
         fun get(context: Context): VehicleDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,

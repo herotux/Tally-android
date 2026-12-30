@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.chobkhat.goals.data.GoalsDatabase
+import app.chobkhat.vehicles.VehicleDatabase
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -20,9 +21,10 @@ import java.util.zip.ZipOutputStream
  */
 object FullBackupManager {
     private const val FORMAT = "chobkhat.full-backup"
-    private const val VERSION = 1
+    private const val VERSION = 2
     private const val MAIN_DB = "database/chobkhat.db"
     private const val GOALS_DB = "database/chobkhat_goals.db"
+    private const val VEHICLES_DB = "database/chobkhat_vehicles.db"
     private const val MANIFEST = "manifest.json"
     private const val MAX_ARCHIVE_BYTES = 1024L * 1024L * 1024L
 
@@ -45,14 +47,18 @@ object FullBackupManager {
         try {
             val mainSnapshot = File(work, "chobkhat.db")
             val goalsSnapshot = File(work, "chobkhat_goals.db")
+            val vehiclesSnapshot = File(work, "chobkhat_vehicles.db")
             snapshotDatabase(DatabaseProvider.get(app).openHelper.writableDatabase,
                 app.getDatabasePath("chobkhat.db"), mainSnapshot)
             snapshotDatabase(GoalsDatabase.get(app).openHelper.writableDatabase,
                 app.getDatabasePath("chobkhat_goals.db"), goalsSnapshot)
+            snapshotDatabase(VehicleDatabase.get(app).openHelper.writableDatabase,
+                app.getDatabasePath("chobkhat_vehicles.db"), vehiclesSnapshot)
 
             val sources = mutableListOf(
                 ArchiveFile(MAIN_DB, mainSnapshot),
-                ArchiveFile(GOALS_DB, goalsSnapshot)
+                ArchiveFile(GOALS_DB, goalsSnapshot),
+                ArchiveFile(VEHICLES_DB, vehiclesSnapshot)
             )
             val prefsDir = File(app.applicationInfo.dataDir, "shared_prefs")
             if (prefsDir.isDirectory) {
@@ -102,8 +108,10 @@ object FullBackupManager {
         return try {
             val main = File(extracted, MAIN_DB)
             val goals = File(extracted, GOALS_DB)
+            val vehicles = File(extracted, VEHICLES_DB)
             validateDatabase(main)
             validateDatabase(goals)
+            if (vehicles.isFile) validateDatabase(vehicles)
             val manifest = JSONObject(File(extracted, MANIFEST).readText(Charsets.UTF_8))
             Report(main.length(), goals.length(),
                 (manifest.getJSONArray("entries").length()), manifest.getLong("createdAt"))
@@ -125,8 +133,11 @@ object FullBackupManager {
         val oldFiles = File(rollback, "files")
         val mainTarget = app.getDatabasePath("chobkhat.db")
         val goalsTarget = app.getDatabasePath("chobkhat_goals.db")
+        val vehiclesTarget = app.getDatabasePath("chobkhat_vehicles.db")
         val mainSource = File(extracted, MAIN_DB)
         val goalsSource = File(extracted, GOALS_DB)
+        val vehiclesSource = File(extracted, VEHICLES_DB)
+        val hasVehiclesDatabase = vehiclesSource.isFile
         var databasesClosed = false
         var rollbackReady = false
         var keepRollback = false
@@ -137,18 +148,22 @@ object FullBackupManager {
             // Close both Room pools before taking the rollback snapshot or replacing files.
             DatabaseProvider.closeForRestore()
             GoalsDatabase.closeForRestore()
+            if (hasVehiclesDatabase) VehicleDatabase.closeForRestore()
             databasesClosed = true
 
             // Finish and verify the complete rollback snapshot BEFORE changing any live data.
             copyDatabaseFamily(mainTarget, oldDb)
             copyDatabaseFamily(goalsTarget, oldDb)
+            if (hasVehiclesDatabase) copyDatabaseFamily(vehiclesTarget, oldDb)
             val oldMainDatabase = File(oldDb, "chobkhat.db")
             val oldGoalsDatabase = File(oldDb, "chobkhat_goals.db")
-            check(oldMainDatabase.isFile && oldGoalsDatabase.isFile) {
+            check(oldMainDatabase.isFile && oldGoalsDatabase.isFile &&
+                (!hasVehiclesDatabase || File(oldDb, "chobkhat_vehicles.db").isFile)) {
                 "تهیه نسخه نجات از پایگاه‌داده‌های فعلی کامل نشد."
             }
             validateDatabase(oldMainDatabase)
             validateDatabase(oldGoalsDatabase)
+            if (hasVehiclesDatabase) validateDatabase(File(oldDb, "chobkhat_vehicles.db"))
             if (prefsDir.exists()) {
                 check(prefsDir.copyRecursively(oldPrefs, overwrite = true)) {
                     "تهیه نسخه نجات از تنظیمات ناموفق بود."
@@ -163,8 +178,10 @@ object FullBackupManager {
 
             check(mainSource.copyTo(mainTarget, overwrite = true).length() == mainSource.length())
             check(goalsSource.copyTo(goalsTarget, overwrite = true).length() == goalsSource.length())
+            if (hasVehiclesDatabase) check(vehiclesSource.copyTo(vehiclesTarget, overwrite = true).length() == vehiclesSource.length())
             removeSidecars(mainTarget)
             removeSidecars(goalsTarget)
+            if (hasVehiclesDatabase) removeSidecars(vehiclesTarget)
 
             val stagedPrefs = File(extracted, "preferences")
             prefsDir.deleteRecursively()
@@ -187,6 +204,7 @@ object FullBackupManager {
             // Validate the installed databases, not only the archive copies.
             validateDatabase(mainTarget)
             validateDatabase(goalsTarget)
+            if (hasVehiclesDatabase) validateDatabase(vehiclesTarget)
 
             val manifest = JSONObject(File(extracted, MANIFEST).readText(Charsets.UTF_8))
             return Report(mainTarget.length(), goalsTarget.length(),
@@ -196,8 +214,10 @@ object FullBackupManager {
                 try {
                     restoreDatabaseFamily(File(oldDb, "chobkhat.db"), mainTarget)
                     restoreDatabaseFamily(File(oldDb, "chobkhat_goals.db"), goalsTarget)
+                    if (hasVehiclesDatabase) restoreDatabaseFamily(File(oldDb, "chobkhat_vehicles.db"), vehiclesTarget)
                     validateDatabase(mainTarget)
                     validateDatabase(goalsTarget)
+                    if (hasVehiclesDatabase) validateDatabase(vehiclesTarget)
 
                     prefsDir.deleteRecursively()
                     if (oldPrefs.exists()) {
@@ -329,7 +349,7 @@ object FullBackupManager {
 
     private fun isAllowedPath(path: String): Boolean {
         if (path.startsWith("/") || path.contains('\\') || path.split('/').any { it.isBlank() || it == "." || it == ".." }) return false
-        return path == MANIFEST || path == MAIN_DB || path == GOALS_DB ||
+        return path == MANIFEST || path == MAIN_DB || path == GOALS_DB || path == VEHICLES_DB ||
             path.startsWith("preferences/") || path.startsWith("files/")
     }
 
