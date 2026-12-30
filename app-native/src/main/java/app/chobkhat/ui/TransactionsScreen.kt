@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.chobkhat.core.format.formatAmount
+import app.chobkhat.speech.TinyAsrVoiceButton
 import app.chobkhat.data.local.AccountEntity
 import app.chobkhat.data.local.CounterpartyEntity
 import app.chobkhat.data.local.DatabaseProvider
@@ -704,7 +705,7 @@ private fun TransactionEditSheet(
             }
             if (!isTransfer) {
                 OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(), label = { Text("دسته‌بندی") }, singleLine = true)
-                OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, singleLine = true)
+                OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات") }, trailingIcon = { TinyAsrVoiceButton(onText = { recognized -> description = if (description.isBlank()) recognized else description + " " + recognized.trim() }) }, singleLine = true)
                 CounterpartyPicker(database = db, selectedId = personId, onSelected = { personId = it?.id }, label = "طرف‌حساب")
             }
             ReceiptAttachmentsEditor(imagePaths = receiptPaths, onChange = { receiptPaths = it })
